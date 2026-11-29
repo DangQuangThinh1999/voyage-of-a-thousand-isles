@@ -7,6 +7,7 @@ import { LevelPicker, TopicPicker } from './TopicPicker';
 
 type Act = [key: string, scr: Screen, sub: string | null, icon: string, label: string, desc: string, ai: boolean];
 export const ACTS: Act[] = [
+  ['daily', 'skills', 'daily', '🎧', 'Nghe mỗi ngày', 'Nói tắt · nối âm · âm yếu · nghe khúc · nói đuổi (10–15 phút)', false],
   ['read', 'skills', 'read', '📖', 'Đọc hiểu', 'Bài đọc + câu hỏi kiểu IELTS', true],
   ['listen', 'skills', 'listen', '🎧', 'Nghe hiểu', 'Hội thoại, bài giảng, nhiều giọng', true],
   ['speak', 'speak', null, '🗣️', 'Nói', 'Nói theo chủ đề, mẫu câu, hỏi đáp giám khảo', true],

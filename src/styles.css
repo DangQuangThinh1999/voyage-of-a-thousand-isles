@@ -1074,3 +1074,12 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .swipe-top:active { cursor: grabbing; }
 .swipe-hint { opacity: .7; }
 .fun-ans { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--pri-soft); }
+
+/* 🎧 Nghe mỗi ngày */
+.ld-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ld-steps button { border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: .85rem; }
+.ld-steps button.done { color: var(--good); border-color: var(--good); }
+.ld-steps button.on { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); }
+.ld-q { display: grid; gap: 8px; padding: 12px 0; border-top: 1px dashed var(--line); }
+.ld-explain { padding: 10px 12px; border-radius: 12px; background: var(--pri-soft); line-height: 1.6; }
+.ld-mark { font-size: 1.1rem; letter-spacing: .01em; }

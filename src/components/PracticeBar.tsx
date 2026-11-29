@@ -1,9 +1,9 @@
-// Thanh chọn chung của tab 🎯 Luyện tập: hoạt động (dropdown) · nguồn bài (📚 có sẵn / 🤖 AI) · mức độ · chủ đề.
+// Thanh chọn chung của tab 🎯 Luyện tập: hoạt động (dropdown) · mức độ · chủ đề. Đọc/Nghe/Nói/Viết luôn là bài AI tạo mới.
 // Ôn từ, Nói, Đọc, Nghe, Viết, Kỹ năng yếu gộp về 1 chỗ, chọn xong là vào luôn.
 import { getParam, go, setParam, useApp, type Screen } from '../state/store';
 import { useGenPref } from '../state/prefs';
 import { Dropdown } from './Dropdown';
-import { LevelPicker, SrcTabs, TopicPicker } from './TopicPicker';
+import { LevelPicker, TopicPicker } from './TopicPicker';
 
 type Act = [key: string, scr: Screen, sub: string | null, icon: string, label: string, desc: string, ai: boolean];
 export const ACTS: Act[] = [
@@ -30,7 +30,6 @@ export function PracticeBar() {
     <div className="card pbar">
       <div className="pbar-row">
         <Dropdown label="Luyện" value={cur[0]} onChange={openAct} options={ACTS.map(([k, , , ic, l, d]) => ({ value: k, icon: ic, label: l, sub: d }))} />
-        {cur[6] && <SrcTabs value={p.src} onChange={(src) => set({ src })} />}
       </div>
       {cur[6] && <div className="pbar-row"><LevelPicker value={p.cefr} onChange={(cefr) => set({ cefr })} />{p.src === 'ai' && <TopicPicker value={p.topic} onChange={(topic) => set({ topic })} />}</div>}
     </div>

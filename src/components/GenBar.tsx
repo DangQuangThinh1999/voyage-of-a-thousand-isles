@@ -4,6 +4,11 @@ import { generate, genHistory, hourly, type GenItem, type GenKind } from '../lib
 import { useGenPref } from '../state/prefs';
 import { Dropdown } from './Dropdown';
 
+const SEEN = 'ht.gen.seen.v1';
+const keyOf = (it: GenItem) => it.kind + '|' + it.title;
+const seenSet = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) || '[]'); } catch { return []; } };
+const seen = (it: GenItem) => seenSet().includes(keyOf(it));
+const markSeen = (it: GenItem) => { try { localStorage.setItem(SEEN, JSON.stringify([keyOf(it), ...seenSet().filter((k) => k !== keyOf(it))].slice(0, 200))); } catch { /* bỏ qua */ } };
 const WAIT = ['AI đang chọn chủ đề…', 'Đang soạn bài theo chuẩn IELTS…', 'Đang kiểm tra đáp án có căn cứ trong bài…', 'Sắp xong rồi…'];
 
 /** Thanh tạo bài mới bằng AI: chọn cấp độ + chủ đề, bấm tạo; có danh sách bài đã tạo để làm lại */
@@ -17,7 +22,12 @@ export function GenBar({ kind, onItem }: { kind: GenKind; onItem: (it: GenItem) 
   const [hr, setHr] = useState<GenItem | null>(null), [hrBusy, setHrBusy] = useState(false), auto = useRef(false);
   useEffect(() => {
     let live = true; setHrBusy(true);
-    hourly(kind, cefr).then((it) => { if (!live) return; setHr(it); setHrBusy(false); if (it && !auto.current) { auto.current = true; onItem(it); } });
+    hourly(kind, cefr).then((it) => {
+      if (!live) return; setHr(it); setHrBusy(false);
+      if (auto.current) return; auto.current = true;
+      // mở trang: bài của giờ này chưa làm → dùng luôn; làm rồi (hoặc không có) → AI tạo bài mới
+      if (it && !seen(it)) { markSeen(it); onItem(it); } else go();
+    });
     const t = setInterval(() => hourly(kind, cefr).then((it) => { if (live && it) setHr(it); }), 10 * 60_000);
     return () => { live = false; clearInterval(t); };
   }, [kind, cefr]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -25,13 +35,13 @@ export function GenBar({ kind, onItem }: { kind: GenKind; onItem: (it: GenItem) 
   async function go() {
     setBusy(true); setErr(''); setStep(0);
     const t = setInterval(() => setStep((s) => Math.min(WAIT.length - 1, s + 1)), 9000);
-    try { onItem(await generate(kind, cefr, topic)); } catch (e) { setErr((e as Error).message); }
+    try { const it = await generate(kind, cefr, topic); markSeen(it); onItem(it); } catch (e) { setErr((e as Error).message); }
     clearInterval(t); setBusy(false);
   }
   return (
     <div className="card genbar">
       <div className="flex flex-wrap items-center gap-2">
-        {hr ? <button className="btn ghost hourly-btn" onClick={() => onItem(hr)} title={hr.title}>🕐 Bài của giờ này <small>· bài mới lúc {nextHour}:00</small></button>
+        {hr ? <button className="btn ghost hourly-btn" onClick={() => { markSeen(hr); onItem(hr); }} title={hr.title}>🕐 Bài của giờ này <small>· bài mới lúc {nextHour}:00</small></button>
           : hrBusy ? <span className="muted small"><span className="spin" /> Đang lấy bài của giờ này…</span> : null}
         <motion.button className="btn glow" disabled={busy} onClick={go} whileTap={{ scale: 0.96 }}>{busy ? '⏳ Đang tạo…' : '✨ Tạo bài mới (AI)'}</motion.button>
         {hist.length > 0 && <Dropdown align="right" label="Đã tạo" value={-1} onChange={(id) => { const it = hist.find((h) => h.id === id); if (it) onItem(it); }}

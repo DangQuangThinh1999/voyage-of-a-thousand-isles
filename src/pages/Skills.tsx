@@ -74,7 +74,8 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
   const [cur, setCur] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [hide, setHide] = useState(true);
-  const [slow, setSlow] = useState(false);
+  const [slow, setSlow] = useState(false), [loop, setLoop] = useState(false), loopR = useRef(false);
+  loopR.current = loop;
   const [gapIn, setGapIn] = useState<Record<number, string>>({});
   const [gapOk, setGapOk] = useState<Record<number, boolean>>({});
   const [picks, setPicks] = useState<Record<number, number>>({});
@@ -82,7 +83,11 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
   useEffect(() => () => { stop.current = true; stopSpeaking(); }, []);
   async function playAll(from = 0) {
     stop.current = false; setPlaying(true);
-    for (let i = from; i < script.length && !stop.current; i++) { setCur(i); await speak(stripSpeaker(script[i][0]), slow, roles[i]); }
+    do {
+      for (let i = from; i < script.length && !stop.current; i++) { setCur(i); await speak(stripSpeaker(script[i][0]), slow, roles[i]); }
+      from = 0;
+      if (loopR.current && !stop.current) await new Promise((r) => setTimeout(r, 1200)); // nghỉ 1 chút rồi nghe lại từ đầu
+    } while (loopR.current && !stop.current);
     setPlaying(false); if (!stop.current) setCur(-1);
   }
   const pause = () => { stop.current = true; stopSpeaking(); setPlaying(false); };
@@ -93,6 +98,7 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
         <Cast lines={script.map((l) => l[0])} accent="" />
         <div className="flex flex-wrap items-center gap-2">
           <button className="btn" onClick={() => (playing ? pause() : playAll(Math.max(0, cur)))}>{playing ? '⏸ Dừng' : '▶️ Nghe cả bài'}</button>
+          <button className={loop ? 'btn sm' : 'btn ghost sm'} title="Nghe đi nghe lại liên tục" onClick={() => setLoop(!loop)}>{loop ? '🔁 Đang lặp' : '🔁 Lặp lại'}</button>
           <button className={slow ? 'btn sm' : 'btn ghost sm'} onClick={() => setSlow(!slow)}>{slow ? '🐢 Chậm' : '⚡ Bình thường'}</button>
           <button className="btn ghost sm" onClick={() => setHide(!hide)}>{hide ? '👁 Hiện chữ' : '🙈 Ẩn chữ'}</button>
           <span className="muted small">Nghe trước khi xem chữ. Bấm vào một câu để nghe lại câu đó.</span>

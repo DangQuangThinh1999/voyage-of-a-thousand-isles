@@ -11,7 +11,7 @@ function load(): GenPref {
   if (pref) return pref;
   let saved: Partial<GenPref> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* bỏ qua */ }
-  return (pref = { cefr: saved.cefr || defaultCefr(levelNow(app.P)), topic: saved.topic ?? -1, src: saved.src === 'ai' ? 'ai' : 'lib' });
+  return (pref = { cefr: saved.cefr || defaultCefr(levelNow(app.P)), topic: saved.topic ?? -1, src: 'ai' });
 }
 export function setGenPref(p: Partial<GenPref>) {
   pref = { ...load(), ...p };

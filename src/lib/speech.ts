@@ -114,7 +114,7 @@ function chunks(t: string): string[] {
 }
 let audioSeq = 0;
 /** Phát bằng file mp3 (dự phòng) */
-async function speakAudio(text: string, slow: boolean, role?: Role): Promise<void> {
+async function speakAudio(text: string, slow: boolean, role?: Role, rate?: number): Promise<void> {
   const my = ++audioSeq;
   if (!player) player = new Audio();
   for (const c of chunks(text)) {
@@ -123,15 +123,16 @@ async function speakAudio(text: string, slow: boolean, role?: Role): Promise<voi
       const a = player!;
       a.onended = a.onerror = () => res();
       a.src = `/api/tts?q=${encodeURIComponent(c)}${slow ? '&slow=1' : ''}${role ? '&tl=' + role.lang : ''}`;
-      a.playbackRate = 1;
+      a.playbackRate = rate && !slow ? Math.min(2, rate) : 1;
       a.play().catch(() => res());
     });
   }
 }
 /** Đọc tiếng Anh. role = đọc theo vai (nam/nữ, giọng vùng) cho bài nghe kiểu IELTS */
-export function speak(text: string, slow = false, role?: Role): Promise<void> {
+/** rate = tốc độ đọc tuỳ chọn (0.5–2, vd luyện nghe tốc độ 2.0×); bỏ trống thì theo Cài đặt */
+export function speak(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
   unlock();
-  if (useAudio || !TTS) return speakAudio(text, slow, role);
+  if (useAudio || !TTS) return speakAudio(text, slow, role, rate);
   const busy = TTS.speaking || TTS.pending;
   if (busy) TTS.cancel();
   return new Promise((res) => {
@@ -141,7 +142,7 @@ export function speak(text: string, slow = false, role?: Role): Promise<void> {
     u.lang = v ? v.lang : role?.lang || 'en-US';
     // máy không có giọng đúng giới tính → chỉnh cao độ để nghe ra nam / nữ
     if (role && !rv?.known) u.pitch = role.g === 'm' ? 0.75 : 1.2;
-    u.rate = slow ? 0.55 : o.fast ? Math.max(1, o.rate) : o.rate; // bài kiểm tra đọc nhanh hơn
+    u.rate = slow ? 0.55 : rate ? Math.min(2, Math.max(0.5, rate)) : o.fast ? Math.max(1, o.rate) : o.rate; // bài kiểm tra đọc nhanh hơn
     u.volume = 1;
     let done = false, started = false;
     const fin = () => { if (done) return; done = true; res(); };
@@ -150,7 +151,7 @@ export function speak(text: string, slow = false, role?: Role): Promise<void> {
     u.onend = fin;
     u.onerror = (e) => {
       // lỗi thật (không phải do mình hủy để đọc câu khác) → chuyển sang phát mp3
-      if (!started && e.error !== 'interrupted' && e.error !== 'canceled') { useAudio = true; done = true; speakAudio(text, slow, role).then(res); } else fin();
+      if (!started && e.error !== 'interrupted' && e.error !== 'canceled') { useAudio = true; done = true; speakAudio(text, slow, role, rate).then(res); } else fin();
     };
     const go = () => {
       TTS.speak(u);
@@ -161,7 +162,7 @@ export function speak(text: string, slow = false, role?: Role): Promise<void> {
         if (started || done) return;
         TTS.cancel(); done = true;
         if (remote && englishVoices().some((x) => x.localService)) { localOnly = true; speak(text, slow, role).then(res); return; }
-        useAudio = true; speakAudio(text, slow, role).then(res);
+        useAudio = true; speakAudio(text, slow, role, rate).then(res);
       }, remote ? 6000 : 2500);
       // phòng trường hợp trình duyệt không gọi onend (iOS): tự kết thúc sau thời gian ước tính
       setTimeout(fin, 3000 + text.length * (slow ? 160 : 95));

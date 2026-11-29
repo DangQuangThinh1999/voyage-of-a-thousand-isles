@@ -1083,3 +1083,7 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .ld-q { display: grid; gap: 8px; padding: 12px 0; border-top: 1px dashed var(--line); }
 .ld-explain { padding: 10px 12px; border-radius: 12px; background: var(--pri-soft); line-height: 1.6; }
 .ld-mark { font-size: 1.1rem; letter-spacing: .01em; }
+
+.ld-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ld-speed button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 4px 10px; font-weight: 800; font-size: .85rem; }
+.ld-speed button.on { background: #fbbf24; color: #111; border-color: #fbbf24; }

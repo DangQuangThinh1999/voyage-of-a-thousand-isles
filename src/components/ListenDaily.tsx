@@ -3,7 +3,7 @@
 // Mỗi ngày một bộ câu khác; giọng đổi mỗi ngày (nam/nữ, Anh/Úc/Mỹ). Hoàn thành được ⭐ và giữ chuỗi ngày.
 import { useMemo, useState } from 'react';
 import { LINK_SENTENCES } from '../data/linking';
-import { daily, REDUCTIONS, WEAK } from '../data/listenDaily';
+import { daily, LINK_REAL, REDUCTIONS, WEAK } from '../data/listenDaily';
 import { roleFor, speak, type Role } from '../lib/speech';
 import { scoreSpeech } from '../lib/text';
 import { dayKey, shuffle } from '../lib/util';
@@ -15,9 +15,16 @@ import { Section } from './ui';
 import { WordsHit } from './WordsHit';
 
 const STEPS = [['🗜️', 'Nói tắt'], ['🔗', 'Nối âm'], ['🤫', 'Âm yếu'], ['🔁', 'Nghe khúc + hình dung'], ['🗣️', 'Nói đuổi']] as const;
-/** 2 nút nghe: tốc độ thật (nhanh như người bản xứ) và chậm */
+/** Tốc độ nghe chọn chung (0.75× → 2.0×), nhớ trên máy */
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+let speed = (() => { try { return +(localStorage.getItem('ht.ld.speed') || 1) || 1; } catch { return 1; } })();
+function SpeedPicker() {
+  const [v, setV] = useState(speed);
+  return <div className="ld-speed"><span className="muted small">⚡ Tốc độ:</span>{SPEEDS.map((x) => <button key={x} className={x === v ? 'on' : ''} onClick={() => { speed = x; setV(x); try { localStorage.setItem('ht.ld.speed', String(x)); } catch { /* bỏ qua */ } }}>{x}×</button>)}</div>;
+}
+/** 2 nút nghe: theo tốc độ đang chọn (tới 2.0× như người bản xứ nói nhanh) và chậm */
 function Play({ text, role }: { text: string; role: Role }) {
-  return <span className="row gap"><button className="btn sm" onClick={() => speak(text, false, role)}>▶ Nghe tốc độ thật</button><button className="btn ghost sm" onClick={() => speak(text, true, role)}>🐢 Chậm</button></span>;
+  return <span className="row gap"><button className="btn sm" onClick={() => speak(text, false, role, speed)}>▶ Nghe</button><button className="btn ghost sm" onClick={() => speak(text, true, role)}>🐢 Chậm</button></span>;
 }
 
 /** Câu trắc nghiệm nghe: nghe câu, chọn đáp án; sai/đúng đều hiện giải thích */
@@ -35,8 +42,10 @@ function Pick({ q, opts, right, explain, onDone }: { q: React.ReactNode; opts: s
 export function ListenDaily() {
   const { P } = useApp();
   const day = dayKey(), role = useMemo(() => roleFor(day + 'ld'), [day]);
-  const red = useMemo(() => daily(REDUCTIONS, 4, day, 1), [day]), lnk = useMemo(() => daily(LINK_SENTENCES, 3, day, 2), [day]), wk = useMemo(() => daily(WEAK, 4, day, 3), [day]);
-  const dict = useMemo(() => daily([...LINK_SENTENCES.map((x) => [x.s, x.vi] as const), ...WEAK.map((x) => [x[0], x[4]] as const)], 1, day, 4)[0], [day]);
+  // mỗi ngày: 6 câu nói tắt, 5 câu nối âm, 6 câu âm yếu (lấy từ kho ~80 câu mỗi loại, đời sống thật), 1 câu nghe chép
+  const LINKS = useMemo(() => [...LINK_REAL, ...LINK_SENTENCES.map((x) => ({ s: x.s, marked: x.marked, vi: x.vi }))], []);
+  const red = useMemo(() => daily(REDUCTIONS, 6, day, 1), [day]), lnk = useMemo(() => daily(LINKS, 5, day, 2), [day, LINKS]), wk = useMemo(() => daily(WEAK, 6, day, 3), [day]);
+  const dict = useMemo(() => daily([...LINKS.map((x) => [x.s, x.vi] as const), ...REDUCTIONS.map((x) => [x[0], x[4]] as const), ...WEAK.map((x) => [x[0], x[4]] as const)], 1, day, 4)[0], [day, LINKS]);
   const doneToday = (P.ld || {})[day] || 0;
   const [step, setStep] = useState(Math.min(doneToday, 4)), [answered, setAnswered] = useState<Record<string, boolean>>({});
   const mark = (k: string, ok: boolean) => { setAnswered((a) => ({ ...a, [k]: ok })); if (ok) addXP(1); };
@@ -57,6 +66,7 @@ export function ListenDaily() {
       <Section>
         <div className="row between wrap"><h3 className="m-0">🎧 Nghe mỗi ngày</h3><span className="muted small">🔥 chuỗi {streak} ngày · hôm nay {Math.min(doneToday, 5)}/5 bước</span></div>
         <p className="muted small m-0">Tiếng Việt nghe <b>từng chữ</b>, còn tiếng Anh nói nhanh thì <b>mất chữ</b>: nói tắt (want to → wanna), nối âm (an apple → a-napple), âm yếu (to → /tə/). Luyện 3 kiểu này mỗi ngày để não quen. Nghe không ra thì <b>nghe lại đúng khúc đó</b> và <b>hình dung ra hình ảnh</b>, đừng dịch từng chữ.</p>
+        <SpeedPicker />
         <div className="ld-steps">{STEPS.map(([ic, n], i) => <button key={n} className={(i === step ? 'on ' : '') + (i < doneToday ? 'done' : '')} onClick={() => setStep(i)}>{i < doneToday ? '✅' : ic} {n}</button>)}</div>
       </Section>
 
@@ -92,7 +102,7 @@ export function ListenDaily() {
         <h4 className="m-0">🔁 Nghe lại từng khúc + hình dung hình ảnh</h4>
         <p className="muted small m-0">Nghe cả câu trước. Khúc nào chưa nghe ra thì bấm nghe lại <b>đúng khúc đó</b> (bao nhiêu lần cũng được), nhắm mắt <b>tưởng tượng cảnh</b> đang diễn ra. Rồi chép lại cả câu.</p>
         <Play text={dict[0]} role={role} />
-        <div className="row gap wrap">{chunks.map((c, i) => <button key={i} className="btn ghost sm" onClick={() => { speak(c, false, role); setPlays({ ...plays, [i]: (plays[i] || 0) + 1 }); }}>🔁 Khúc {i + 1}{plays[i] ? ` ×${plays[i]}` : ''}</button>)}</div>
+        <div className="row gap wrap">{chunks.map((c, i) => <button key={i} className="btn ghost sm" onClick={() => { speak(c, false, role, speed); setPlays({ ...plays, [i]: (plays[i] || 0) + 1 }); }}>🔁 Khúc {i + 1}{plays[i] ? ` ×${plays[i]}` : ''}</button>)}</div>
         <textarea className="ans" rows={2} value={typed} disabled={checked} onChange={(e) => setTyped(e.target.value)} placeholder="Chép lại câu bạn nghe được…" spellCheck={false} />
         {!checked ? <button className="btn" disabled={!typed.trim()} onClick={() => { setChecked(true); const r = scoreSpeech(dict[0], [typed]); if (r.score >= 0.8) { addXP(3); celebrate('🎯 Nghe ra rồi! +3 ⭐'); } }}>✅ Kiểm tra</button>
           : sc && <div className="ld-explain"><WordsHit T={sc.T} hit={sc.hit} /> <b className={sc.score >= 0.8 ? 'okc' : 'badc'}>{Math.round(sc.score * 100)}%</b><br />Câu đúng: <b>{dict[0]}</b><br />🇻🇳 {dict[1]}<br /><span className="muted small">Từ màu đỏ là chỗ tai bạn còn "mất chữ" — nghe lại khúc đó vài lần nữa.</span></div>}

@@ -95,6 +95,20 @@ function clozeQuiz(paras: string[]): Q[] {
   return out;
 }
 
+const nz = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Chỉ giữ câu hỏi AI CHẮC CHẮN đúng: đáp án hợp lệ, T/F/NG chuẩn, câu căn cứ thật sự có trong bài (trừ Not Given) */
+function validQs(qs: Q[], text: string): Q[] {
+  const T = nz(text);
+  return qs.filter((q) => {
+    if (q.type === 'tfng') q.options = ['True', 'False', 'Not Given'];
+    if (!Array.isArray(q.options) || q.options.length < 2 || !(q.answer >= 0 && q.answer < q.options.length) || !q.q) return false;
+    if (new Set(q.options.map(nz)).size !== q.options.length) return false; // 2 lựa chọn trùng nhau
+    const ev = nz(q.evidence || '');
+    if (q.type === 'tfng' && q.answer === 2) return true; // Not Given: không có câu căn cứ chính xác
+    return ev.length > 15 && (T.includes(ev) || T.includes(ev.slice(0, 60)));
+  });
+}
+
 /** Kiểm tra hiểu bài sau khi đọc toàn văn: 🤖 AI ra đề kiểu IELTS hoặc 📝 câu điền từ không cần AI */
 function ArticleQuiz({ paras }: { paras: string[] }) {
   const [{ cefr }] = useGenPref();
@@ -106,12 +120,14 @@ function ArticleQuiz({ paras }: { paras: string[] }) {
       const r = await aiFetch('/api/gen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'quiz', text, cefr }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.questions?.length) throw new Error(d.msg || 'AI đang bận');
-      setQs(d.questions.filter((q: Q) => q.options?.length >= 2)); setAi(true);
+      const ok = validQs(d.questions, text);
+      if (ok.length < 3) throw new Error('AI ra đề chưa đủ chính xác');
+      setQs(ok); setAi(true);
     } catch (e) { setErr(`${(e as Error).message} — đã chuyển sang câu điền từ (không cần AI).`); setQs(clozeQuiz(paras)); setAi(false); }
     setBusy(false);
   };
   const score = qs ? qs.filter((q, i) => pick[i] === q.answer).length : 0, done = qs && Object.keys(pick).length === qs.length;
-  useEffect(() => { if (!done || !qs) return; if (score) addXP(score * 2); if (score >= qs.length * 0.7) celebrate(score === qs.length ? `🏆 Hiểu hết bài! +${score * 2} ⭐` : `👏 ${score}/${qs.length} câu đúng · +${score * 2} ⭐`, { big: score === qs.length }); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done && qs && score) addXP(score * 2); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!qs) return (
     <div className="t2-box">
       <b>🧠 Bạn hiểu bài tới đâu?</b>
@@ -131,11 +147,25 @@ function ArticleQuiz({ paras }: { paras: string[] }) {
         <div key={i} className="ld-q">
           <b>{i + 1}. {q.q}</b>
           <ChoiceList items={q.options} answered={pick[i] !== undefined} correctIdx={q.answer} pickedIdx={pick[i]} onPick={(k) => { if (pick[i] === undefined) setPick({ ...pick, [i]: k }); }} />
-          {pick[i] !== undefined && <div className="ld-explain">{pick[i] === q.answer ? '✅ Đúng! ' : '❌ Chưa đúng. '}{q.why_vi}{q.q_vi && <div className="muted small">🇻🇳 {q.q_vi}</div>}{q.evidence && <div className="small">📍 Trong bài: <i>“{q.evidence}”</i></div>}</div>}
+          {pick[i] !== undefined && (
+            <div className={'qa-exp ' + (pick[i] === q.answer ? 'ok' : 'bad')}>
+              <b>{pick[i] === q.answer ? '✅ Chính xác!' : <>❌ Chưa đúng — đáp án đúng: <u>{q.options[q.answer]}</u></>}</b>
+              {q.why_vi && <div>💡 {q.why_vi}</div>}
+              {q.evidence && !(q.type === 'tfng' && q.answer === 2) && <div className="small">📍 Trong bài: <i>“{q.evidence}”</i></div>}
+              {q.type === 'tfng' && q.answer === 2 && <div className="small muted">📍 Not Given = bài không nói đến thông tin này.</div>}
+              {q.q_vi && <div className="muted small">🇻🇳 Câu hỏi: {q.q_vi}</div>}
+            </div>
+          )}
         </div>
       ))}
-      {done && <div className="row gap wrap"><b className={score >= qs.length * 0.7 ? 'okc' : 'badc'}>Kết quả: {score}/{qs.length}{score ? ` · +${score * 2} ⭐` : ''}</b>
-        {score < qs.length * 0.7 && <span className="muted small">💪 Chưa sao! Đọc lại các câu ❌ và phần 📍 “Trong bài”, rồi làm đề khác nhé.</span>}<button className="btn sm ghost" onClick={() => { setQs(null); setPick({}); }}>🔁 Làm đề khác</button></div>}
+      {done && (
+        <div className={'qa-result ' + (score >= qs.length * 0.7 ? 'ok' : 'bad')} role="status">
+          <div className="qa-score">{score}/{qs.length}</div>
+          <div><b>{score === qs.length ? '🏆 Xuất sắc, hiểu hết bài!' : score >= qs.length * 0.7 ? '👏 Hiểu bài tốt!' : '💪 Chưa sao, đọc lại nhé!'}</b>
+            <div className="small">{score ? `+${score * 2} ⭐ · ` : ''}{score < qs.length ? 'Xem lại các câu ❌ và câu 📍 “Trong bài” ở ngay dưới mỗi câu.' : 'Thử một bài khó hơn nhé.'}</div></div>
+          <button className="btn sm" onClick={() => { setQs(null); setPick({}); }}>🔁 Làm đề khác</button>
+        </div>
+      )}
     </div>
   );
 }

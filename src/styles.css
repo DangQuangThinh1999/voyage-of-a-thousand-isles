@@ -1202,3 +1202,12 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .art-body p { margin: 0 0 10px; } .art-body h3 { margin: 14px 0 4px; font-size: 1.1rem; color: var(--pri); }
 .news h3 .tw { font-weight: 800; }
 .tratu-bm { cursor: grab; margin-left: 4px; } .tratu ol { padding-left: 20px; display: grid; gap: 6px; }
+
+/* Kiểm tra hiểu bài: giải thích ngay dưới đáp án, kết quả là khung cố định (không chữ bay che nội dung) */
+.qa-exp { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border-left: 4px solid var(--bad); background: var(--bad-soft); line-height: 1.6; }
+.qa-exp.ok { border-left-color: var(--good); background: var(--good-soft); }
+.qa-exp u { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.qa-result { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px; border-radius: 14px; border: 1px solid var(--bad); background: var(--bad-soft); }
+.qa-result.ok { border-color: var(--good); background: var(--good-soft); }
+.qa-result > div:nth-child(2) { flex: 1; min-width: 180px; }
+.qa-score { font-size: 1.8rem; font-weight: 900; font-variant-numeric: tabular-nums; }

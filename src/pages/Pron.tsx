@@ -12,6 +12,7 @@ import { useRouteParam } from '../lib/route';
 import { speak } from '../lib/speech';
 import { pick1, shuffle } from '../lib/util';
 import { app, save } from '../state/store';
+import { LoadBar } from '../components/Progress';
 import { LINK_RULES, LINK_SENTENCES } from '../data/linking';
 
 interface Sound { ipa: string; type: string; name_vi: string; examples: [string, string][]; how_vi: string; mistake_vi: string; vi_like: string }
@@ -125,7 +126,7 @@ function ReadIpa() {
     const opts = shuffle([w, ...others]);
     return { w, opts, ans: opts.indexOf(w) };
   }, [n, ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!q) return <Section><p className="muted">Đang tải…</p></Section>;
+  if (!q) return <LoadBar label="Đang tải bài luyện" est={2} />;
   const e = lookup(q.w);
   return (
     <Section>
@@ -164,7 +165,7 @@ function Stress() {
     k = ans;
     return { w, ipa, syl, ans: k };
   }, [n, ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!q) return <Section><p className="muted">Đang tải…</p></Section>;
+  if (!q) return <LoadBar label="Đang tải bài luyện" est={2} />;
   return (
     <Section>
       <div className="flex justify-between"><h3 className="m-0">🎯 Trọng âm rơi vào âm tiết nào?</h3><span className="muted small">Đúng {sc[0]}/{sc[1]}</span></div>
@@ -292,7 +293,7 @@ export function Pron() {
         <h2>🔊 Phát âm IPA</h2>
         <Pills id="pron" value={tab} onChange={setTab} items={[['chart', '🔤 Bảng IPA'], ['pairs', '👂 Cặp âm dễ nhầm'], ['read', '📖 Đọc phiên âm'], ['stress', '🎯 Trọng âm'], ['homo', '🔁 Từ đồng âm'], ['clusters', '🧩 Cụm phụ âm'], ['link', '🔗 Nối âm']]} />
       </div>
-      {tab === 'link' ? <Linking /> : tab === 'read' ? <ReadIpa /> : tab === 'stress' ? <Stress /> : !d ? <Section><p className="muted">Đang tải dữ liệu phát âm…</p></Section>
+      {tab === 'link' ? <Linking /> : tab === 'read' ? <ReadIpa /> : tab === 'stress' ? <Stress /> : !d ? <LoadBar label="Đang tải dữ liệu phát âm" est={2} />
         : tab === 'chart' ? <Chart d={d} /> : tab === 'pairs' ? <Pairs d={d} /> : tab === 'homo' ? <Homophones d={d} /> : <Clusters d={d} />}
     </>
   );

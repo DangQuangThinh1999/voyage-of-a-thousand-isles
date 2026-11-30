@@ -8,16 +8,30 @@ import { SayBoth } from './AudioButton';
 import { celebrate } from './Celebrate';
 import { Dropdown } from './Dropdown';
 import { TapText } from './TapText';
+import { LoadBar } from './Progress';
 import { Section } from './ui';
 
 interface Item { title: string; desc: string; link: string; img?: string; by?: string; date?: string }
-type Src = 'wiki' | 'nyt' | 'medium';
-const SRC: [Src, string, string][] = [['wiki', '📚 Wikipedia', 'Bài chọn lọc & đọc nhiều hôm nay'], ['nyt', '📰 New York Times', 'Tin mới theo chuyên mục'], ['medium', '✍️ Medium', 'Bài viết cá nhân, dễ đọc hơn báo']];
+type Src = string;
+/** Nguồn đọc: [mã, tên, mô tả] — ngoài wiki/nyt/medium là RSS trong danh sách cho phép của /api/feed (src=rss&id=…) */
+const SRC: [Src, string, string][] = [
+  ['wiki', '📚 Wikipedia', 'Kiến thức · bài chọn lọc & đọc nhiều hôm nay'], ['nyt', '📰 New York Times', 'Tin tức Mỹ & thế giới theo chuyên mục'], ['medium', '✍️ Medium', 'Bài viết cá nhân, dễ đọc'],
+  ['bbc-world', '🌍 BBC World', 'Tin thế giới · tiếng Anh-Anh'], ['bbc-science', '🔬 BBC Science', 'Khoa học & môi trường'],
+  ['aeon', '🧠 Aeon', 'Triết học, văn hoá, tư duy · bài sâu'], ['psyche', '🪞 Psyche', 'Tâm lý & sống tốt hơn'], ['bigthink', '💡 Big Think', 'Ý tưởng lớn, khoa học, tư duy'],
+  ['marginalian', '📖 The Marginalian', 'Văn chương, triết lý sống'], ['greatergood', '🌱 Greater Good (Berkeley)', 'Hạnh phúc, lòng biết ơn, khoa học về tâm'],
+  ['mindful', '🧘 Mindful', 'Chánh niệm, thiền'], ['tinybuddha', '🪷 Tiny Buddha', 'Tâm linh & bình an, dễ đọc'], ['zenhabits', '🍃 Zen Habits', 'Sống tối giản, thói quen tốt'],
+  ['smithsonian', '🏛️ Smithsonian', 'Lịch sử, văn hoá, khoa học'], ['atlas', '🗺️ Atlas Obscura', 'Địa danh & văn hoá kỳ lạ khắp thế giới'],
+  ['nasa', '🚀 NASA', 'Vũ trụ & thiên văn'], ['ted', '🎤 TED Ideas', 'Ý tưởng truyền cảm hứng'], ['npr-health', '🩺 NPR Health', 'Sức khoẻ'],
+];
 const NYT: [string, string][] = [['HomePage', 'Trang nhất'], ['World', 'Thế giới'], ['Technology', 'Công nghệ'], ['Science', 'Khoa học'], ['Health', 'Sức khoẻ'], ['Business', 'Kinh doanh'], ['Climate', 'Khí hậu'], ['Education', 'Giáo dục'], ['Travel', 'Du lịch'], ['Arts', 'Nghệ thuật'], ['Sports', 'Thể thao']];
 const MED: [string, string][] = [['self-improvement', 'Phát triển bản thân'], ['productivity', 'Năng suất'], ['psychology', 'Tâm lý'], ['technology', 'Công nghệ'], ['programming', 'Lập trình'], ['science', 'Khoa học'], ['education', 'Giáo dục'], ['marketing', 'Marketing'], ['startup', 'Khởi nghiệp'], ['writing', 'Viết lách'], ['travel', 'Du lịch']];
 const GB = { g: 'f' as const, lang: 'en-GB' };
 const READ_KEY = 'ht.news.read';
 const readSet = (): string[] => { try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]'); } catch { return []; } };
+/** số bài đã đọc theo ngày (bài đã đọc giữ nguyên; bộ đếm "hôm nay" về 0 mỗi ngày) */
+const DAY_KEY = 'ht.news.days';
+const dayCounts = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(DAY_KEY) || '{}'); } catch { return {}; } };
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 async function wiki(): Promise<Item[]> {
   const d = new Date(), url = `https://en.wikipedia.org/api/rest_v1/feed/featured/${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
@@ -26,8 +40,9 @@ async function wiki(): Promise<Item[]> {
   const map = (a: W): Item => ({ title: a.titles?.normalized || '', desc: a.extract || '', img: a.thumbnail?.source, link: a.content_urls?.desktop.page || 'https://en.wikipedia.org' });
   return [...(j.tfa ? [{ ...map(j.tfa), by: '⭐ Bài chọn lọc hôm nay' }] : []), ...((j.mostread?.articles || []) as W[]).filter((a) => a.extract).slice(0, 10).map(map)];
 }
-async function feed(src: 'nyt' | 'medium', key: string): Promise<Item[]> {
-  const r = await fetch(`/api/feed?src=${src}&${src === 'nyt' ? 'sec' : 'tag'}=${key}`);
+async function feed(src: string, key: string): Promise<Item[]> {
+  const q = src === 'nyt' ? `src=nyt&sec=${key}` : src === 'medium' ? `src=medium&tag=${key}` : `src=rss&id=${src}`;
+  const r = await fetch(`/api/feed?${q}`);
   if (!r.ok) throw new Error(r.status === 404 ? 'Chỉ chạy trên web đã deploy' : 'Không tải được tin');
   return (await r.json()).items || [];
 }
@@ -51,7 +66,7 @@ function Card({ it, done, onRead }: { it: Item; done: boolean; onRead: (e: React
 
 export function DailyReading() {
   const [src, setSrc] = useState<Src>('wiki'), [nyt, setNyt] = useState('Technology'), [med, setMed] = useState('self-improvement');
-  const [items, setItems] = useState<Item[] | null>(null), [err, setErr] = useState(''), [read, setRead] = useState(readSet), [paste, setPaste] = useState('');
+  const [items, setItems] = useState<Item[] | null>(null), [err, setErr] = useState(''), [read, setRead] = useState(readSet), [paste, setPaste] = useState(''), [days, setDays] = useState(dayCounts);
   useEffect(() => {
     let live = true; setItems(null); setErr('');
     (src === 'wiki' ? wiki() : feed(src, src === 'nyt' ? nyt : med)).then((x) => live && setItems(x)).catch((e) => { if (live) { setErr((e as Error).message); setItems([]); } });
@@ -61,6 +76,8 @@ export function DailyReading() {
   const markRead = (it: Item, e: React.MouseEvent) => {
     const next = [it.link, ...read].slice(0, 300); setRead(next);
     try { localStorage.setItem(READ_KEY, JSON.stringify(next)); } catch { /* bỏ qua */ }
+    const dc = dayCounts(); dc[todayKey()] = (dc[todayKey()] || 0) + 1; setDays(dc);
+    try { localStorage.setItem(DAY_KEY, JSON.stringify(dc)); } catch { /* bỏ qua */ }
     addXP(2); const r = (e.currentTarget as Element).getBoundingClientRect(); celebrate('+2 ⭐', { x: r.left + r.width / 2, y: r.top });
   };
   const today = read.length;
@@ -71,12 +88,13 @@ export function DailyReading() {
         <p className="muted small m-0">Đọc bài thật để tăng vốn từ. <b>Chạm vào từ</b> để xem nghĩa, phiên âm, nghe giọng Anh hoặc mở <b>📖 Oxford</b> nghe phát âm chuẩn. Đọc ở trang gốc gặp đoạn khó thì <b>copy dán vào ô “📋 Dán đoạn”</b> bên dưới.</p>
         <div className="pbar-row mt-2">
           <Dropdown label="Nguồn" value={src} onChange={setSrc} options={SRC.map(([v, l, s]) => ({ value: v, label: l, sub: s }))} />
+          <button className="btn ghost sm" title="Nguồn ngẫu nhiên" onClick={() => setSrc(SRC[Math.floor(Math.random() * SRC.length)][0])}>🎲 Nguồn khác</button>
           {src === 'nyt' && <Dropdown label="Chuyên mục" value={nyt} onChange={setNyt} options={NYT.map(([v, l]) => ({ value: v, label: l, sub: v }))} />}
           {src === 'medium' && <Dropdown label="Chủ đề" value={med} onChange={setMed} options={MED.map(([v, l]) => ({ value: v, label: l, sub: v }))} />}
-          <span className="muted small">📚 đã đọc {today} bài</span>
+          <span className="muted small">📚 Hôm nay đọc <b>{days[todayKey()] || 0}</b> bài · tổng {today} bài</span>
         </div>
       </Section>
-      {items === null ? <div className="card skel"><div className="skel-l w40" /><div className="skel-b" /><p className="muted small m-0">⏳ Đang lấy bài mới…</p></div>
+      {items === null ? <LoadBar label="📥 Đang lấy bài mới từ nguồn đã chọn" est={4} />
         : err ? <Section><p className="note m-0">⚠️ {err}</p></Section>
         : items.map((it) => <Card key={it.link + it.title} it={it} done={read.includes(it.link)} onRead={(e) => markRead(it, e)} />)}
       <Section>

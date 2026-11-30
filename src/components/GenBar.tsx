@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { generate, genHistory, hourly, type GenItem, type GenKind } from '../lib/gen';
 import { useGenPref } from '../state/prefs';
+import { LoadBar } from './Progress';
 import { Dropdown } from './Dropdown';
 
 const SEEN = 'ht.gen.seen.v1';
@@ -48,9 +49,9 @@ export function GenBar({ kind, onItem }: { kind: GenKind; onItem: (it: GenItem) 
           options={[{ value: -1, label: `${hist.length} bài` }, ...hist.map((h) => ({ value: h.id, label: h.title, sub: `${h.cefr} · ${h.topic}` }))]} />}
       </div>
       <AnimatePresence>
-        {busy && (
-          <motion.div className="gen-wait" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-            <div className="shimmer" /><p className="muted small m-0 mt-2">{WAIT[step]} (gói AI miễn phí, thường 20–50 giây)</p>
+        {(busy || (hrBusy && !hr)) && (
+          <motion.div className="gen-wait mt-2" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+            {busy ? <LoadBar key="gen" label={`🤖 ${WAIT[step]}`} est={35} /> : <LoadBar key="hr" label="📥 Đang lấy bài của giờ này" est={5} />}
           </motion.div>
         )}
       </AnimatePresence>

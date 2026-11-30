@@ -13,6 +13,7 @@ import { useGenPref } from '../state/prefs';
 import { addXP, go, useApp } from '../state/store';
 import { at, celebrate, CountUp } from '../components/Celebrate';
 import { perm } from '../lib/perm';
+import { LoadBar } from '../components/Progress';
 import { balance } from '../lib/nick';
 
 /** Đoạn từ trong kho theo mức độ */
@@ -41,7 +42,7 @@ function useWords(cefr: string, n: number, round: number) {
   }, [cefr, n, round]);
   return ws;
 }
-const Loading = () => <div className="card skel" aria-busy="true"><div className="skel-l w40" /><div className="row gap"><div className="skel-b" /><div className="skel-b" /></div></div>;
+const Loading = ({ label = '🎲 Đang chuẩn bị ván mới', est = 3 }: { label?: string; est?: number }) => <LoadBar label={label} est={est} />;
 
 function Match({ cefr, round, next }: { cefr: string; round: number; next: () => void }) {
   const ws = useWords(cefr, 6, round);
@@ -157,7 +158,7 @@ function Cloze({ cefr, topic, round, next, listen }: { cefr: string; topic: numb
   const word = (i: number) => toks[i].replace(/[^A-Za-z]/g, '');
   const bank = useMemo(() => shuffle(blanks.map(word)), [blanks]); // eslint-disable-line react-hooks/exhaustive-deps
   const easy = ['A1', 'A2', 'B1'].includes(cefr);
-  if (w === undefined) return <section className="card fun"><Loading /><p className="muted small m-0 center">⏳ Đang lấy bài đọc và hình ảnh{listen ? ', chuẩn bị giọng đọc' : ''}…</p></section>;
+  if (w === undefined) return <Loading label={`📥 Đang lấy bài đọc và hình ảnh${listen ? ', chuẩn bị giọng đọc' : ''}`} est={4} />;
   if (!w || !blanks.length) return <section className="card fun"><p className="muted">Không tải được bài (cần Internet). <button className="btn sm" onClick={next}>Thử lại</button></p></section>;
   const fillNext = (v: string) => { const i = blanks.find((b) => !ans[b]); if (i !== undefined) setAns({ ...ans, [i]: v }); };
   const check = () => {

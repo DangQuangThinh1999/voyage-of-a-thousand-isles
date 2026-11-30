@@ -5,6 +5,7 @@ import { aiFetch } from '../lib/ai';
 import { Cloud } from '../lib/cloud';
 import { askConfirm, go, toast, useApp, app } from '../state/store';
 import { baseOf, generateToPool, staticIds } from '../state/exam';
+import { LoadBar } from '../components/Progress';
 import { roadmap } from '../lib/roadmap';
 
 interface Me { enabled: boolean; login?: boolean; admin?: boolean; used?: number; limit?: number | null; remaining?: number | null; member?: boolean }
@@ -55,7 +56,7 @@ export function Admin() {
     if (!r.ok) toast('⚠️ Không thực hiện được'); else { toast('✅ Đã lưu'); reload(); }
   };
   if (err) return <section className="card"><h2 className="m-0">🛡️ Quản lý</h2><p className="muted">{err}</p></section>;
-  if (!d) return <section className="card"><p className="muted">Đang tải…</p></section>;
+  if (!d) return <LoadBar label="Đang tải danh sách người học" est={2} />;
   return (
     <>
       <div className="pagehead"><h2>🛡️ Quản lý lượt AI</h2></div>

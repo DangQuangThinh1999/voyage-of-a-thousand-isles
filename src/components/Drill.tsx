@@ -7,6 +7,7 @@ import { shuffle } from '../lib/util';
 import { addXP, app, save } from '../state/store';
 import { SayBoth } from './AudioButton';
 import { Bar } from './ui';
+import { LoadBar } from './Progress';
 import idx from '../data/drills/index.json';
 
 export interface DrillItem { t: 'mcq' | 'type' | 'fix'; q: string; opts?: string[]; a: number | string; en: string; vi: string; why: string }
@@ -27,7 +28,7 @@ export function Drill({ name }: { name: string }) {
   const reset = () => { setPick(null); setTyped(''); setChecked(null); };
   useEffect(() => { const f = fileOf(name); const load = f && FILES['../data/drills/' + f]; if (load) load().then((m) => start(m.default.items)); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!hasDrill(name)) return null;
-  if (!items) return <p className="muted small">Đang tải 20 câu luyện…</p>;
+  if (!items) return <LoadBar label="Đang tải 20 câu luyện" est={2} />;
   const k = q[i];
   if (k === undefined) {
     const best = Math.max(score, app.P.drill?.[name] || 0);

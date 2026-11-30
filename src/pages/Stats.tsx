@@ -10,6 +10,7 @@ import { addDays, dayKey } from '../lib/util';
 import { login } from '../state/actions';
 import { useApp } from '../state/store';
 import { skillStats } from './Skills';
+import { LoadBar } from '../components/Progress';
 import { titleOf, xpLevel } from '../lib/level';
 
 type Badge = [icon: string, name: string, desc: string, ok: boolean];
@@ -103,7 +104,7 @@ function Leaderboard({ P }: { P: Progress }) {
       <h3 className="m-0">🏅 Bảng xếp hạng (số từ đã học)</h3>
       {!u && <p className="muted small">Đăng nhập Google để có tên trên bảng xếp hạng. <button className="btn ghost sm" onClick={login}>Đăng nhập</button></p>}
       {err ? <p className="note small">Chưa mở được bảng xếp hạng. Chủ app cần cập nhật quy tắc Firestore (file firestore.rules, mục board) rồi deploy.</p>
-        : !rows ? <p className="muted">Đang tải…</p>
+        : !rows ? <LoadBar label="🏆 Đang tải bảng xếp hạng" est={3} />
           : rows.length === 0 ? <p className="muted">Chưa có ai. Bạn là người đầu tiên!</p>
             : <ol className="board">{rows.map((r, i) => (
               <motion.li key={r.uid} className={u && r.uid === u.uid ? 'me' : ''} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }}>

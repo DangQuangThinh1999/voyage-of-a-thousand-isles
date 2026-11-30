@@ -33,12 +33,13 @@ import { Admin } from './pages/Admin';
 import { ExamDock } from './components/ExamDock';
 const Stats = lazy(() => import('./pages/Stats'));
 const Fun = lazy(() => import('./pages/Fun'));
-const FunPage = () => <Suspense fallback={<div className="card skel"><div className="skel-l w40" /><div className="skel-b" /></div>}><Fun /></Suspense>;
+const FunPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Fun /></Suspense>;
 const Habits = lazy(() => import('./pages/Habits'));
-const HabitsPage = () => <Suspense fallback={<div className="card skel"><div className="skel-l w40" /><div className="skel-b" /></div>}><Habits /></Suspense>;
+const HabitsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Habits /></Suspense>;
 const Garden = lazy(() => import('./pages/Garden'));
-const GardenPage = () => <Suspense fallback={<div className="card skel"><div className="skel-l w40" /><div className="skel-b" /></div>}><Garden /></Suspense>;
-const StatsPage = () => <Suspense fallback={<p className="muted">Đang tải…</p>}><Stats /></Suspense>;
+const GardenPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Garden /></Suspense>;
+const StatsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Stats /></Suspense>;
+import { LoadBar } from './components/Progress';
 import { app, useApp, type Screen } from './state/store';
 
 const PAGES: Record<Screen, () => JSX.Element | null> = {

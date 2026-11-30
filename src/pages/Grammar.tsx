@@ -17,6 +17,7 @@ import { smartCheck, type SmartCheck } from '../lib/aicheck';
 import { VerdictCard } from '../components/VerdictCard';
 import { StepProgress } from '../components/Progress';
 import { app, emit, save, useApp } from '../state/store';
+import { LoadBar } from '../components/Progress';
 import { addMistake, tallySkill } from '../lib/progress';
 
 const GROUPS: [string, string, string[]][] = [
@@ -196,7 +197,7 @@ function PosGuess() {
   const [q, setQ] = useState(() => shuffle(pool)[0]);
   const [pick, setPick] = useState<string | null>(null);
   const [score, setScore] = useState([0, 0]);
-  if (!pool.length) return <Section><p className="muted">Đang tải từ điển…</p></Section>;
+  if (!pool.length) return <LoadBar label="Đang tải từ điển" est={2} />;
   const e = lookup(q || pool[0])!;
   const next = () => { setQ(shuffle(pool)[0]); setPick(null); };
   return (

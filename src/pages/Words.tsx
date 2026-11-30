@@ -24,6 +24,7 @@ import { VerdictCard } from '../components/VerdictCard';
 import { StepProgress } from '../components/Progress';
 import { firstSense } from '../data/bank';
 import { addMistake, tallySkill } from '../lib/progress';
+import { LoadBar } from '../components/Progress';
 import { checkTyped, GROUP, knowWord, saveSentence, leftToday, learnWord, nextWordQ, pickWordAnswer, quitWords, startWords } from '../state/words';
 
 const WPD = [10, 20, 30, 40, 50, 70, 100];
@@ -32,7 +33,7 @@ const fmt = (n: number) => n.toLocaleString('vi-VN');
 /** Học từ mới mỗi ngày từ kho ~10.000 từ, rải đều theo số từ/ngày */
 export function Words() {
   const { W } = useApp();
-  if (W && W.phase === 'loading') return <Card className="center"><p className="muted">Đang tải từ vựng…</p></Card>;
+  if (W && W.phase === 'loading') return <LoadBar label="📗 Đang tải từ vựng" est={2} />;
   if (W && W.phase === 'learn') return <LearnCard />;
   if (W && W.phase === 'quiz') return <QuizCard />;
   return <WordsHome />;

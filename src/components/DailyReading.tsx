@@ -111,7 +111,7 @@ function ArticleQuiz({ paras }: { paras: string[] }) {
     setBusy(false);
   };
   const score = qs ? qs.filter((q, i) => pick[i] === q.answer).length : 0, done = qs && Object.keys(pick).length === qs.length;
-  useEffect(() => { if (done && qs) { addXP(score * 2); celebrate(score === qs.length ? `🏆 Hiểu hết bài! +${score * 2} ⭐` : `${score}/${qs.length} câu đúng · +${score * 2} ⭐`, { big: score === qs.length }); } }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!done || !qs) return; if (score) addXP(score * 2); if (score >= qs.length * 0.7) celebrate(score === qs.length ? `🏆 Hiểu hết bài! +${score * 2} ⭐` : `👏 ${score}/${qs.length} câu đúng · +${score * 2} ⭐`, { big: score === qs.length }); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!qs) return (
     <div className="t2-box">
       <b>🧠 Bạn hiểu bài tới đâu?</b>
@@ -134,7 +134,8 @@ function ArticleQuiz({ paras }: { paras: string[] }) {
           {pick[i] !== undefined && <div className="ld-explain">{pick[i] === q.answer ? '✅ Đúng! ' : '❌ Chưa đúng. '}{q.why_vi}{q.q_vi && <div className="muted small">🇻🇳 {q.q_vi}</div>}{q.evidence && <div className="small">📍 Trong bài: <i>“{q.evidence}”</i></div>}</div>}
         </div>
       ))}
-      {done && <div className="row gap wrap"><b className={score >= qs.length * 0.7 ? 'okc' : 'badc'}>Kết quả: {score}/{qs.length}</b><button className="btn sm ghost" onClick={() => { setQs(null); setPick({}); }}>🔁 Làm đề khác</button></div>}
+      {done && <div className="row gap wrap"><b className={score >= qs.length * 0.7 ? 'okc' : 'badc'}>Kết quả: {score}/{qs.length}{score ? ` · +${score * 2} ⭐` : ''}</b>
+        {score < qs.length * 0.7 && <span className="muted small">💪 Chưa sao! Đọc lại các câu ❌ và phần 📍 “Trong bài”, rồi làm đề khác nhé.</span>}<button className="btn sm ghost" onClick={() => { setQs(null); setPick({}); }}>🔁 Làm đề khác</button></div>}
     </div>
   );
 }

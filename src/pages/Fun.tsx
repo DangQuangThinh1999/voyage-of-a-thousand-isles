@@ -77,7 +77,7 @@ function Speed({ cefr, round, next }: { cefr: string; round: number; next: () =>
   useEffect(() => { setI(0); setScore(0); setEnd(0); }, [ws]);
   useEffect(() => { if (!end) return; const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, [end]);
   const left = end ? Math.max(0, Math.ceil((end - now) / 1000)) : 60, over = !!end && left === 0;
-  useEffect(() => { if (over) { setBest('speed-' + cefr, score); if (score) celebrate(`⏱️ ${score} từ!`, { big: true }); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (over) { const rec = score >= 5 && score > best('speed-' + cefr); setBest('speed-' + cefr, score); if (rec) celebrate(`🏆 Kỷ lục mới: ${score} từ!`, { big: true }); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   const w = ws?.[i % (ws?.length || 1)];
   const opts = useMemo(() => (ws && w ? shuffle([w, ...shuffle(ws.filter((x) => x !== w)).slice(0, 3)]) : []), [ws, w]);
   if (!ws || !w) return <Loading />;
@@ -102,7 +102,7 @@ function Spell({ cefr, round, next, hear }: { cefr: string; round: number; next:
   useEffect(() => { if (hear && w) setTimeout(() => speak(w.w, false, role), 300); }, [hear, w, role]);
   if (!ws) return <Loading />;
   if (!w) return <section className="card fun center"><div className="huge">🏁</div><h3>Đúng {score}/{ws.length} từ</h3><button className="btn" onClick={next}>🎲 Ván mới</button></section>;
-  const check = () => { const good = v.trim().toLowerCase() === w.w; setOk(good); if (good) { setScore(score + 1); addXP(1); celebrate('+1 ⭐'); if (i + 1 === ws.length) setTimeout(() => celebrate('🏆 Hoàn thành!', { big: true }), 400); } speak(w.w); };
+  const check = () => { const good = v.trim().toLowerCase() === w.w; setOk(good); if (good) { setScore(score + 1); addXP(1); celebrate('+1 ⭐'); if (i + 1 === ws.length && score + 1 >= ws.length * 0.7) setTimeout(() => celebrate(score + 1 === ws.length ? '🏆 Đúng hết!' : '👏 Làm tốt lắm!', { big: score + 1 === ws.length }), 400); } speak(w.w); };
   return (
     <section className="card fun">
       <div className="row between"><b>{hear ? '👂 Nghe rồi gõ lại từ' : '🔤 Sắp lại thành từ đúng'}</b><span className="muted small">{i + 1}/{ws.length} · đúng {score}</span></div>
@@ -164,7 +164,8 @@ function Cloze({ cefr, topic, round, next, listen }: { cefr: string; topic: numb
   const check = () => {
     setDone(true);
     const ok = blanks.filter((b) => (ans[b] || '').trim().toLowerCase() === word(b).toLowerCase()).length;
-    if (ok) { addXP(ok); celebrate(ok === blanks.length ? `🏆 Đúng hết! +${ok} ⭐` : `+${ok} ⭐`, { big: ok === blanks.length }); }
+    if (ok) addXP(ok);
+    if (ok >= blanks.length * 0.7) celebrate(ok === blanks.length ? `🏆 Đúng hết! +${ok} ⭐` : `👏 ${ok}/${blanks.length} · +${ok} ⭐`, { big: ok === blanks.length });
   };
   const used = new Set(Object.values(ans));
   return (

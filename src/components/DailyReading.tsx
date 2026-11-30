@@ -11,7 +11,7 @@ import { TapText } from './TapText';
 import { LoadBar } from './Progress';
 import { Section } from './ui';
 
-interface Item { title: string; desc: string; link: string; img?: string; by?: string; date?: string }
+interface Item { title: string; desc: string; link: string; img?: string; by?: string; date?: string; full?: string[]; wiki?: boolean }
 type Src = string;
 /** Nguồn đọc: [mã, tên, mô tả] — ngoài wiki/nyt/medium là RSS trong danh sách cho phép của /api/feed (src=rss&id=…) */
 const SRC: [Src, string, string][] = [
@@ -46,7 +46,7 @@ async function wiki(): Promise<Item[]> {
   const d = new Date(), url = `https://en.wikipedia.org/api/rest_v1/feed/featured/${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
   const j = await (await fetch(url)).json();
   type W = { titles?: { normalized: string }; extract?: string; thumbnail?: { source: string }; content_urls?: { desktop: { page: string } } };
-  const map = (a: W): Item => ({ title: a.titles?.normalized || '', desc: a.extract || '', img: a.thumbnail?.source, link: a.content_urls?.desktop.page || 'https://en.wikipedia.org' });
+  const map = (a: W): Item => ({ title: a.titles?.normalized || '', desc: a.extract || '', img: a.thumbnail?.source, link: a.content_urls?.desktop.page || 'https://en.wikipedia.org', wiki: true });
   return [...(j.tfa ? [{ ...map(j.tfa), by: '⭐ Bài chọn lọc hôm nay' }] : []), ...((j.mostread?.articles || []) as W[]).filter((a) => a.extract).slice(0, 10).map(map)];
 }
 async function feed(src: string, key: string): Promise<Item[]> {
@@ -56,7 +56,50 @@ async function feed(src: string, key: string): Promise<Item[]> {
   return (await r.json()).items || [];
 }
 
-function Card({ it, done, onRead }: { it: Item; done: boolean; onRead: (e: React.MouseEvent) => void }) {
+/** Toàn văn Wikipedia (API chính thức, CC BY-SA): đoạn văn + tiêu đề mục ("## …") */
+async function wikiFull(title: string): Promise<string[]> {
+  const j = await (await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(title)}`)).json();
+  const page = Object.values(j?.query?.pages || {})[0] as { extract?: string } | undefined;
+  const out: string[] = [];
+  for (const line of (page?.extract || '').split('\n')) {
+    const t = line.trim(); if (!t) continue;
+    const h = t.match(/^=+\s*(.*?)\s*=+$/);
+    if (h) { if (/^(See also|References|Notes|External links|Further reading|Bibliography|Sources|Citations)$/i.test(h[1])) break; out.push('## ' + h[1]); } else out.push(t);
+  }
+  return out.slice(0, 120);
+}
+
+/** Trang chi tiết: đọc toàn văn trong app (Wikipedia, NASA — được phép đăng lại); nguồn khác: tóm tắt + bài gốc + dán đoạn */
+function Article({ it, done, onRead, onBack }: { it: Item; done: boolean; onRead: (e: React.MouseEvent) => void; onBack: () => void }) {
+  const [paras, setParas] = useState<string[] | null>(it.full || (it.wiki ? null : []));
+  useEffect(() => { scrollTo({ top: 0 }); if (it.wiki) wikiFull(it.title).then(setParas).catch(() => setParas([])); }, [it]);
+  useEffect(() => () => stopSpeaking(), []);
+  const body = (paras || []).filter((p) => !p.startsWith('## ')).join(' ');
+  return (
+    <article className="card art">
+      <button className="btn ghost sm" onClick={onBack}>← Danh sách bài</button>
+      {it.img && <img className="art-img" src={it.img} alt="" />}
+      {it.by && <small className="muted">{it.by}</small>}
+      <h2 className="m-0"><TapText text={it.title} /> <SayBoth text={it.title} size="xs" role={GB} /></h2>
+      {paras === null ? <LoadBar label="📖 Đang tải toàn văn bài viết" est={3} />
+        : paras.length ? <>
+          <div className="row gap wrap"><button className="btn sm" onClick={() => speak(body.slice(0, 4000), false, GB)}>▶ Nghe cả bài (giọng Anh)</button><button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button></div>
+          <div className="art-body">{paras.map((p, i) => p.startsWith('## ') ? <h3 key={i}>{p.slice(3)}</h3>
+            : <p key={i}><TapText text={p} /> <button className="icon xs" title="Nghe đoạn này" onClick={() => speak(p, false, GB)}>🔊</button></p>)}</div>
+          <p className="muted small m-0">Nguồn: <a href={it.link} target="_blank" rel="noopener">{it.link}</a> · {it.wiki ? 'Wikipedia, giấy phép CC BY-SA 4.0' : 'NASA — tài liệu công cộng'}</p>
+        </> : <>
+          {it.desc && <div className="news-d"><TapText text={it.desc} /> <SayBoth text={it.desc} size="xs" role={GB} /></div>}
+          <p className="note small m-0">📌 Nguồn này không cho phép đăng lại toàn văn, nên ở đây chỉ có tóm tắt. Bấm <b>🔗 Đọc bài gốc</b>, gặp đoạn khó thì copy dán vào ô <b>📋 Dán đoạn</b> ở cuối trang để tra từ và nghe.</p>
+        </>}
+      <div className="row gap wrap">
+        <a className="btn sm ghost" href={it.link} target="_blank" rel="noopener">🔗 Đọc bài gốc</a>
+        <button className={'btn sm ' + (done ? '' : 'glow')} disabled={done} onClick={onRead}>{done ? '✅ Đã đọc' : '✔ Đọc xong (+2 ⭐)'}</button>
+      </div>
+    </article>
+  );
+}
+
+function Card({ it, done, onRead, onOpen }: { it: Item; done: boolean; onRead: (e: React.MouseEvent) => void; onOpen: () => void }) {
   return (
     <article className={'card news' + (done ? ' done' : '')}>
       {it.img && <img src={it.img} alt="" loading="lazy" />}
@@ -65,7 +108,8 @@ function Card({ it, done, onRead }: { it: Item; done: boolean; onRead: (e: React
         <h3 className="m-0"><TapText text={it.title} /> <SayBoth text={it.title} size="xs" role={GB} /></h3>
         {it.desc && <div className="news-d"><TapText text={it.desc} /> <SayBoth text={it.desc} size="xs" role={GB} /></div>}
         <div className="row gap wrap">
-          <a className="btn sm" href={it.link} target="_blank" rel="noopener">🔗 Đọc bài gốc</a>
+          <button className="btn sm" onClick={onOpen}>📖 {it.wiki || it.full ? 'Đọc toàn bài' : 'Xem chi tiết'}</button>
+          <a className="btn sm ghost" href={it.link} target="_blank" rel="noopener">🔗 Bài gốc</a>
           <button className={'btn sm ' + (done ? '' : 'ghost')} disabled={done} onClick={onRead}>{done ? '✅ Đã đọc' : '✔ Đánh dấu đã đọc (+2 ⭐)'}</button>
         </div>
       </div>
@@ -75,9 +119,9 @@ function Card({ it, done, onRead }: { it: Item; done: boolean; onRead: (e: React
 
 export function DailyReading() {
   const [src, setSrc] = useState<Src>('wiki'), [nyt, setNyt] = useState('Technology'), [med, setMed] = useState('self-improvement');
-  const [items, setItems] = useState<Item[] | null>(null), [err, setErr] = useState(''), [read, setRead] = useState(readSet), [paste, setPaste] = useState(''), [days, setDays] = useState(dayCounts);
+  const [items, setItems] = useState<Item[] | null>(null), [err, setErr] = useState(''), [read, setRead] = useState(readSet), [paste, setPaste] = useState(''), [days, setDays] = useState(dayCounts), [open, setOpen] = useState<Item | null>(null);
   useEffect(() => {
-    let live = true; setItems(null); setErr('');
+    let live = true; setItems(null); setErr(''); setOpen(null);
     (src === 'wiki' ? cached('wiki', wiki) : cached(src + (src === 'nyt' ? '.' + nyt : src === 'medium' ? '.' + med : ''), () => feed(src, src === 'nyt' ? nyt : med))).then((x) => live && setItems(x)).catch((e) => { if (live) { setErr((e as Error).message); setItems([]); } });
     return () => { live = false; };
   }, [src, nyt, med]);
@@ -105,7 +149,8 @@ export function DailyReading() {
       </Section>
       {items === null ? <LoadBar label="📥 Đang lấy bài mới từ nguồn đã chọn" est={4} />
         : err ? <Section><p className="note m-0">⚠️ {err}</p></Section>
-        : items.map((it) => <Card key={it.link + it.title} it={it} done={read.includes(it.link)} onRead={(e) => markRead(it, e)} />)}
+        : open ? <Article it={open} done={read.includes(open.link)} onRead={(e) => markRead(open, e)} onBack={() => setOpen(null)} />
+        : items.map((it) => <Card key={it.link + it.title} it={it} done={read.includes(it.link)} onRead={(e) => markRead(it, e)} onOpen={() => setOpen(it)} />)}
       <Section>
         <h3 className="m-0">📋 Dán đoạn bạn đang đọc</h3>
         <textarea className="ans" rows={4} value={paste} onChange={(e) => setPaste(e.target.value.slice(0, 3000))} placeholder="Copy 1 đoạn từ Medium, NYT, Wikipedia… rồi dán vào đây" />

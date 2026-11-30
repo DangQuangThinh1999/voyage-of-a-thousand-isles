@@ -1,6 +1,6 @@
 // Vercel Function: GET /api/feed?src=nyt&sec=Technology  |  /api/feed?src=medium&tag=productivity  |  /api/feed?src=rss&id=aeon
 // Lấy TIÊU ĐỀ + TÓM TẮT bài mới từ RSS công khai (NYT, Medium) cho mục Đọc báo mỗi ngày. Không lấy toàn văn (tôn trọng bản quyền) —
-// người học bấm "Đọc bài gốc" để mở trang thật. Chỉ cho phép các nguồn trong danh sách (không phải proxy tuỳ ý). Cache 30 phút.
+// người học bấm "Đọc bài gốc" để mở trang thật. Chỉ cho phép các nguồn trong danh sách (không phải proxy tuỳ ý). CDN cache 2 tiếng: chỉ khi có người mở và bản lưu đã cũ mới lấy lại.
 /** Nguồn đọc khắp thế giới (RSS công khai): tư duy, văn hoá, tâm linh, khoa học… — chỉ id trong danh sách này */
 const FEEDS: Record<string, string> = {
   'bbc-world': 'https://feeds.bbci.co.uk/news/world/rss.xml', 'bbc-science': 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml',
@@ -28,6 +28,6 @@ export async function GET(req: Request): Promise<Response> {
       return { title: strip(tag(it, 'title')), link: strip(tag(it, 'link')), desc: desc.slice(0, 420), date: strip(tag(it, 'pubDate')), by: strip(tag(it, 'dc:creator')),
         img: (it.match(/<media:content[^>]+url="([^"]+)"/) || it.match(/<img[^>]+src="([^"]+)"/) || [])[1] || '' };
     }).filter((x) => x.title && x.link.startsWith('https://'));
-    return Response.json({ items }, { headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' } });
+    return Response.json({ items }, { headers: { 'Cache-Control': 'public, s-maxage=7200, stale-while-revalidate=600' } });
   } catch { return Response.json({ error: 'feed_failed' }, { status: 502 }); }
 }

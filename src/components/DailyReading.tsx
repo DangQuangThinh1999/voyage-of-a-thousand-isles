@@ -33,6 +33,15 @@ const DAY_KEY = 'ht.news.days';
 const dayCounts = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(DAY_KEY) || '{}'); } catch { return {}; } };
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
+/** Bộ nhớ đệm trên máy 2 tiếng mỗi nguồn: mở lại trong 2 tiếng không gửi yêu cầu nào */
+const TTL = 2 * 3600_000;
+async function cached(key: string, load: () => Promise<Item[]>): Promise<Item[]> {
+  const k = 'ht.news.c.' + key;
+  try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.at < TTL && c.items?.length) return c.items; } catch { /* bỏ qua */ }
+  const items = await load();
+  try { if (items.length) localStorage.setItem(k, JSON.stringify({ at: Date.now(), items })); } catch { /* đầy bộ nhớ: bỏ qua */ }
+  return items;
+}
 async function wiki(): Promise<Item[]> {
   const d = new Date(), url = `https://en.wikipedia.org/api/rest_v1/feed/featured/${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
   const j = await (await fetch(url)).json();
@@ -69,7 +78,7 @@ export function DailyReading() {
   const [items, setItems] = useState<Item[] | null>(null), [err, setErr] = useState(''), [read, setRead] = useState(readSet), [paste, setPaste] = useState(''), [days, setDays] = useState(dayCounts);
   useEffect(() => {
     let live = true; setItems(null); setErr('');
-    (src === 'wiki' ? wiki() : feed(src, src === 'nyt' ? nyt : med)).then((x) => live && setItems(x)).catch((e) => { if (live) { setErr((e as Error).message); setItems([]); } });
+    (src === 'wiki' ? cached('wiki', wiki) : cached(src + (src === 'nyt' ? '.' + nyt : src === 'medium' ? '.' + med : ''), () => feed(src, src === 'nyt' ? nyt : med))).then((x) => live && setItems(x)).catch((e) => { if (live) { setErr((e as Error).message); setItems([]); } });
     return () => { live = false; };
   }, [src, nyt, med]);
   useEffect(() => () => stopSpeaking(), []);

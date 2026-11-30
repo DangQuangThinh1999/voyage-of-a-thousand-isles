@@ -1168,3 +1168,18 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .t2-check button { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-weight: 600; }
 .t2-check button span { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--line); display: grid; place-items: center; font-weight: 900; color: #0b1220; flex: 0 0 auto; }
 .t2-check button.on { border-color: var(--good); } .t2-check button.on span { background: var(--good); border-color: var(--good); }
+.pop-act { display: flex; align-items: center; gap: 6px; margin-top: 6px; } .pop-act a { font-size: .8rem; font-weight: 700; color: var(--pri); }
+
+/* 📰 Đọc báo mỗi ngày */
+.news { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: start; }
+.news img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+.news:not(:has(img)) { grid-template-columns: 1fr; }
+.news-b { display: grid; gap: 8px; min-width: 0; }
+.news-d { line-height: 1.8; font-size: 1rem; }
+.news.done { opacity: .7; }
+@media (max-width: 640px) { .news { grid-template-columns: 1fr; } .news img { aspect-ratio: 16 / 9; } }
+
+/* Đang tạo / lấy bài: khoá & làm mờ nội dung phía sau thanh tạo bài, không cho bấm */
+.genbar.loading ~ * { pointer-events: none; user-select: none; opacity: .35; filter: blur(1.5px) grayscale(.3); transition: opacity .2s, filter .2s; }
+.genbar.loading::after { content: '⏳ Đang lấy bài mới… vui lòng chờ'; display: block; margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--pri-soft); color: var(--pri); font-weight: 700; font-size: .9rem; animation: genpulse 1.2s ease-in-out infinite; }
+@keyframes genpulse { 50% { opacity: .55; } }

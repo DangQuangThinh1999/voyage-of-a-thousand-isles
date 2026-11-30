@@ -39,11 +39,11 @@ export function GenBar({ kind, onItem }: { kind: GenKind; onItem: (it: GenItem) 
     clearInterval(t); setBusy(false);
   }
   return (
-    <div className="card genbar">
+    <div className={'card genbar' + (busy || (hrBusy && !hr) ? ' loading' : '')} aria-busy={busy || (hrBusy && !hr)}>
       <div className="flex flex-wrap items-center gap-2">
         {hr ? <button className="btn ghost hourly-btn" onClick={() => { markSeen(hr); onItem(hr); }} title={hr.title}>🕐 Bài của giờ này <small>· bài mới lúc {nextHour}:00</small></button>
-          : hrBusy ? <span className="muted small"><span className="spin" /> Đang lấy bài của giờ này…</span> : null}
-        <motion.button className="btn glow" disabled={busy} onClick={go} whileTap={{ scale: 0.96 }}>{busy ? '⏳ Đang tạo…' : '✨ Tạo bài mới (AI)'}</motion.button>
+          : null}
+        <motion.button className="btn glow" disabled={busy || (hrBusy && !hr)} onClick={go} whileTap={{ scale: 0.96 }}>{busy ? '⏳ Đang tạo…' : hrBusy && !hr ? '⏳ Đang lấy bài…' : '✨ Tạo bài mới (AI)'}</motion.button>
         {hist.length > 0 && <Dropdown align="right" label="Đã tạo" value={-1} onChange={(id) => { const it = hist.find((h) => h.id === id); if (it) onItem(it); }}
           options={[{ value: -1, label: `${hist.length} bài` }, ...hist.map((h) => ({ value: h.id, label: h.title, sub: `${h.cefr} · ${h.topic}` }))]} />}
       </div>

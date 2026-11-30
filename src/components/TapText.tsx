@@ -23,6 +23,11 @@ export function TapText({ text, className = '' }: { text: string; className?: st
               <span className="pop" role="tooltip">
                 <b>{sel.e ? sel.e.w : raw}</b> {sel.e?.ipa && <span className="muted">/{sel.e.ipa}/</span>}<br />
                 {sel.e ? <>{sel.e.vi} <i className="muted">· {posVi(sel.e.pos)}</i>{sel.e.awl && <span className="band"> · học thuật</span>}</> : <span className="muted">Chưa có trong kho từ</span>}
+                <span className="pop-act">
+                  <button type="button" className="icon xs" title="Nghe giọng Anh" onClick={(ev) => { ev.stopPropagation(); speak(sel.e?.w || raw, false, { g: 'f', lang: 'en-GB' }); }}>🔊</button>
+                  <button type="button" className="icon xs" title="Nghe chậm" onClick={(ev) => { ev.stopPropagation(); speak(sel.e?.w || raw, true, { g: 'f', lang: 'en-GB' }); }}>🐢</button>
+                  <a href={`https://www.oxfordlearnersdictionaries.com/search/english/?q=${encodeURIComponent((sel.e?.w || raw).toLowerCase())}`} target="_blank" rel="noopener" onClick={(ev) => ev.stopPropagation()}>📖 Oxford</a>
+                </span>
               </span>
             )}
           </span>

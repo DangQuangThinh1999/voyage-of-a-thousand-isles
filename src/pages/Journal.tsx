@@ -15,10 +15,17 @@ import { dayKey } from '../lib/util';
 import { copyJournal, deleteJournal, saveJournal } from '../state/actions';
 import { useGenPref } from '../state/prefs';
 import { PracticeBar } from '../components/PracticeBar';
+import { Task2Guide } from '../components/Task2Guide';
+import { useRouteParam } from '../lib/route';
 import { addXP, app, useApp } from '../state/store';
 
 /** Viết: nhật ký hằng ngày hoặc đề IELTS, máy chấm 4 tiêu chí + sửa lỗi, lưu bài, chép để nhờ sửa */
 export function Journal() {
+  const [t] = useRouteParam<'write' | 'guide'>('t', 'write');
+  if (t === 'guide') return <><PracticeBar /><Task2Guide /></>;
+  return <JournalWrite />;
+}
+function JournalWrite() {
   const [{ src }] = useGenPref();
   const { P } = useApp();
   const [text, setText] = useState('');

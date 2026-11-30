@@ -10,12 +10,13 @@ export const ACTS: Act[] = [
   ['read', 'skills', 'read', '📖', 'Đọc hiểu', 'Bài đọc + câu hỏi kiểu IELTS', true],
   ['listen', 'skills', 'listen', '🎧', 'Nghe hiểu', 'Hội thoại, bài giảng, nhiều giọng', true],
   ['speak', 'speak', null, '🗣️', 'Nói', 'Nói theo chủ đề, mẫu câu, hỏi đáp giám khảo', true],
-  ['write', 'journal', null, '✍️', 'Viết', 'Viết bài, AI chấm 4 tiêu chí', true],
+  ['write', 'journal', 'write', '✍️', 'Viết', 'Viết bài, AI chấm 4 tiêu chí', true],
+  ['guide', 'journal', 'guide', '📘', 'Cẩm nang Writing Task 2', 'Bài mẫu, dạng đề, phát triển ý, đổi chủ ngữ, brainstorm', false],
   ['review', 'review', null, '🔁', 'Ôn từ', 'Lặp lại ngắt quãng các từ đã học', false],
   ['weak', 'skills', 'weak', '📊', 'Kỹ năng yếu', 'Xem kỹ năng nào cần luyện thêm', false],
 ];
 export const PRACTICE_SCREENS: Screen[] = ['skills', 'speak', 'journal', 'review'];
-const curAct = (scr: Screen) => (scr === 'skills' ? getParam('t') || 'weak' : scr === 'journal' ? 'write' : scr);
+const curAct = (scr: Screen) => (scr === 'skills' ? getParam('t') || 'weak' : scr === 'journal' ? (getParam('t') === 'guide' ? 'guide' : 'write') : scr);
 /** Mở 1 hoạt động luyện tập */
 export function openAct(key: string) {
   const a = ACTS.find((x) => x[0] === key); if (!a) return;

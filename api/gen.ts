@@ -65,8 +65,21 @@ vocab: 5–8 từ/cụm hay trong bài có phiên âm Anh /.../ và nghĩa.`,
 
 export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req, 60); if (bad) return bad;
-  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[] };
+  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+  // Kiểm tra hiểu bài cho bài người học vừa đọc (Đọc báo → đọc toàn bài): câu hỏi dựa HOÀN TOÀN vào văn bản gửi lên
+  if (b.kind === 'quiz') {
+    const text = String(b.text || '').slice(0, 9000), cefr = String(b.cefr || 'B1').slice(0, 4);
+    if (text.length < 200) return json({ error: 'bad_text' }, 400);
+    const rule = `Dưới đây là BÀI ĐỌC người học vừa đọc. Soạn đúng 6 câu kiểm tra hiểu bài kiểu IELTS ở mức ${cefr} (câu hỏi rõ, ngắn):
+- 1 câu "mcq" về Ý CHÍNH của bài; 2 câu "mcq" về CHI TIẾT; 2 câu "tfng" (options đúng là ["True","False","Not Given"], có ít nhất 1 câu Not Given); 1 câu "mcq" hỏi NGHĨA CỦA 1 TỪ/CỤM TỪ khó trong ngữ cảnh (options là 4 nghĩa tiếng Anh ngắn).
+- mcq có 4 lựa chọn, đáp án sai phải hợp lý; vị trí đáp án đúng đa dạng. answer là chỉ số 0-based.
+- evidence: câu NGUYÊN VĂN trong bài làm căn cứ. why_vi: giải thích ngắn bằng tiếng Việt vì sao đúng/sai. q_vi: dịch câu hỏi.
+- Chỉ dùng thông tin trong bài.
+BÀI ĐỌC:
+<<<${text}>>>`;
+    return gemini(BASE, rule, { type: 'OBJECT', properties: { questions: { type: 'ARRAY', items: QUESTION } }, required: ['questions'] }, 0.3);
+  }
   const spec = SPEC[String(b.kind)];
   if (!spec) return json({ error: 'bad_kind' }, 400);
   const cefr = String(b.cefr || 'A2').slice(0, 4), band = String(b.band || '').slice(0, 8), topic = String(b.topic || 'daily life').slice(0, b.kind === 'sample' ? 600 : 60);

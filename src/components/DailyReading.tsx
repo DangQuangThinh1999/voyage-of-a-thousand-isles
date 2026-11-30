@@ -9,6 +9,11 @@ import { celebrate } from './Celebrate';
 import { Dropdown } from './Dropdown';
 import { TapText } from './TapText';
 import { LoadBar } from './Progress';
+import { aiFetch } from '../lib/ai';
+import { lookup } from '../lib/lex';
+import { shuffle } from '../lib/util';
+import { useGenPref } from '../state/prefs';
+import { ChoiceList } from './ChoiceList';
 import { Section } from './ui';
 
 interface Item { title: string; desc: string; link: string; img?: string; by?: string; date?: string; full?: string[]; wiki?: boolean }
@@ -69,6 +74,71 @@ async function wikiFull(title: string): Promise<string[]> {
   return out.slice(0, 120);
 }
 
+interface Q { type: 'mcq' | 'tfng' | 'gap'; q: string; q_vi?: string; options: string[]; answer: number; evidence?: string; why_vi?: string }
+const STOPW = new Set('about above after again against because before being below between could during every first other their there these those through under until where which while would should people years'.split(' '));
+/** Không cần AI: câu điền từ lấy từ chính bài (từ nội dung ≥ 5 chữ cái, 3 phương án nhiễu cùng từ loại trong bài) */
+function clozeQuiz(paras: string[]): Q[] {
+  const sents = paras.filter((p) => !p.startsWith('## ')).join(' ').match(/[^.!?]+[.!?]/g) || [];
+  const pool = new Map<string, string>();
+  for (const s of sents) for (const w of s.match(/\b[a-z]{5,12}\b/g) || []) { const e = lookup(w); if (e && !STOPW.has(w)) pool.set(w, e.pos); }
+  const out: Q[] = [], used = new Set<string>();
+  for (const s of shuffle(sents.filter((x) => x.length > 50 && x.length < 260))) {
+    const cand = (s.match(/\b[a-z]{5,12}\b/g) || []).filter((w) => pool.has(w) && !used.has(w));
+    if (!cand.length) continue;
+    const w = cand[Math.floor(Math.random() * cand.length)], same = [...pool].filter(([x, p]) => x !== w && p === pool.get(w)).map(([x]) => x);
+    if (same.length < 3) continue;
+    used.add(w);
+    const options = shuffle([w, ...shuffle(same).slice(0, 3)]);
+    out.push({ type: 'gap', q: s.trim().replace(new RegExp(`\\b${w}\\b`), '_____'), options, answer: options.indexOf(w), evidence: s.trim(), why_vi: `Từ đúng: “${w}” — ${lookup(w)?.vi || ''}` });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/** Kiểm tra hiểu bài sau khi đọc toàn văn: 🤖 AI ra đề kiểu IELTS hoặc 📝 câu điền từ không cần AI */
+function ArticleQuiz({ paras }: { paras: string[] }) {
+  const [{ cefr }] = useGenPref();
+  const [qs, setQs] = useState<Q[] | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [pick, setPick] = useState<Record<number, number>>({}), [ai, setAi] = useState(false);
+  const text = paras.filter((p) => !p.startsWith('## ')).join('\n').slice(0, 9000);
+  const runAI = async () => {
+    setBusy(true); setErr(''); setPick({});
+    try {
+      const r = await aiFetch('/api/gen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'quiz', text, cefr }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.questions?.length) throw new Error(d.msg || 'AI đang bận');
+      setQs(d.questions.filter((q: Q) => q.options?.length >= 2)); setAi(true);
+    } catch (e) { setErr(`${(e as Error).message} — đã chuyển sang câu điền từ (không cần AI).`); setQs(clozeQuiz(paras)); setAi(false); }
+    setBusy(false);
+  };
+  const score = qs ? qs.filter((q, i) => pick[i] === q.answer).length : 0, done = qs && Object.keys(pick).length === qs.length;
+  useEffect(() => { if (done && qs) { addXP(score * 2); celebrate(score === qs.length ? `🏆 Hiểu hết bài! +${score * 2} ⭐` : `${score}/${qs.length} câu đúng · +${score * 2} ⭐`, { big: score === qs.length }); } }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!qs) return (
+    <div className="t2-box">
+      <b>🧠 Bạn hiểu bài tới đâu?</b>
+      <p className="muted small m-0">Làm vài câu hỏi về chính bài vừa đọc (mức {cefr}, đổi ở Luyện tập → Mức độ).</p>
+      {busy ? <LoadBar label="🤖 AI đang đọc bài và ra câu hỏi" est={25} /> : <div className="row gap wrap">
+        <button className="btn glow" onClick={runAI}>🤖 AI ra đề kiểu IELTS (1 lượt AI)</button>
+        <button className="btn ghost" onClick={() => { setQs(clozeQuiz(paras)); setAi(false); }}>📝 Điền từ (không cần AI)</button>
+      </div>}
+    </div>
+  );
+  return (
+    <div className="t2-box quiz">
+      <div className="row between wrap"><b>🧠 {ai ? 'Câu hỏi đọc hiểu (AI)' : 'Điền từ còn thiếu'}</b><span className="muted small">{Object.keys(pick).length}/{qs.length} câu · đúng {score}</span></div>
+      {err && <p className="note small m-0">{err}</p>}
+      {qs.length === 0 && <p className="muted m-0">Bài này chưa ra được câu hỏi điền từ, thử 🤖 AI nhé.</p>}
+      {qs.map((q, i) => (
+        <div key={i} className="ld-q">
+          <b>{i + 1}. {q.q}</b>
+          <ChoiceList items={q.options} answered={pick[i] !== undefined} correctIdx={q.answer} pickedIdx={pick[i]} onPick={(k) => { if (pick[i] === undefined) setPick({ ...pick, [i]: k }); }} />
+          {pick[i] !== undefined && <div className="ld-explain">{pick[i] === q.answer ? '✅ Đúng! ' : '❌ Chưa đúng. '}{q.why_vi}{q.q_vi && <div className="muted small">🇻🇳 {q.q_vi}</div>}{q.evidence && <div className="small">📍 Trong bài: <i>“{q.evidence}”</i></div>}</div>}
+        </div>
+      ))}
+      {done && <div className="row gap wrap"><b className={score >= qs.length * 0.7 ? 'okc' : 'badc'}>Kết quả: {score}/{qs.length}</b><button className="btn sm ghost" onClick={() => { setQs(null); setPick({}); }}>🔁 Làm đề khác</button></div>}
+    </div>
+  );
+}
+
 /** Trang chi tiết: đọc toàn văn trong app (Wikipedia, NASA — được phép đăng lại); nguồn khác: tóm tắt + bài gốc + dán đoạn */
 function Article({ it, done, onRead, onBack }: { it: Item; done: boolean; onRead: (e: React.MouseEvent) => void; onBack: () => void }) {
   const [paras, setParas] = useState<string[] | null>(it.full || (it.wiki ? null : []));
@@ -87,6 +157,7 @@ function Article({ it, done, onRead, onBack }: { it: Item; done: boolean; onRead
           <div className="art-body">{paras.map((p, i) => p.startsWith('## ') ? <h3 key={i}>{p.slice(3)}</h3>
             : <p key={i}><TapText text={p} /> <button className="icon xs" title="Nghe đoạn này" onClick={() => speak(p, false, GB)}>🔊</button></p>)}</div>
           <p className="muted small m-0">Nguồn: <a href={it.link} target="_blank" rel="noopener">{it.link}</a> · {it.wiki ? 'Wikipedia, giấy phép CC BY-SA 4.0' : 'NASA — tài liệu công cộng'}</p>
+          <ArticleQuiz paras={paras} />
         </> : <>
           {it.desc && <div className="news-d"><TapText text={it.desc} /> <SayBoth text={it.desc} size="xs" role={GB} /></div>}
           <p className="note small m-0">📌 Nguồn này không cho phép đăng lại toàn văn, nên ở đây chỉ có tóm tắt. Bấm <b>🔗 Đọc bài gốc</b>, gặp đoạn khó thì copy dán vào ô <b>📋 Dán đoạn</b> ở cuối trang để tra từ và nghe.</p>

@@ -1,3 +1,4 @@
+// (Mục 🎧 Nghe mỗi ngày đã gỡ khỏi giao diện theo yêu cầu; giữ dữ liệu để dùng lại cho trò chơi / bài nghe sau.)
 // Dữ liệu "🎧 Nghe mỗi ngày": 3 kiểu MẤT CHỮ khi người bản xứ nói nhanh.
 // 1) Nói tắt (reduction): want to → wanna.  2) Nối âm: dùng LINK_SENTENCES (data/linking).  3) Âm yếu / nuốt âm: to, of, and, can… đọc lướt.
 

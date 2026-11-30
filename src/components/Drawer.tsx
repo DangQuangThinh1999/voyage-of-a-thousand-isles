@@ -18,6 +18,7 @@ const ITEMS: [Screen, string, string, string][] = [
   ['grammar', '📐', 'Ngữ pháp', 'Thư viện, sửa lỗi'],
   ['ipa', '🔊', 'Phát âm', 'IPA, trọng âm, nối âm'],
   ['skills', '🎯', 'Luyện tập', 'Đọc · Nghe · Nói · Viết · Ôn từ'],
+  ['habits', '📅', 'Thói quen', 'Bảng tích thói quen mỗi ngày'],
   ['fun', '🎮', 'Giải trí', 'Trò chơi từ vựng, điền từ theo ảnh'],
   ['garden', '🚧', 'Khu vườn', 'Đang bảo trì'],
   ['stats', '🏆', 'Thành tựu', 'Cấp độ, xếp hạng'],

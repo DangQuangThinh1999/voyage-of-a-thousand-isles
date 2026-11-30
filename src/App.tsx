@@ -34,13 +34,15 @@ import { ExamDock } from './components/ExamDock';
 const Stats = lazy(() => import('./pages/Stats'));
 const Fun = lazy(() => import('./pages/Fun'));
 const FunPage = () => <Suspense fallback={<div className="card skel"><div className="skel-l w40" /><div className="skel-b" /></div>}><Fun /></Suspense>;
+const Habits = lazy(() => import('./pages/Habits'));
+const HabitsPage = () => <Suspense fallback={<div className="card skel"><div className="skel-l w40" /><div className="skel-b" /></div>}><Habits /></Suspense>;
 const Garden = lazy(() => import('./pages/Garden'));
 const GardenPage = () => <Suspense fallback={<div className="card skel"><div className="skel-l w40" /><div className="skel-b" /></div>}><Garden /></Suspense>;
 const StatsPage = () => <Suspense fallback={<p className="muted">Đang tải…</p>}><Stats /></Suspense>;
 import { app, useApp, type Screen } from './state/store';
 
 const PAGES: Record<Screen, () => JSX.Element | null> = {
-  home: Home, unit: Unit, session: Session, words: Words, grammar: Grammar, speak: Speak, ipa: Pron, skills: Skills, stats: StatsPage, review: Review, journal: Journal, plan: Plan, settings: Settings, mic: MicTest, exam: Exam, admin: Admin, fun: FunPage, garden: GardenPage,
+  home: Home, unit: Unit, session: Session, words: Words, grammar: Grammar, speak: Speak, ipa: Pron, skills: Skills, stats: StatsPage, review: Review, journal: Journal, plan: Plan, settings: Settings, mic: MicTest, exam: Exam, admin: Admin, fun: FunPage, garden: GardenPage, habits: HabitsPage,
 };
 
 export default function App() {

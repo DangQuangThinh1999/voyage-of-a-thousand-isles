@@ -13,7 +13,6 @@ import { norm } from '../lib/text';
 import { useGenPref } from '../state/prefs';
 import { PracticeBar } from '../components/PracticeBar';
 import { Cast } from '../components/Cast';
-import { ListenDaily } from '../components/ListenDaily';
 import { addXP, app, go, save, tab as goTab, useApp } from '../state/store';
 
 export const SKILLS: [key: string, icon: string, name: string, color: string][] = [
@@ -173,7 +172,7 @@ const SETS = () => [
 /** Tab Kỹ năng: kỹ năng yếu + luyện Đọc + luyện Nghe */
 export function Skills() {
   const { P } = useApp();
-  const [tab, setTab] = useRouteParam<'daily' | 'weak' | 'read' | 'listen'>('t', 'weak');
+  const [tab, setTab] = useRouteParam<'weak' | 'read' | 'listen'>('t', 'weak');
   const sets = SETS();
   const [ai, setAi] = useState<GenItem | null>(null), [{ src }] = useGenPref();
   const [si, setSi] = useRouteNum('s', 0);
@@ -214,8 +213,7 @@ export function Skills() {
           ) : <Section><p className="muted">Làm thêm vài bài (mỗi kỹ năng ít nhất 5 câu) để app biết kỹ năng nào yếu nhất.</p><button className="btn" onClick={() => go('home')}>Học tiếp →</button></Section>}
         </>
       )}
-      {tab === 'daily' && <ListenDaily />}
-      {tab !== 'weak' && tab !== 'daily' && (
+      {tab !== 'weak' && (
         <>
           {src === 'ai' && <GenBar kind={tab === 'read' ? 'reading' : 'listening'} onItem={setAi} />}
           {src === 'lib' && <Section>

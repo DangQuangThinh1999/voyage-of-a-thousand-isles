@@ -26,7 +26,7 @@ export async function GET(req: Request): Promise<Response> {
     if (!r.ok) return Response.json({ error: 'feed_' + r.status }, { status: 502 });
     const xml = await r.text();
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 15).map(([, it]) => {
-      const desc = strip(tag(it, 'description') || tag(it, 'content:encoded'));
+      const desc = strip(tag(it, 'description') || tag(it, 'content:encoded')).replace(/\s*Continue reading on [^»]*»?\s*$/i, '').trim();
       const full = src === 'rss' && FULL_OK.has(u.searchParams.get('id') || '')
         ? tag(it, 'content:encoded').replace(/<!\[CDATA\[|\]\]>/g, '').split(/<\/p>|<br\s*\/?>|<\/h\d>|<\/li>/i).map(strip).filter((p) => p.length > 30).slice(0, 80) : undefined;
       return { title: strip(tag(it, 'title')), link: strip(tag(it, 'link')), desc: (desc || (full || []).join(' ')).slice(0, 420), date: strip(tag(it, 'pubDate')), by: strip(tag(it, 'dc:creator')), full,

@@ -1,7 +1,7 @@
 // 📰 ĐỌC BÁO MỖI NGÀY: Wikipedia (bài chọn lọc + đọc nhiều hôm nay), New York Times, Medium — tăng vốn từ bằng bài thật.
 // Chạm từ: nghĩa + IPA + nghe giọng Anh + link Oxford. NYT/Medium chỉ hiện tiêu đề + tóm tắt (bản quyền) → "Đọc bài gốc";
 // đoạn đang đọc ở trang gốc thì dán vào ô "📋 Dán đoạn" để tra từ & nghe đọc.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { speak, stopSpeaking } from '../lib/speech';
 import { addXP } from '../state/store';
 import { SayBoth } from './AudioButton';
@@ -99,6 +99,28 @@ function Article({ it, done, onRead, onBack }: { it: Item; done: boolean; onRead
   );
 }
 
+/** Công cụ tra từ trên MỌI trang (bookmarklet): chạy trong trình duyệt của người dùng, không chép bài về app */
+function TratuTool() {
+  const bm = `javascript:(function(){var s=document.createElement('script');s.src='${location.origin}/tratu/tratu.js?v=1';document.body.appendChild(s)})()`;
+  const a = useRef<HTMLAnchorElement>(null), [copied, setCopied] = useState(false);
+  useEffect(() => { a.current?.setAttribute('href', bm); }, [bm]);
+  return (
+    <details className="card t2-part tratu">
+      <summary><span>🧩</span> Tra từ ngay trên trang báo gốc (NYT, Medium, BBC…)</summary>
+      <div className="t2-body">
+        <p className="m-0">Cài 1 lần, sau đó ở <b>bất kỳ trang tiếng Anh nào</b>: <b>chạm 1 từ</b> → phiên âm, nghĩa, nghe, Oxford · <b>bôi đen cụm từ / câu</b> → dịch cả cụm + phiên âm từng từ + nghe.</p>
+        <div className="t2-box"><b>💻 Máy tính (Chrome, Edge, Cốc Cốc)</b>
+          <ol className="m-0"><li>Bấm <b>Ctrl+Shift+B</b> để hiện thanh dấu trang.</li><li><b>Kéo thả</b> nút này lên thanh dấu trang: <a ref={a} className="btn sm tratu-bm" onClick={(e) => e.preventDefault()}>🔎 Hải Trình Tra từ</a></li><li>Mở bài báo → bấm <b>🔎 Hải Trình Tra từ</b> trên thanh dấu trang → chạm từ hoặc bôi đen cụm từ.</li></ol></div>
+        <div className="t2-box"><b>📱 Điện thoại (Chrome Android)</b>
+          <ol className="m-0"><li>Bấm <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(bm).then(() => setCopied(true)); }}>{copied ? '✅ Đã copy' : '📋 Copy mã'}</button></li>
+            <li>Chrome → ⋮ → ☆ thêm dấu trang cho trang bất kỳ → <b>Sửa</b>: tên <b>tratu</b>, ô URL <b>dán mã vừa copy</b> → Lưu.</li>
+            <li>Mở bài báo → bấm vào thanh địa chỉ, gõ <b>tratu</b> → chọn dấu trang <b>tratu</b> (dòng có ngôi sao) → bắt đầu chạm từ.</li></ol></div>
+        <p className="muted small m-0">Bấm lại dấu trang hoặc ✕ trên huy hiệu góc dưới để tắt. Một số trang chặn công cụ ngoài (bảo mật) — khi đó dùng ô 📋 Dán đoạn bên dưới.</p>
+      </div>
+    </details>
+  );
+}
+
 function Card({ it, done, onRead, onOpen }: { it: Item; done: boolean; onRead: (e: React.MouseEvent) => void; onOpen: () => void }) {
   return (
     <article className={'card news' + (done ? ' done' : '')}>
@@ -151,6 +173,7 @@ export function DailyReading() {
         : err ? <Section><p className="note m-0">⚠️ {err}</p></Section>
         : open ? <Article it={open} done={read.includes(open.link)} onRead={(e) => markRead(open, e)} onBack={() => setOpen(null)} />
         : items.map((it) => <Card key={it.link + it.title} it={it} done={read.includes(it.link)} onRead={(e) => markRead(it, e)} onOpen={() => setOpen(it)} />)}
+      <TratuTool />
       <Section>
         <h3 className="m-0">📋 Dán đoạn bạn đang đọc</h3>
         <textarea className="ans" rows={4} value={paste} onChange={(e) => setPaste(e.target.value.slice(0, 3000))} placeholder="Copy 1 đoạn từ Medium, NYT, Wikipedia… rồi dán vào đây" />

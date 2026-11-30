@@ -1201,3 +1201,4 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .art-body { display: grid; gap: 4px; font-size: 1.06rem; line-height: 1.85; }
 .art-body p { margin: 0 0 10px; } .art-body h3 { margin: 14px 0 4px; font-size: 1.1rem; color: var(--pri); }
 .news h3 .tw { font-weight: 800; }
+.tratu-bm { cursor: grab; margin-left: 4px; } .tratu ol { padding-left: 20px; display: grid; gap: 6px; }

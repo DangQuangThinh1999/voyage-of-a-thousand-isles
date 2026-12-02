@@ -1,0 +1,259 @@
+# CLAUDE.md — Hải trình vạn đảo (Hải Trình {target})
+
+Project guide for Claude sessions. Read this instead of re-reading the codebase; open only the files named for the area you change.
+Last full review: 2026-12-02 (HEAD `4f16b8e`, 121 commits). `README.md` is stale (it still describes the early "Hải Trình 5.5" version), so trust this file.
+
+## 1. What it is
+
+- A personal English-learning web app for **Vietnamese learners** aiming at **IELTS** (A1 up to the band they pick). Small closed group: max 9 learners plus admin.
+- **All UI copy is Vietnamese**. Every English sentence should have 🔊 audio + Vietnamese translation. IPA is British (`/.../`).
+- Header title is `Hải Trình {P.settings.target}` (e.g. "Hải Trình 6.5"). Firebase project / Vercel site: `voyage-of-a-thousand-isles`.
+- Ocean/voyage theme: weeks are islands, a boat sails to the target band; dark theme by default.
+
+## 2. Stack and commands
+
+| Area | Tech |
+|---|---|
+| UI | React 18.3 + TypeScript 5.9 (strict, `noUnusedLocals`), Vite 5, `motion` (framer-motion successor), `recharts` (Stats only) |
+| CSS | Hand-written `src/styles.css` (~1200 lines, CSS vars, `max-width` media queries) + Tailwind 4 utilities only (`src/tw.css`, **no preflight**) |
+| State | Custom tiny store (`useSyncExternalStore`), no Redux/router library |
+| Backend | Vercel Functions in `api/*.ts` (Web `Request`/`Response` handlers `GET`/`POST`) |
+| Data | Firebase Auth (Google) + Firestore. Client SDK is loaded at runtime from gstatic (not bundled); server uses `firebase-admin` |
+| AI | Google **Gemini free tier** only (no paid APIs). Fallback grammar checks via public LanguageTool |
+
+```bash
+npm run dev          # vite on :5173 (api/* does NOT run here; use `vercel dev` to test functions)
+npm run build        # bank-meta → build-lex → tsc -b → vite build → tratu  (see §7)
+npm run preview
+npm run check-level -- src/data/levels/b1.ts
+node tools/check-vocab.cjs data/vocab/<file>.json
+node tools/check-drills.cjs [NN ...]
+```
+
+- Deploy: **Vercel** auto-builds on push to `main` (`vercel.json`: `npm ci`, `npm run build`, output `dist`, SPA rewrite for everything except `api/`, `assets/`, `tratu/`; `/tratu/*` has CORS `*` + 1-day cache).
+- Firestore rules: `firebase deploy --only firestore:rules --project voyage-of-a-thousand-isles`. `firebase.json` also has a hosting block, but production hosting is Vercel.
+- Env vars (Vercel, server-side; names only): `GEMINI_API_KEY` (required for AI), `GEMINI_MODEL` (optional model to try first), `FIREBASE_SERVICE_ACCOUNT` (service-account JSON; enables quota/bank/hourly), `ADMIN_EMAIL` (comma/space separated admin emails). Client: `VITE_TEST_HOOK=1` exposes `window.__app` for Playwright (`src/testHook.ts`; also on in dev).
+- Firebase web config is in `src/config.ts` (public by design; set `firebase: null` to disable login).
+- No .env file in the repo. Never print secret values.
+
+## 3. Architecture map
+
+| Path | Purpose |
+|---|---|
+| `src/main.tsx` | Boot: `initApp()`, auto-reload once on `vite:preloadError` (stale chunks after deploy), splash hide, test hook |
+| `src/App.tsx` | Shell: Sidebar, Header, `PAGES` map screen→component, global overlays (Toast, Search, ConfirmDialog, Celebrate, WeekSheet, NickModal, LoginPrompt, Drawer, ExamDock). Lazy pages: Stats, Fun, Habits, Garden |
+| `src/state/store.ts` | `app` singleton (P progress, scr screen, arg, S session, R review, W words…), `emit()`, `useApp()`, URL routing (`SLUG`, `SUB`, `readHash`, `getParam/setParam`), `go/tab/withLeave/askConfirm/toast/goWeek`, `save()`/`addXP()`, time tracking (15 s ticks per skill, idle >90 s ignored) |
+| `src/state/session.ts` | Unit lesson / legacy quick-test runner (steps, answers, mic, passage playback) |
+| `src/state/exam.ts` | AI exam lifecycle, shared exam bank, auto-stocking, grading (`submitExam`, `pctToBand`) |
+| `src/state/words.ts` | Daily new-words flow (groups of 10: learn cards → quiz) |
+| `src/state/resume.ts` | Saves unfinished session/chunk/exam; on reopen asks "▶ Làm tiếp / 🏠 Về trang chủ" |
+| `src/state/prefs.ts` | Shared practice prefs `ht.genpref.v1`: CEFR level + topic (src is forced to `'ai'`) |
+| `src/state/actions.ts` | Small actions: review cards, journal, settings setters, login/logout, reset, mic test |
+| `src/lib/progress.ts` | `Progress` type (the whole saved state), load/persist (guest vs logged-in), `mergeProgress` (cloud merge rules per field), helpers (`levelNow`, `weekNow`, `bankLearned`, `tallySkill`, `addMistake`) |
+| `src/lib/roadmap.ts` | Weeks computed from target band + words/day; `LOCK_BAND = 7.5`, `weekLocked` |
+| `src/lib/cloud.ts` | Firebase auth, `saves/{uid}` pull/push (debounced 4 s), leaderboard `board/{uid}`, `Cloud.token()` |
+| `src/lib/ai.ts` | `aiFetch()` (adds Firebase ID token, toasts limit errors), `quota` + `refreshQuota()` (sets `perm.admin/unlock`) |
+| `src/lib/perm.ts` | `perm` flags, `ADMIN_ONLY` screens, `visible(scr)` |
+| `src/lib/speech.ts` | TTS + speech recognition + recording (see §6) |
+| `src/lib/gen.ts` | `TOPICS` (24 fields × angles), `LEVELS_GEN`, `generate()` (POST /api/gen), `hourly()`; history `ht55.gen.v1` |
+| `src/lib/lex.ts` | Loads `data/extra/{ipa,same,dict}.json` (`?url`), `wordIpa`, `sentenceIpa`, `sameAs`, `lookup`, `lemma` |
+| `src/lib/{text,sentence,aicheck,coach,grammar,grammarLessons,quizHelp,familyHelp,srs,exercises,chunkQueue,nick,level,util,route}.ts` | Scoring/typo tolerance; sentence rules + LanguageTool; `/api/check` smart check; rule-based IELTS coach; grammar explainer + lessons; SRS; unit exercise builders; chunk regrade queue; nickname moderation/cost; XP levels; helpers; `useRouteParam/useRouteNum` |
+| `src/pages/*.tsx` | One file per screen (see §4) |
+| `src/components/*.tsx` | Shared UI (see §5); `components/steps/*` = one component per lesson step type, run by `SessionRunner` via `STEP_VIEWS` |
+| `src/data/` | Static content: `a1.ts` (weeks 1–4 units, `WEEK_GOALS`, `ROADMAP`, `DAILY_PLAN`, `JOURNAL_PROMPTS`), `units/a2.ts` (weeks 5–8, lazy), `levels/{a2..c2}.ts` (`LEVELS`: reading/listening/writing/speaking sets), `drills/NN.json` (45 grammar drills × 20), `speak.ts`, `speakTopics.ts`, `task2.ts`, `linking.ts`, `bank.ts` + `bank-meta.json` |
+| `api/` | Serverless endpoints (see §8). Files starting with `_` are helpers, not routes |
+| `tools/` | Build and content scripts (see §7) |
+| `data/` | Word bank JSON, sources, lexicons, pre-made exams, generated `extra/` |
+| `.vocab-work/` | Gitignored scratch area for vocab generation jobs |
+| `public/` | Icons, logo, `tratu/tratu.js` (bookmarklet) |
+
+### Routing
+
+- Path-based, like breadcrumbs: `/` home, `/tuan-N` (week), `/tuan-N/<unitId>`, `/<slug>/<sub-slug>`, `/de-thi/<key>`. Extra params go in `?query`.
+- `SLUG` (screen → slug) and `SUB` (sub-tabs with slug + label) live in `store.ts`. Sub-tab state uses `useRouteParam('t', default)`; it always writes `t` to the path so the breadcrumb has every level.
+- Old `#/...` links are converted automatically. Leaving an unfinished session goes through `withLeave()` (confirm dialog).
+
+### Navigation
+
+- `TABS` in `components/Tabs.tsx`: home 🏠 Học, words 📗 Từ mới, skills 🎯 Luyện tập, fun 🎮 Giải trí, habits 📅, garden 🚧, grammar 📐, ipa 🔊, stats 🏆, plan 🗺️. On phones only the first 4 + "☰ Thêm" show (`d-only`/`m-only` classes); the rest is in `Drawer.tsx` (`ITEMS`).
+- Desktop (≥1100px): `Sidebar.tsx` shows week cards with MiniRing/MiniBar and a "📝 Kiểm tra tuần N · best%" button.
+- Practice (`skills`, `speak`, `journal`, `review`) is one tab with `PracticeBar` (dropdown of `ACTS` + LevelPicker + TopicPicker).
+
+## 4. Feature inventory
+
+Progress lives in `P` (`Progress`, localStorage `ht55.progress.v1` → Firestore `saves/{uid}`) unless noted. "AI" means Gemini through `/api/*`.
+
+### 🏠 Học (Home, weekly lessons)
+| Feature | Files | Data | Saved |
+|---|---|---|---|
+| Dashboard: greeting, level ring, quick tiles, voyage map (islands per week), quiz of the day, PronTip | `components/Dashboard.tsx`, `pages/Home.tsx` | roadmap | P |
+| Week banners (CEFR, band, goal, grammar focus, "sau tuần này bạn làm được"), weekly vocab row, unit cards; WeekCarousel for weeks without units; week details in a Sheet | `Home.tsx`, `WeekDetail.tsx` (`WeekSheet`, `WeekOutcome`), `WeekCarousel.tsx`, `UnitCard.tsx` | `a1.ts`, `units/a2.ts`, `roadmap.ts` | — |
+| Unit page: 5 parts (📚 Từ vựng, 🎧 Nghe, 🗣️ Nói, 📖 Đọc, ✍️ Viết), word list, sample sentences with GrammarNotes, "⚡ Kiểm tra nhanh chủ đề" | `pages/Unit.tsx`, `pages/Session.tsx`, `SessionRunner.tsx`, `steps/*`, `lib/exercises.ts` (`BUILD`) | static units (16 words each; vocab taught in groups of ~6) | `P.units[id][kind]`, `P.sk` |
+| Weekly / topic exam (Kiểm tra tuần / chủ đề) → AI exam page (below) | `state/exam.ts`, `pages/Exam.tsx` | — | `P.tests['w3'/'u<id>']` |
+| Units: weeks 1–4 (A1, 12 units) bundled; weeks 5–8 (A2, 12 units) lazy-loaded via `loadMoreUnits()` with LoadBar. Weeks with band ≥7.5 are locked unless `perm.unlock` | `data/index.ts` | | |
+
+### 📝 Exam (Đề kiểm tra, `/de-thi/<key>`, keys `wN` or `u<unitId>`)
+- 5 sections: Listening (max 3 plays), Reading, Vocab & Grammar, Writing, Speaking (record up to 5 tries per question). Submit once: multiple choice is auto-scored and converted to a band (`pctToBand`), Writing + Speaking graded by AI in one call (bands, errors, corrected + upgraded text).
+- Exam source order (`requestExam`): today's unfinished exam → pre-made `data/exams/wNN-k.json` (weeks 1–2 only so far) → shared bank (`/api/bank`, Firestore `exbank`) → AI generates a new one (3 calls `lr`/`vg`/`ws`) in the background (`ExamDock` shows progress on any page), then saves it to the bank.
+- `prefetchNext` keeps ≥1 unused exam; `autoStock` silently fills the current and next week to 3 exams (max 2/day, when the user is idle).
+- After submitting: transcript/passage with the evidence sentence highlighted and the question number; "Xem dịch" only after submit; type-answer hints (letter count + first/last sound).
+- If AI fails: "⚡ Bài kiểm tra cũ" = legacy rule-based quick test (`startQuickTest`, must be 100%).
+- Local: `ht.exam.v1` (today's exams), `P.exd` (done bank ids), `P.tests`.
+
+### 📗 Từ mới (Words: `/tu-moi`)
+| Sub-tab | What | Files | Data | Saved |
+|---|---|---|---|---|
+| 📗 Học từ mới mỗi ngày | 10-word groups from the ~10,012-word bank in frequency order (rare/archaic words last); 3-step card (word → example → write your own sentence, graded by `/api/check`); quiz (meaning / listen / type recall, accepts synonyms via `same.json`); SwipeStack cards; daily quota `wpd` | `pages/Words.tsx`, `state/words.ts`, `data/bank.ts`, `lib/aicheck.ts`, `VerdictCard.tsx` | `data/vocab/*.json` (lazy per file) | `P.srs`, `P.vs`, `P.days[d].nw`, `P.vStart` |
+| 🧩 Học theo cụm | Translate AI sentences/paragraphs (~10 words, ≤20) that contain target words (half new, half recent). Round 1 EN→VI, round 2 VI→EN with *different* sentences, same words. One AI grading call for everything; a sentence passes when both directions ≥80 → its words count as learned. AI busy → saved to a queue and regraded later | `ChunkPractice.tsx`, `lib/chunkQueue.ts`, `api/chunk.ts` (`gen`, `gradeall`) | AI, fallback bank examples | `ht.chunk.v1`, `ht.chunkq.v1`, P |
+| 🏁 Kiểm tra mốc 100 từ | Every 100 learned words: translate EN→VI and VI→EN paragraphs using those words, recall words, write sentences on grammar focus; AI grades once; pass ≥70 | `Milestone.tsx`, `api/chunk.ts` (`msgen`, `msgrade`) | AI | `P.ms`, `ht.ms.v1` |
+| 🔁 Ôn từ (in Practice) | Spaced repetition flashcards (`SRS_DAYS` 0,1,2,4,7,14,30,60) | `pages/Review.tsx`, `lib/srs.ts` | P.srs | P.srs |
+
+### 🎯 Luyện tập (Practice; `PracticeBar` `ACTS`)
+| Activity | What | Files | Data |
+|---|---|---|---|
+| 📰 Đọc báo mỗi ngày (`/ky-nang/doc-bao`) | 18 sources: Wikipedia (featured + most-read), NYT sections, Medium tags, 15 RSS feeds (BBC, Aeon, Psyche, Big Think, Marginalian, Greater Good, Mindful, Tiny Buddha, Zen Habits, Smithsonian, Atlas Obscura, NASA, TED, NPR Health). Detail page: full text in app only for Wikipedia (API, CC BY-SA) and NASA (public domain); others show summary + "Đọc bài gốc" + "📋 Dán đoạn". Tap any word → TapText popover (meaning, IPA, audio, Oxford link). Listen to whole article or per paragraph. Read counter for today (+2 ⭐). Comprehension check: 🤖 AI IELTS quiz (`/api/gen kind=quiz`, filtered by `validQs`) or 📝 offline cloze; fixed result card | `DailyReading.tsx`, `TapText.tsx`, `api/feed.ts` | RSS, Wikipedia REST/API; cache `ht.news.c.*` (2 h) + CDN `s-maxage=7200`; `ht.news.read`, `ht.news.days` |
+| 🧩 Tra từ trên mọi trang | Bookmarklet guide inside Đọc báo; `public/tratu/tratu.js` loads `/tratu/dict.json` + `ipa.json`, Shadow DOM UI, tap word = meaning/IPA/audio/Oxford (+ irregular verb base form), select phrase = MyMemory translation + per-word IPA | `public/tratu/tratu.js`, `tools/tratu.cjs` | dict |
+| 📖 Đọc hiểu / 🎧 Nghe hiểu (`/ky-nang/doc-hieu`, `nghe-hieu`) | Always a fresh AI lesson: on open, uses the shared **hourly lesson** if not done yet, otherwise generates a new one (`GenBar`). ReadingTutor: tap-to-translate passage, questions with evidence + explanation. ListeningTutor: highlighted current line, per-line replay, speed, hide/show text, 🔁 loop, gap fill, questions; each speaker gets a voice; translations hidden until answered | `pages/Skills.tsx`, `GenBar.tsx`, `Cast.tsx`, `lib/gen.ts` | `/api/gen` |
+| 🗣️ Nói (`/giao-tiep/...`) | 🎤 Nói theo chủ đề: prompt by level (instant, no AI wait), vocab + outline, speak one take (3 s silence stops), fix misheard text, one AI grading (`/api/assess`: 3 criteria, per-sentence errors, corrected + model answer). 💬 Mẫu câu: situational phrases with SpeakCheck. 🧑‍🏫 Hỏi đáp giám khảo: AI examiner reads question, replies + asks follow-up, detects echoing the question (`/api/talk`) + rule coach | `pages/Speak.tsx`, `TopicTalk.tsx`, `data/speak.ts`, `speakTopics.ts`, `lib/coach.ts` | `P.coach` |
+| ✍️ Viết (`/viet/viet-bai`) | Write diary/IELTS prompt (static `LEVELS` prompts or AI prompt via GenBar); graded by **rule-based** `coachWriting` (rules + LanguageTool, 4 criteria); AI model answer (`ModelAnswer`, `/api/gen kind=sample`, cached `ht55.sample.v1`); save/copy journal | `pages/Journal.tsx`, `lib/coach.ts`, `ModelAnswer.tsx` | `P.journal`, `P.coach` |
+| 📘 Cẩm nang Writing Task 2 (`/viet/cam-nang-task-2`) | Colour-coded model essay, 4-paragraph structure, question types, 4 ways to develop ideas, subject switching, hedging, anti-repetition, 6-aspect brainstorm exercise (saved), checklist (+1 ⭐ each) | `Task2Guide.tsx`, `data/task2.ts` | `P.t2` |
+| 📊 Kỹ năng yếu (default) | Accuracy per skill from `P.sk`, weakest skill tips + jump button | `Skills.tsx` | `P.sk` |
+
+### 📐 Ngữ pháp (Grammar: `/ngu-phap/...`)
+- 📚 Thư viện (default, shown first): lessons in groups (formula → simple explanation → right/wrong → notes → try now), "chưa hiểu? hỏi AI" opens Claude/ChatGPT/Gemini with a ready-made prompt (`aiPrompt`), plus **Luyện 20 câu** drills for 45 lessons (900 items: MCQ, gap, fix; options reshuffled; wrong items repeated at the end and logged to the mistakes notebook). Files: `pages/Grammar.tsx`, `GrammarNotes.tsx`, `Drill.tsx`, `lib/grammarLessons.ts`, `data/drills/`. Saved: `P.gram`, `P.drill`.
+- 🔍 Phân tích câu: StepProgress (LanguageTool → AI `/api/check` → summary), POS per word, sentence IPA, grammar explanation.
+- 📒 Sổ lỗi sai: retype wrong sentences; 3 correct fixes = learned (`P.mist`).
+- 🧩 Từ loại: lesson + guess POS + choose the right word form, with evidence (`lib/familyHelp.ts`).
+
+### 🔊 Phát âm (Pron: `/phat-am/...`)
+- Tabs: Bảng IPA (44 sounds; tap opens a Sheet with ← → between sounds), Cặp âm dễ nhầm, Đọc phiên âm, Trọng âm, Từ đồng âm, Cụm phụ âm, Nối âm (8 rules, practice sentences, quiz). Data: `data/pronunciation.json` (fetched via `?url`), `src/data/linking.ts`. Learning IPA first is suggested, not forced (`P.tips.pron`).
+
+### 🎮 Giải trí (Fun, lazy)
+- Games by CEFR level using bank ranges: 🧩 Ghép cặp, ⚡ Đua tốc độ (60 s, best score per level in `ht.fun.*`), 🔤 Xếp chữ, 👂 Nghe đoán từ, 📸 Nhìn ảnh điền từ (Simple English Wikipedia extract + image), 🎧 Nghe điền từ (voice changes each round). Revealed answers show replay (normal/slow), POS, meaning, example sentence with translation.
+- Points balance = XP − `P.spent` (rename costs, garden purchases). File `pages/Fun.tsx`.
+
+### 📅 Thói quen (Habits, lazy)
+- Monthly grid / weekly view, daily and weekly progress charts, Goal · Done · Left, monthly % ring, per-habit analysis. Study habits tick themselves from `P.days` (new words, review/listen/speak minutes…); custom habits are toggled by hand (+1 ⭐). File `pages/Habits.tsx`; saved `P.habits` (merged by union of done days).
+
+### 🌳 Khu vườn (Garden, lazy, **maintenance mode, admin only**)
+- Buy trees/house/decor/weather/seasonal items with points; trees grow with XP earned after planting; 💧 water once per tree per day (+15). Hidden from tabs/drawer/Fun for non-admins (`ADMIN_ONLY`), data kept in `P.garden`. File `pages/Garden.tsx`.
+
+### 🏆 Thành tựu / 🗺️ Lộ trình / ⚙️ Cài đặt / 🛡️ Quản lý / 🎤 Test micro
+- Stats (lazy, recharts): XP level + title, skill map, 14-day chart, estimated Speaking/Writing band from `P.coach`, badges, leaderboard (top 30 by words; Firestore `board`, publishes own entry when logged in).
+- Plan: roadmap phases grouped by CEFR, daily timetable (`DAILY_PLAN`), free resources.
+- Settings: Google account, mic, voice + rate, display name (first free, then 500/1000/2000… points, moderated in `lib/nick.ts`), IELTS target (`TargetPicker`), daily minutes + words/day, reset progress, AI quota card.
+- Admin (`/quan-ly`, admin only): learner list (today/total usage, last active), change per-user limit, toggle "unlock 7.5+" per account, remove user, exam bank counts per group with "+1" generate.
+- MicTest: pick microphone, read the sample, see what was heard, play back.
+- Global: 🔍 search (Ctrl+K) across words (EN/VI), grammar lessons and sections (`SearchModal.tsx`); breadcrumbs with estimated level; guest chip "Chưa lưu"; AI chip "🤖 73/100" (admin "🤖 admin · 12").
+
+## 5. Shared components (reuse, don't re-create)
+
+| Component | Path | Use for |
+|---|---|---|
+| `Sheet` | `components/Sheet.tsx` | Any "view details" panel (bottom sheet on phone, centered modal on desktop, Esc/overlay closes) |
+| `LoadBar` / `StepProgress` | `components/Progress.tsx` | **Every** loading state (% + seconds left, `est` in seconds) / multi-step grading |
+| `celebrate()`, `at(e)`, `<Celebrate/>`, `CountUp` | `components/Celebrate.tsx` | +⭐ text and canvas confetti (`big` = fireworks); animated numbers |
+| `SpeakCheck`, `RecordBack`, `ListenBack`, `MicResult`, `MicMeter`, `LiveText`, `Playback` | `components/MicRecorder.tsx` | Read-aloud scoring + record & playback (works on phones via recording) |
+| `AudioButton`, `SayBoth` (`size="xs"`, `role`) | `components/AudioButton.tsx` | 🔊 + 🐢 slow; limited plays inside tests |
+| `Dictate` | `components/Dictate.tsx` | "🎤 Nói thay viết" for text inputs (`en-US`/`vi-VN`) |
+| `TopicPicker`, `LevelPicker`, `topicAngle` | `components/TopicPicker.tsx` | Topic/level choice for AI content (`SrcTabs` there is unused) |
+| `GenBar` | `components/GenBar.tsx` | AI lesson bar with hourly lesson + history |
+| `PracticeBar`, `ACTS`, `openAct` | `components/PracticeBar.tsx` | Register a new practice activity |
+| `Cast` | `components/Cast.tsx` | "Hội thoại giữa A và B" line for listening scripts (no gender) |
+| `SwipeStack` | `components/SwipeStack.tsx` | Draggable stacked cards |
+| `TapText` (+ `posVi`) | `components/TapText.tsx` | Tap-a-word dictionary popover (portal, auto-flips near bottom) |
+| `MiniBar`, `MiniRing`, `Ring`, `Bar`, `toneCls`/`toneOf`, `Section`, `Pills`, `CoachReport` | `components/ui.tsx` | Progress colours: 0 faded, 1 orange, 2 yellow, 3 blue, 4 green |
+| `Dropdown`, `ChoiceList`, `Card`, `ProgressBar`, `Ipa`/`Senses`, `VerdictCard`, `GrammarNotes`, `ModelAnswer`, `WordsHit`, `ConfirmDialog` (`askConfirm`), `Toast` (`toast`) | `components/` | Custom select, MCQ list, cards, IPA line, sentence verdict, grammar "why", model essay, word hit map, dialogs |
+
+## 6. Voice, mic and audio (`src/lib/speech.ts`)
+
+- TTS = Web Speech API. `speak(text, slow?, role?, rate?)`; roles `{g:'f'|'m', lang}` pick a voice by accent + gender (pitch adjusted if no matching voice). `scriptRoles()`: each speaker has their own voice; speaker 2 is always the opposite gender of speaker 1; 3rd+ speakers use another accent. Passages rotate voice by id (`roleFor`).
+- Fallback to `/api/tts` mp3 (Google Translate TTS proxy) for in-app browsers (Zalo/FB/Messenger…), Android without English voices, or when speech doesn't start in 1.8 s. Slow network voices → use local voices instead of switching to mp3 for good (fixed double-reading bug).
+- Recognition = `SpeechRecognition` (Chrome/Edge). `hear()` returns alternatives + audio; on mobile (`NEED_CLIP`) use `recordClip()` (MediaRecorder) so the mic isn't shared. `scoreSpeech()` in `lib/text.ts`.
+
+## 7. Content and data pipeline
+
+- **Word bank**: `data/vocab/*.json` (21 files, 10,012 words: NGSL 2,809 + AWL + `ext-01…14`), spec in `data/vocab/SPEC.md` (`w, r, pos, vi, ipa (British), ex, exvi, forms, awl`). Order = study order. `MILESTONES`: 4.0→2,000, 5.5→3,000, 6.5→5,000, 7.5→7,000, 9.0→10,000 words.
+- Build steps: `tools/bank-meta.cjs` runs `check-vocab` on every file and writes `src/data/bank-meta.json` (failing files are skipped silently, so check the build log). `tools/build-lex.cjs` writes `data/extra/ipa.json`, `same.json` (same-meaning words), `dict.json` (`{word: [first meaning, pos, awl]}`) from vocab + `data/lexicon-*.json`; these are committed. `tools/tratu.cjs` copies dict/ipa to `dist/tratu/` after the Vite build.
+- `tools/salvage-ext.cjs` merges half-finished batch outputs into `ext-XX.json`; `.vocab-work/` holds jobs.
+- **Roadmap** (`lib/roadmap.ts`): weeks 1–12 from `WEEK_GOALS` (to 5.5); above 5.5 each 0.5 band adds 2–4 weeks with unique `FOCUS_AT` focus + ⭐ special challenge; words per week are weighted by CEFR. Week w covers bank range `[start, start+words)`.
+- **Add a unit**: add to `UNITS` in `src/data/a1.ts` (weeks 1–4) or a file in `src/data/units/*.ts` (auto lazy-loaded via `import.meta.glob`; export default `Unit[]`, 16 words, sentences use the week's grammar, reading/dialogue, questions).
+- **Add a level set**: `src/data/levels/*.ts`, then `npm run check-level -- <file>`.
+- **Add grammar drills**: `src/data/drills/NN.json` (exactly 20 items) + `index.json`, then `node tools/check-drills.cjs NN`.
+- **Pre-made exams**: `tools/gen-exams.ts` calls the deployed `/api/exam` (~50 calls/hour to leave room for users; needs `npx esbuild` to bundle) and writes `data/exams/<id>.json` (`w01-1`…`w12-3`, `b6.0-1`…). Only weeks 1–2 exist now.
+
+## 8. AI and API layer (`api/`)
+
+- All Gemini calls go through `api/_gemini.ts`: `guard(req, perHour, cost)` (origin must be `https://*.vercel.app` or localhost, per-IP hourly limit, login + quota when `FIREBASE_SERVICE_ACCOUNT` is set) and `gemini(system, user, schema, temp, fast, perModelMs, budgetMs)` (JSON schema output; model fallback list `gemini-3.8-flash` / `3.6-flash` / `3.5-flash-lite` / `3.1-flash-lite` / `flash-latest`, `fast=true` puts Lite first; models that return 429 cool down 1 min or 1 h; 404 models skipped for 24 h).
+- Quota (`api/_quota.ts`, Firestore `quota/{uid}`): max **9 learners × 100 calls/day** (`LIMIT`, per-user override), admin unlimited, day = Pacific time (resets 15:00 VN), users idle 3 days are removed. `TOTAL_FREE = 1040`.
+- **Prompts are inline at the top of each endpoint file** (`SYSTEM`/`BASE`/`*_SYS` + `SCHEMA`). Server-side imports must end with `.js` (ESM on Vercel).
+
+| Endpoint | Purpose | Limit/cost |
+|---|---|---|
+| `POST /api/check` | Grade one sentence (status correct/unnatural/context/incorrect, fixes, teacher-style explanation, related lessons) | 120/h, 1 |
+| `POST /api/chunk` | `part`: `gen`, `grade`, `gradeall` (chunk learning), `msgen`, `msgrade` (milestone) | 120/h, 1 |
+| `POST /api/gen` | `kind`: reading/listening/speaking/writing/sample/quiz | 60/h, 1 |
+| `GET /api/gen?hourly=1&kind&cefr` | Shared **lesson of the hour** (VN time), stored in Firestore `hourly`, generated once per hour/kind/level, free for users; docs >48 h deleted | 0 |
+| `POST /api/exam` | `part`: `lr` (costs 1), `vg`, `ws` (free), `grade` (1); `stock` generation free while the bank group has <3 exams | 60/h |
+| `GET/POST /api/bank` | Shared exam bank `exbank` (groups `wNN`, `bX.X`, `u<id>`), keeps 3 newest per group | login for POST |
+| `POST /api/assess` | Grade a long speaking answer | 40/h, 1 |
+| `POST /api/talk` | IELTS examiner reply + feedback | 120/h, 1 |
+| `GET/POST /api/admin` | `?me=1` own usage/perm; admin list; POST `limit`/`unlock`/`remove` | admin |
+| `GET /api/feed` | RSS titles + summaries (whitelist only, 15 items, strips "Continue reading on Medium"), NASA full text, CDN cache 2 h | none |
+| `GET /api/tts` | mp3 proxy, referer-checked, 1-year cache | none |
+
+- Firestore collections: `saves/{uid}` and `board/{uid}` (client, see `firestore.rules`; save doc is a JSON string <900 KB), `quota`, `exbank`, `hourly` (server only, all client access denied).
+- Client-side free APIs: LanguageTool (`lib/sentence.ts`), Wikipedia REST + Action API, Simple English Wikipedia, MyMemory (bookmarklet only).
+
+## 9. Product rules to keep (from commit history)
+
+- **Celebrate only real success**: reading/cloze ≥70% (all correct = big fireworks), speed game only on a new record, scramble only if ≥70% completed; low scores get encouragement + "review" hints. Comprehension results use a fixed result card, not flying text. Confetti is canvas particles, not emoji.
+- **Hide translations until answered** (gap sentences and questions in Listening/Reading); in exams, question translations appear only after submitting ("Xem dịch").
+- **No gender labels** on voices or speaker lines (only "giọng Anh/Úc/Mỹ"); no gender-based questions (prompt forbids them, `GENDER_Q` filter drops them while keeping chosen answers). Two speakers are always one male + one female so they sound different.
+- **Practice Đọc/Nghe/Nói/Viết is always fresh AI** (no "Bài có sẵn" tab): open the hourly lesson if unseen, otherwise generate a new one; avoid repeating titles (`avoid` = last 10).
+- **AI output must be reliable**: drop unsure questions (answer index invalid, duplicate options, evidence not in text except Not Given); explanations are teacher-style with evidence quotes; explanation directly under the answer.
+- No proper names as typed answers in exams. Exams need ≥1 unused exam ready; 1 exam = 1 AI turn.
+- Copyright: feeds show title + summary only; full text only for Wikipedia (CC BY-SA, via API) and NASA (public domain). The bookmarklet runs in the user's browser and never copies articles into the app.
+- Free AI only: Gemini free tier; "Hỏi AI" opens external chat with a prompt instead of a paid API.
+- Admin powers: open all weeks/milestones, free garden items, instant growth, unlimited watering, manage page; weeks with band ≥7.5 are locked for others unless admin unlocks per account.
+- Guests: login prompt popup, "Chưa lưu" chip, progress kept only in sessionStorage until the tab closes; logout resets local progress (cloud copy is safe).
+- Chunk learning: round 2 must use different sentences; pass needs both directions ≥80; grade everything in one AI call; AI busy → queue, don't lose work.
+- Save unfinished work and offer "Làm tiếp / Về trang chủ" on reopen. Mid-session exit asks for confirmation.
+- Speak or type: any answer box gets a 🎤 option; every speaking place has record & playback (also on phones).
+- Mobile-first checks: no horizontal overflow even with large system fonts (cards shrink, buttons wrap), compact header, active tab scrolls to center, sticky page header (`.pagehead`, `--toph`) must not cover text, result bar "Tiếp tục" button on its own full-width row on phones.
+- Roadmap: every week has its own focus + ⭐ challenge (no repeats); words per week scale with the level.
+- One-time progress reset on 26/11/2026 (`RESET_AT`); data older than the latest `resetAt` is ignored when merging.
+
+## 10. Known gaps, dead code, ideas
+
+- `src/data/listenDaily.ts` and `P.ld` + `.ld-*` CSS are leftovers of the removed "🎧 Nghe mỗi ngày" section (`473e67a`); nothing imports the data file.
+- `SrcTabs` and every `src === 'lib'` branch (Skills/Speak/Journal static sets) are unreachable because `prefs.ts` forces `src: 'ai'`. `LEVELS` is still used for static writing/speaking prompts and the Speak level picker.
+- Legacy rule-based quick tests (`session.ts startTest/startQuickTest`, `exercises.buildTest`) are only reachable from the exam error screen and the test hook.
+- Garden is in maintenance (UI redesign pending).
+- Pre-made exams exist only for weeks 1–2; `tools/gen-exams.ts` can produce w03–w12 and b6.0–b9.0.
+- `PracticeBar` says Viết is "AI chấm 4 tiêu chí", but `Journal.tsx` grades with rule-based `coachWriting` (only the model answer uses AI).
+- `guard()`/`tts` accept only `*.vercel.app` and localhost origins, so a custom domain would get 403 until the regex is updated.
+- `npm run dev` cannot serve `api/*`; feeds show "Chỉ chạy trên web đã deploy".
+- `README.md` is outdated (name, page list, storage notes).
+- No automated tests in the repo; the Playwright hook exists but no specs are committed.
+
+## 11. Conventions
+
+- Commits: **Vietnamese, one line, describing the user-visible change**, often `Khu vực: thay đổi; thay đổi 2` (e.g. `Đọc báo: cache 2 tiếng (trên máy + CDN)…`). Commit to `main` (Vercel deploys from it). Only commit or push when the user asks.
+- Code comments are Vietnamese; keep that style. Code is dense (long single lines), so match the surrounding style.
+- New user-facing text is Vietnamese; English content always has audio + translation; IPA British.
+- State: mutate `app.P` then `save()` (persist + cloud push) and `emit()`; `addXP(n)` does both. New `Progress` fields must be optional and get an explicit rule in `mergeProgress` (otherwise the newer side wins whole).
+- New storage keys: prefix `ht.` (localStorage, device-only) or put in `P` (synced).
+- Heavy pages/sections: `lazy()` + `<Suspense fallback={<LoadBar …/>}>` like Fun/Habits/Garden/Stats; big data via `import.meta.glob` or `?url` fetch.
+- Use `aiFetch` (never raw `fetch`) for `/api/*` AI calls so the token and quota toasts work; show `LoadBar`/`StepProgress` while waiting and give a no-AI fallback when possible.
+- CSS: classes in `styles.css` with theme vars (`--pri`, `--ink`, `--muted`, `--card`, `--line`, `--good`, `--bad`); Tailwind utilities are fine for layout. Avoid Tailwind class names clashing with custom ones (a `.fixed` clash once broke layouts). Check phone width.
+
+## 12. How to add a feature quickly
+
+1. **New screen**: add to `Screen` union, `SLUG` (+ `SUB` for tabs, `DEFAULT_SUB`) in `state/store.ts`; add to `PAGES` in `App.tsx` (lazy if heavy); add to `TABS` (`Tabs.tsx`) and `ITEMS` (`Drawer.tsx`); admin-only → `ADMIN_ONLY` in `lib/perm.ts`. Copy `pages/Habits.tsx` (lazy, self-contained, synced via P).
+2. **New practice activity**: add an `ACTS` row in `PracticeBar.tsx` (+ screen/sub-tab), render `<PracticeBar/>` at the top; AI content → `GenBar` + new `kind` in `api/gen.ts` `SPEC`.
+3. **New AI endpoint**: copy `api/talk.ts` (SYSTEM + SCHEMA + `guard` + `gemini`), import helpers with `.js`; client calls `aiFetch`. Validate AI output on the client (see `validQs`).
+4. **Sub-tabs**: `useRouteParam('t', default)` + `Pills` + `SUB` entry.
+5. **Details popup**: `Sheet`. **Loading**: `LoadBar`. **Reward**: `addXP` + `celebrate()` only on success (§9). **Speaking**: `SpeakCheck`/`RecordBack`. **Audio**: `SayBoth`.
+6. **Synced data**: optional field in `Progress` + merge rule; local-only data: `ht.*` key with try/catch.
+7. Run `npm run build` (type check + content checks), test at phone width, commit with a Vietnamese one-line message when asked.

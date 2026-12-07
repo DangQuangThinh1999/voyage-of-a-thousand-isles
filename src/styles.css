@@ -1211,3 +1211,13 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .qa-result.ok { border-color: var(--good); background: var(--good-soft); }
 .qa-result > div:nth-child(2) { flex: 1; min-width: 180px; }
 .qa-score { font-size: 1.8rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* 🌱 Cây cả khoá học */
+.seed { display: grid; gap: 12px; }
+.seed-h { display: flex; gap: 12px; align-items: center; } .seed-em { font-size: 2.6rem; }
+.seed-box { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--pri-soft); }
+.seed-pct { padding: 2px 10px; border-radius: 99px; background: var(--card); font-weight: 800; }
+.seed-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; text-align: center; }
+.seed-steps li { display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: .72rem; }
+.seed-steps span { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; border: 1px solid var(--line); background: var(--card); }
+.seed-steps li.on span { border-color: var(--pri); box-shadow: 0 0 0 3px var(--pri-soft); } .seed-steps li.on, .seed-steps li.done { color: var(--ink); }

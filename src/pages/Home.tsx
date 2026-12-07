@@ -11,6 +11,7 @@ import { vocabWeek, weekNow, weekDone, type Progress } from '../lib/progress';
 import { introOk } from '../state/actions';
 import { requestExam } from '../state/exam';
 import { LoadBar } from '../components/Progress';
+import { CourseSeed } from '../components/CourseSeed';
 import { tab, useApp } from '../state/store';
 
 function WeekBadge({ w, P }: { w: number; P: Progress }) {
@@ -52,6 +53,7 @@ export function Home() {
         </Card>
       )}
       <Dashboard P={P} />
+      <CourseSeed P={P} />
       {weeks.map((w, wi) => (
         <Fragment key={w}>
           <motion.section className={`wk-banner ${weekDone(P, w) ? 'done' : ''} ${w === weekNow(P) ? 'now' : ''}`} id={`wk-${w}`}

@@ -15,6 +15,7 @@ export const ACTS: Act[] = [
   ['write', 'journal', 'write', '✍️', 'Viết', 'Viết bài, AI chấm 4 tiêu chí', true],
   ['guide', 'journal', 'guide', '📘', 'Cẩm nang Writing Task 2', 'Bài mẫu, dạng đề, phát triển ý, đổi chủ ngữ, brainstorm', false],
   ['review', 'review', null, '🔁', 'Ôn từ', 'Lặp lại ngắt quãng các từ đã học', false],
+  ['mist', 'grammar', 'mist', '📒', 'Sổ lỗi sai', 'Ôn lại các lỗi đã sai khi viết, nói, dịch', false],
   ['weak', 'skills', 'weak', '📊', 'Kỹ năng yếu', 'Xem kỹ năng nào cần luyện thêm', false],
 ];
 export const PRACTICE_SCREENS: Screen[] = ['skills', 'speak', 'journal', 'review'];

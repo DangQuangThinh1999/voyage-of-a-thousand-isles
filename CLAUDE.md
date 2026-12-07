@@ -270,7 +270,7 @@ Latest work (all pushed to `main`, Vercel auto-deploys):
 TODO ideas from forumflashstudy.com (user asked "làm hết", not done yet — quota ran out):
 1. ✅ DONE (src/components/HistoryLog.tsx, bottom of Habits page) 🕘 Lịch sử học — timeline of what was studied/read/answered per day (data: `P.days`, `P.journal`, `P.coach`, `P.tests`, news read list in localStorage `ht.news.read`).
 2. 🔁 Ôn tập tập trung — one place for wrong words, grammar mistakes (`P.mist`), wrong reading answers.
-3. 📚 Học liệu A1–C2 — numbered library of grammar/vocab lessons filterable by CEFR (`src/data/levels/*` packs are still unused).
+3. ✅ DONE (src/components/Library.tsx, Luyện tập → Học liệu) 📚 Học liệu A1–C2 — numbered library of grammar/vocab lessons filterable by CEFR (`src/data/levels/*` packs are still unused).
 4. Simplify nav like ForumFlash: Trang chủ · Lộ trình · Ôn tập · Học liệu · Công cụ · Lịch sử.
 5. Weeks 9–12 units (B1) still missing — same format as `src/data/units/a2.ts`, new file `src/data/units/b1.ts` (auto lazy-loaded).
 

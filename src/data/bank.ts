@@ -65,3 +65,6 @@ export async function bankRange(from: number, to: number): Promise<BankWord[]> {
   }
   return out;
 }
+
+/** Đoạn từ trong kho theo cấp CEFR (kho xếp theo độ phổ biến: phổ biến → hiếm/học thuật) */
+export const CEFR_RANGE: Record<string, [number, number]> = { A1: [0, 1000], A2: [1000, 2500], B1: [2500, 4000], B2: [4000, 6000], C1: [6000, 8000], C2: [8000, 10012] };

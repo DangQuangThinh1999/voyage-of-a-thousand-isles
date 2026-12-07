@@ -6,7 +6,7 @@ import { SayBoth } from '../components/AudioButton';
 import { Dropdown } from '../components/Dropdown';
 import { posVi, TapText } from '../components/TapText';
 import { LevelPicker, TopicPicker, topicAngle } from '../components/TopicPicker';
-import { bankRange, firstSense, type BankWord } from '../data/bank';
+import { bankRange, CEFR_RANGE, firstSense, type BankWord } from '../data/bank';
 import { LANG_NAME, roleFor, speak } from '../lib/speech';
 import { shuffle } from '../lib/util';
 import { useGenPref } from '../state/prefs';
@@ -17,7 +17,7 @@ import { LoadBar } from '../components/Progress';
 import { balance } from '../lib/nick';
 
 /** Đoạn từ trong kho theo mức độ */
-const RANGE: Record<string, [number, number]> = { A1: [0, 1000], A2: [1000, 2500], B1: [2500, 4000], B2: [4000, 6000], C1: [6000, 8000], C2: [8000, 10012] };
+const RANGE = CEFR_RANGE;
 const GAMES = [
   ['match', '🧩', 'Ghép cặp', 'Nối từ tiếng Anh với nghĩa'],
   ['speed', '⚡', 'Đua tốc độ', '60 giây, chọn nghĩa đúng nhiều nhất'],

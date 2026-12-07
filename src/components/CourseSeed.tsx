@@ -13,7 +13,7 @@ export function CourseSeed({ P }: { P: Progress }) {
         <p className="muted small m-0">Mỗi bài hoàn thành cộng XP cho cây. Cây lớn dần theo tiến độ của cả khoá học.</p></div></div>
       <div className="seed-box">
         <div className="row between"><b>{next ? `Còn ${(next[2] - xp).toLocaleString('vi-VN')} XP để đạt ${next[1]}` : '🎉 Cây đã kết trái!'}</b><span className="seed-pct">{pct}%</span></div>
-        <div className="lb-track"><motion.i initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8 }} /></div>
+        <div className="seed-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><motion.i initial={{ width: 0 }} animate={{ width: `${Math.max(pct, 2)}%` }} transition={{ duration: 0.9, ease: 'easeOut' }} /></div>
         <ol className="seed-steps">{STAGES.map(([em, n], k) => <li key={n} className={k < i ? 'done' : k === i ? 'on' : ''}><span>{k <= i ? em : String(k + 1).padStart(2, '0')}</span><small>{n}</small></li>)}</ol>
       </div>
     </section>

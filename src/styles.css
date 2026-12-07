@@ -1221,3 +1221,10 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .seed-steps li { display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: .72rem; }
 .seed-steps span { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; border: 1px solid var(--line); background: var(--card); }
 .seed-steps li.on span { border-color: var(--pri); box-shadow: 0 0 0 3px var(--pri-soft); } .seed-steps li.on, .seed-steps li.done { color: var(--ink); }
+
+/* 🕘 Lịch sử học */
+.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hist li { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border-radius: 10px; background: var(--bg); border-left: 3px solid var(--pri); }
+.hist li.off { border-left-color: var(--line); opacity: .6; }
+.hist-d { display: grid; line-height: 1.1; } .hist-d small { color: var(--muted); }
+.hist-b { display: grid; gap: 4px; } .hist-chips { display: flex; flex-wrap: wrap; gap: 4px; }

@@ -7,6 +7,7 @@ import { celebrate } from '../components/Celebrate';
 import { Ring } from '../components/ui';
 import type { Day, Progress } from '../lib/progress';
 import { dayKey } from '../lib/util';
+import { HistoryLog } from '../components/HistoryLog';
 import { addXP, askConfirm, emit, save, useApp } from '../state/store';
 
 interface Habit { id: string; ic: string; n: string; auto?: (d: Day | undefined, P: Progress) => boolean }
@@ -116,6 +117,7 @@ export default function Habits() {
               <span className="hb-prog"><i style={{ width: `${p * 100}%` }} /><b>{Math.round(p * 100)}%</b></span></div>); })}
         </div>
       </section>
+      <HistoryLog P={P} />
     </div>
   );
 }

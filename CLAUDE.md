@@ -257,3 +257,21 @@ Progress lives in `P` (`Progress`, localStorage `ht55.progress.v1` → Firestore
 5. **Details popup**: `Sheet`. **Loading**: `LoadBar`. **Reward**: `addXP` + `celebrate()` only on success (§9). **Speaking**: `SpeakCheck`/`RecordBack`. **Audio**: `SayBoth`.
 6. **Synced data**: optional field in `Progress` + merge rule; local-only data: `ht.*` key with try/catch.
 7. Run `npm run build` (type check + content checks), test at phone width, commit with a Vietnamese one-line message when asked.
+
+## 13. Next session — start here (updated 2026-12-07)
+Latest work (all pushed to `main`, Vercel auto-deploys):
+- `src/components/CourseSeed.tsx` — 🌱 whole-course tree, 6 stages by total XP, shown on Home under Dashboard (idea from forumflashstudy.com).
+- 📰 Đọc báo (`src/components/DailyReading.tsx`, `api/feed.ts`): 18 sources, 2h cache (client localStorage + CDN `s-maxage=7200`). Full text in-app ONLY for licensed sources (Wikipedia CC BY-SA via API, NASA public domain). NYT/Medium/BBC… = title + summary + "Bài gốc" (copyright — do NOT scrape/republish full text). Reading quiz: 🤖 AI (`api/gen.ts` kind `quiz`, validated by `validQs`) or 📝 offline cloze.
+- 🧩 Bookmarklet `public/tratu/tratu.js` (tap word / select phrase on any site); `tools/tratu.cjs` copies dict+ipa into `dist/tratu/` at build; CORS header in `vercel.json`.
+- `LoadBar` (`src/components/Progress.tsx`) = shared loading bar (% + seconds left) — use it for every loading state.
+- Celebrate rule: confetti only when score ≥ 70% (perfect = big), speed game only on new record; results are inline cards, not floating text.
+- Garden page is maintenance/admin-only (`GARDEN_MAINTENANCE`, `ADMIN_ONLY` in `src/lib/perm.ts`). User picked "Hướng 3" (motion polish) over 3D garden.
+
+TODO ideas from forumflashstudy.com (user asked "làm hết", not done yet — quota ran out):
+1. 🕘 Lịch sử học — timeline of what was studied/read/answered per day (data: `P.days`, `P.journal`, `P.coach`, `P.tests`, news read list in localStorage `ht.news.read`).
+2. 🔁 Ôn tập tập trung — one place for wrong words, grammar mistakes (`P.mist`), wrong reading answers.
+3. 📚 Học liệu A1–C2 — numbered library of grammar/vocab lessons filterable by CEFR (`src/data/levels/*` packs are still unused).
+4. Simplify nav like ForumFlash: Trang chủ · Lộ trình · Ôn tập · Học liệu · Công cụ · Lịch sử.
+5. Weeks 9–12 units (B1) still missing — same format as `src/data/units/a2.ts`, new file `src/data/units/b1.ts` (auto lazy-loaded).
+
+User prefs: Vietnamese replies, reuse components/styles, UX clean (no layout shift, inline explanations), free tools only, push before quota runs out, keep token use low (Sonnet subagents for bulk content).

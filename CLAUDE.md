@@ -268,7 +268,7 @@ Latest work (all pushed to `main`, Vercel auto-deploys):
 - Garden page is maintenance/admin-only (`GARDEN_MAINTENANCE`, `ADMIN_ONLY` in `src/lib/perm.ts`). User picked "Hướng 3" (motion polish) over 3D garden.
 
 TODO ideas from forumflashstudy.com (user asked "làm hết", not done yet — quota ran out):
-1. 🕘 Lịch sử học — timeline of what was studied/read/answered per day (data: `P.days`, `P.journal`, `P.coach`, `P.tests`, news read list in localStorage `ht.news.read`).
+1. ✅ DONE (src/components/HistoryLog.tsx, bottom of Habits page) 🕘 Lịch sử học — timeline of what was studied/read/answered per day (data: `P.days`, `P.journal`, `P.coach`, `P.tests`, news read list in localStorage `ht.news.read`).
 2. 🔁 Ôn tập tập trung — one place for wrong words, grammar mistakes (`P.mist`), wrong reading answers.
 3. 📚 Học liệu A1–C2 — numbered library of grammar/vocab lessons filterable by CEFR (`src/data/levels/*` packs are still unused).
 4. Simplify nav like ForumFlash: Trang chủ · Lộ trình · Ôn tập · Học liệu · Công cụ · Lịch sử.

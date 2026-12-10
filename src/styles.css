@@ -1270,3 +1270,27 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .m-label { fill: #94a3b8; font-size: 8px; }
 .m-lead { fill: none; stroke: #475569; stroke-width: .8; stroke-dasharray: 2 2; } .m-dot { fill: #94a3b8; } .m-label { font-size: 9px; }
 .sa { display: grid; gap: 8px; } .sa.compact .cs-sent { font-size: 1rem; } .sa.compact .cs-spoken { font-size: .98rem; padding: 8px 10px; }
+
+/* 📝 Đề IELTS — giống tờ đề thi */
+.ie-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.ie-part { display: grid; gap: 2px; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.ie-part:hover { border-color: var(--pri); } .ie-part b { font-size: 1.05rem; }
+.ie-head { display: grid; gap: 6px; } .ie-clock { font-variant-numeric: tabular-nums; font-weight: 800; padding: 2px 10px; border-radius: 8px; background: var(--pri-soft); }
+.ie-clock.warn { background: var(--bad-soft); color: var(--bad); }
+.ie-group { display: grid; gap: 10px; } .ie-range { font-size: 1rem; letter-spacing: .02em; }
+.ie-instr { margin: 0; font-style: italic; color: var(--ink); opacity: .9; }
+.ie-h { margin: 4px 0; text-align: center; text-transform: uppercase; letter-spacing: .04em; }
+.ie-box { padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: 6px; display: grid; gap: 4px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ie-q { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.ie-qt { display: flex; gap: 10px; align-items: baseline; } .ie-n { min-width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 6px; border: 1.5px solid var(--ink); font-weight: 800; font-size: .85rem; }
+.ie-gap { max-width: 260px; } .ie-sel { max-width: 160px; }
+.ie-tf { display: flex; gap: 6px; flex-wrap: wrap; } .ie-tf .chip2.on { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); }
+.ie-mcq { display: grid; gap: 4px; } .ie-mcq label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.ie-read { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.ie-passage { max-height: 78vh; overflow-y: auto; position: sticky; top: 110px; line-height: 1.8; } .ie-lab { color: var(--pri); }
+@media (max-width: 900px) { .ie-read { grid-template-columns: 1fr; } .ie-passage { position: static; max-height: none; } }
+.ie-chart { margin: 0; display: grid; gap: 6px; } .ie-chart figcaption { font-weight: 700; text-align: center; } .ie-chart svg { width: 100%; max-height: 280px; background: #fff; border-radius: 8px; }
+.ie-grid { stroke: #e2e8f0; } .ie-ax { fill: #475569; font-size: 8px; }
+.ie-legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; font-size: .82rem; } .ie-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+.ie-cue ul { margin: 0; padding-left: 20px; } .ie-model { line-height: 1.8; margin-top: 8px; }
+.ie-line summary { cursor: pointer; padding: 6px 0; line-height: 1.6; } .ie-line { border-bottom: 1px dashed var(--line); }

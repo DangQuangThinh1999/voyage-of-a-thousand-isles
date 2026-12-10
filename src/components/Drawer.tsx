@@ -17,6 +17,7 @@ const ITEMS: [Screen, string, string, string][] = [
   ['words', '📗', 'Từ vựng', 'Từ mới, theo cụm, mốc 100 từ'],
   ['grammar', '📐', 'Ngữ pháp', 'Thư viện, sửa lỗi'],
   ['ipa', '🔊', 'IPA', 'Bảng âm, trọng âm, nối âm, phân tích câu nói'],
+  ['ielts', '📝', 'Đề IELTS', 'Listening 1–4, Reading 1–3, Writing 1–2, Speaking đúng format'],
   ['skills', '🎯', 'Luyện tập', 'Đọc · Nghe · Nói · Viết · Ôn từ'],
   ['habits', '📅', 'Thói quen', 'Bảng tích thói quen mỗi ngày'],
   ['fun', '🎮', 'Giải trí', 'Trò chơi từ vựng, điền từ theo ảnh'],

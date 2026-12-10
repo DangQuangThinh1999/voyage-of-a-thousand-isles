@@ -34,6 +34,8 @@ import { ExamDock } from './components/ExamDock';
 const Stats = lazy(() => import('./pages/Stats'));
 const Fun = lazy(() => import('./pages/Fun'));
 const FunPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Fun /></Suspense>;
+const IeltsTest = lazy(() => import('./pages/IeltsTest'));
+const IeltsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><IeltsTest /></Suspense>;
 const Habits = lazy(() => import('./pages/Habits'));
 const HabitsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Habits /></Suspense>;
 const Garden = lazy(() => import('./pages/Garden'));
@@ -43,7 +45,7 @@ import { LoadBar } from './components/Progress';
 import { app, useApp, type Screen } from './state/store';
 
 const PAGES: Record<Screen, () => JSX.Element | null> = {
-  home: Home, unit: Unit, session: Session, words: Words, grammar: Grammar, speak: Speak, ipa: Pron, skills: Skills, stats: StatsPage, review: Review, journal: Journal, plan: Plan, settings: Settings, mic: MicTest, exam: Exam, admin: Admin, fun: FunPage, garden: GardenPage, habits: HabitsPage,
+  home: Home, unit: Unit, session: Session, words: Words, grammar: Grammar, speak: Speak, ipa: Pron, skills: Skills, stats: StatsPage, review: Review, journal: Journal, plan: Plan, settings: Settings, mic: MicTest, exam: Exam, admin: Admin, fun: FunPage, garden: GardenPage, habits: HabitsPage, ielts: IeltsPage,
 };
 
 export default function App() {

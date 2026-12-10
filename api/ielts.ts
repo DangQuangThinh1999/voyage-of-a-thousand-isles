@@ -1,0 +1,58 @@
+// Vercel Function: POST /api/ielts { part, band? } — soạn 1 PHẦN đề IELTS Academic đúng chuẩn format thi thật (Gemini):
+// L1–L4 (Listening Part 1–4), R1–R3 (Reading Passage 1–3), W1–W2 (Writing Task 1–2), S (Speaking Part 1–3).
+import { gemini, guard, json } from './_gemini.js';
+
+const SYS = `Bạn là người ra đề IELTS (Cambridge IELTS Academic) nhiều năm kinh nghiệm. Soạn đề GIỐNG HỆT format, độ dài, văn phong, cách đánh số câu,
+lời hướng dẫn (instructions) của đề thi thật. Tiếng Anh-Anh tự nhiên, nội dung thực tế, hiện đại; tên người/địa điểm có thể hư cấu.
+Mọi đáp án phải có căn cứ trong bài/băng; answer cho câu điền là đáp án chuẩn (có thể nhiều cách viết ngăn bằng |, vd "15|fifteen").
+evidence = câu nguyên văn trong script/passage chứa đáp án. why_vi = giải thích ngắn bằng tiếng Việt (đủ dấu), nêu bẫy nếu có.`;
+
+const Q = { type: 'OBJECT', properties: {
+  n: { type: 'INTEGER' }, type: { type: 'STRING', enum: ['gap', 'mcq', 'tfng', 'ynng', 'match', 'heading'] }, q: { type: 'STRING' },
+  options: { type: 'ARRAY', items: { type: 'STRING' } }, answer: { type: 'STRING' }, evidence: { type: 'STRING' }, why_vi: { type: 'STRING' },
+}, required: ['n', 'type', 'q', 'answer', 'why_vi'] };
+const SCHEMA = { type: 'OBJECT', properties: {
+  title: { type: 'STRING' }, context: { type: 'STRING' }, accent: { type: 'STRING' },
+  groups: { type: 'ARRAY', items: { type: 'OBJECT', properties: { range: { type: 'STRING' }, instructions: { type: 'STRING' }, heading: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['range', 'instructions'] } },
+  script: { type: 'ARRAY', items: { type: 'OBJECT', properties: { who: { type: 'STRING' }, g: { type: 'STRING', enum: ['f', 'm'] }, text: { type: 'STRING' } }, required: ['who', 'g', 'text'] } },
+  passage: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['label', 'text'] } },
+  questions: { type: 'ARRAY', items: Q },
+  task: { type: 'STRING' },
+  chart: { type: 'OBJECT', properties: { kind: { type: 'STRING', enum: ['bar', 'line'] }, title: { type: 'STRING' }, unit: { type: 'STRING' }, labels: { type: 'ARRAY', items: { type: 'STRING' } }, series: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, values: { type: 'ARRAY', items: { type: 'NUMBER' } } }, required: ['name', 'values'] } } }, required: ['kind', 'title', 'labels', 'series'] },
+  model: { type: 'STRING' },
+  part1: { type: 'ARRAY', items: { type: 'STRING' } }, cue: { type: 'OBJECT', properties: { topic: { type: 'STRING' }, points: { type: 'ARRAY', items: { type: 'STRING' } }, follow: { type: 'STRING' } }, required: ['topic', 'points'] },
+  part3: { type: 'ARRAY', items: { type: 'STRING' } },
+}, required: ['title'] };
+
+const SPEC: Record<string, string> = {
+  L1: `LISTENING PART 1 (câu 1–10): hội thoại 2 người trong tình huống đời sống (đặt chỗ, đăng ký, hỏi thông tin), 1 nam 1 nữ, script khoảng 550–700 từ, có đánh vần tên, số điện thoại/ngày/giá, có 2–3 chỗ người nói tự sửa hoặc thông tin gây nhiễu.
+1 nhóm: range "1–10", instructions "Complete the form below. Write ONE WORD AND/OR A NUMBER for each answer.", heading = tiêu đề form (vd "Holiday Rental Enquiry Form"). 10 câu type "gap", q là dòng của form có ____ (vd "Name of customer: Jane ____").`,
+  L2: `LISTENING PART 2 (câu 11–20): ĐỘC THOẠI 1 người (hướng dẫn viên/nhân viên giới thiệu cơ sở, sự kiện, chương trình), script 600–750 từ.
+2 nhóm: "11–15" instructions "Choose the correct letter, A, B or C." (5 câu mcq, 3 lựa chọn "A ...","B ...","C ...", answer là "A"/"B"/"C");
+"16–20" instructions "Which feature/description matches each place/person? Choose FIVE answers from the box and write the correct letter, A–G, next to Questions 16–20." (options của nhóm là 7 lựa chọn "A ...".."G ...", 5 câu type "match", answer là chữ cái).`,
+  L3: `LISTENING PART 3 (câu 21–30): thảo luận học thuật giữa 2–3 người (sinh viên và giảng viên) về bài tập/nghiên cứu, script 650–800 từ, ý kiến thay đổi, đồng ý/không đồng ý.
+2 nhóm: "21–25" "Choose the correct letter, A, B or C." (mcq); "26–30" "What opinion do the speakers express about each of the following? Choose FIVE answers from the box..." (match, options A–F/G).`,
+  L4: `LISTENING PART 4 (câu 31–40): BÀI GIẢNG học thuật 1 người (khoa học, lịch sử, môi trường, xã hội), script 700–850 từ, không có ngắt nghỉ.
+1 nhóm: "31–40" instructions "Complete the notes below. Write ONE WORD ONLY for each answer.", heading = tiêu đề ghi chú. 10 câu "gap" là các dòng ghi chú có ____, theo thứ tự trong bài giảng.`,
+  R1: `READING PASSAGE 1 (câu 1–13): bài đọc 750–900 từ, chủ đề phổ thông/khoa học dễ, chia đoạn có nhãn A, B, C… (passage: [{label:"A",text}]).
+Nhóm "1–6" "Do the following statements agree with the information given in Reading Passage 1? Write TRUE if the statement agrees with the information, FALSE if the statement contradicts the information, NOT GIVEN if there is no information on this" (tfng, answer TRUE/FALSE/NOT GIVEN);
+nhóm "7–13" "Complete the notes below. Choose ONE WORD ONLY from the passage for each answer." (gap).`,
+  R2: `READING PASSAGE 2 (câu 14–26): bài đọc 850–950 từ, chia 6–8 đoạn A–H.
+Nhóm "14–19" "Reading Passage 2 has [n] paragraphs, A–[x]. Choose the correct heading for each paragraph from the list of headings below." (heading; options của nhóm là danh sách tiêu đề La Mã "i ...", "ii ..." nhiều hơn số đoạn 2–3 cái; q = "Paragraph B" ...; answer là số La Mã);
+nhóm "20–22" "Choose the correct letter, A, B, C or D." (mcq 4 lựa chọn); nhóm "23–26" "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer." (gap).`,
+  R3: `READING PASSAGE 3 (câu 27–40): bài đọc học thuật khó nhất 900–1000 từ, có quan điểm tác giả, chia đoạn A–G.
+Nhóm "27–31" "Choose the correct letter, A, B, C or D." (mcq); nhóm "32–36" "Do the following statements agree with the claims of the writer? Write YES / NO / NOT GIVEN" (ynng, answer YES/NO/NOT GIVEN); nhóm "37–40" "Complete each sentence with the correct ending, A–F, below." (match; options của nhóm A–F).`,
+  W1: `WRITING TASK 1 (Academic): 1 biểu đồ (chart: bar hoặc line, 3–4 series, 4–6 nhãn, số liệu hợp lý, unit). task = đề chính xác kiểu "The chart below shows ... Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words." model = bài mẫu band 7, khoảng 170 từ.`,
+  W2: `WRITING TASK 2: task = 1 đề nghị luận đúng chuẩn (opinion / discussion / advantages-disadvantages / problem-solution / two-part), kết bằng "Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words." model = bài mẫu band 7, 270 từ, 4 đoạn.`,
+  S: `SPEAKING (cả 3 phần): part1 = 2 chủ đề quen thuộc, mỗi chủ đề 4 câu hỏi (vd "Let's talk about your hometown. ...") → mảng 8 câu; cue = Part 2 cue card: topic "Describe a ..." + points ["You should say:", "what ...", "when ...", "who ...", "and explain ..."] (4 points, không gồm "You should say") + follow (1 câu hỏi tiếp theo ngắn); part3 = 5 câu thảo luận sâu liên quan chủ đề Part 2.`,
+};
+
+export async function POST(req: Request): Promise<Response> {
+  const bad = await guard(req, 30, 1); if (bad) return bad;
+  let b: { part?: string; band?: string; avoid?: string[] };
+  try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+  const spec = SPEC[String(b.part)]; if (!spec) return json({ error: 'bad_part' }, 400);
+  const avoid = (b.avoid || []).slice(0, 8).map((x) => String(x).slice(0, 80));
+  const user = `${spec}\nĐộ khó: IELTS band mục tiêu ${String(b.band || '6.0').slice(0, 4)} (đề thật luôn có câu dễ → khó).${avoid.length ? `\nTránh chủ đề đã làm: ${avoid.join('; ')}` : ''}\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+  return gemini(SYS, user, SCHEMA, 0.8, false, 60_000, 120_000);
+}

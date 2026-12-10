@@ -69,7 +69,7 @@ export function ListenLadder() {
   }, [pool, k, n]);
   const role = useMemo(() => roleFor(String(k) + cefr + n), [k, cefr, n]);
   const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed); };
-  useEffect(() => { if (item) { const t = setTimeout(() => speak(item.chunk, false, role, speed), 350); return () => { clearTimeout(t); stopSpeaking(); }; } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (item) { const t = setTimeout(() => speak(item.s.full, false, role, speed), 350); return () => { clearTimeout(t); stopSpeaking(); }; } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 🤖 AI soạn 20 câu IELTS mới: kiểm tra đáp án có trong câu, độ dài 8–22 từ, không trùng → lưu thêm vào kho */
   const genMore = async () => {
     setAiBusy(true); setAiMsg('');
@@ -115,7 +115,7 @@ export function ListenLadder() {
     <>
       <Section>
         <h3 className="m-0">🎧 Nghe theo cụm, tăng dần</h3>
-        <p className="muted small m-0">Nghe cụm ngắn trước, tai quen rồi tăng dần độ dài. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. 🎓 Câu kiểu đề IELTS có đáp án cần ghi và bẫy hay gặp; 📗 Từ mới thì mỗi cụm có 1 từ mới.</p>
+        <p className="muted small m-0">Mỗi câu tự phát <b>cả câu</b> trước (như nghe đề thật); muốn nghe kỹ thì bấm <b>🔎 Nghe riêng cụm</b>. Cụm tăng dần độ dài khi tai đã quen. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. 🎓 Câu kiểu đề IELTS có đáp án cần ghi và bẫy hay gặp; 📗 Từ mới thì mỗi cụm có 1 từ mới.</p>
         {src === 'ielts' && <div className="row gap wrap mt-2">{aiBusy ? <LoadBar label="🤖 AI đang soạn 20 câu kiểu đề IELTS mới" est={20} /> : <button className="btn sm ghost" onClick={genMore}>🤖 Thêm 20 câu mới (AI)</button>}<span className="muted small">{aiMsg || `Kho: ${IELTS_CHUNKS.length + extras().length} câu`}</span></div>}
         <div className="mt-2"><Pills id="ld-src" value={src} onChange={(v) => { setSrc(v); setK(0); setRound([]); setChecked(false); setTyped(''); setPicked(null); }} items={[['ielts', '🎓 Câu kiểu đề IELTS'], ['words', '📗 Từ mới theo mức độ']]} /></div>
         <div className="ladder">{STEPS.map((s, i) => <span key={s} className={i < L.step ? 'done' : i === L.step ? 'on' : ''}>{s === 99 ? 'Câu' : s}</span>)}</div>
@@ -132,7 +132,7 @@ export function ListenLadder() {
           <p className="ld-frame m-0">{checked ? item.s.full : item.frame}</p>
           {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
         </div>
-        <div className="row gap wrap"><button className="btn glow" onClick={() => play()}>▶ Nghe cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Chậm</button><button className="btn ghost" onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe cả câu</button>
+        <div className="row gap wrap"><button className="btn ghost" onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe lại cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
           <button className="btn ghost sm" title="Giọng AI thần kinh, phát âm chuẩn từng âm (lần đầu 1 lượt AI, nghe lại miễn phí)" disabled={aiV} onClick={async () => { setAiV(true); const ok = await speakScriptAI([{ text: item.chunk, g: role.g }], role.lang === 'en-AU' ? 'Australian' : role.lang === 'en-US' ? 'American' : 'British'); setAiV(false); if (!ok) speak(item.chunk, false, role, speed); }}>{aiV ? '⏳ Đang tạo giọng…' : '🤖 Giọng AI chuẩn'}</button>
           {!checked && <button className="btn ghost sm" onClick={() => setHint(true)}>💡 Gợi ý</button>}</div>
         {hint && !checked && <p className="muted small m-0">{toks(item.chunk).length} từ · bắt đầu: {toks(item.chunk).map((t) => t[0] + '…').join(' ')}</p>}

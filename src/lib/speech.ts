@@ -21,8 +21,10 @@ export function englishVoices(): SpeechSynthesisVoice[] {
 }
 export function pickVoice(name = getOpts().voice): SpeechSynthesisVoice | null {
   const vs = englishVoices();
-  return vs.find((v) => v.name === name) || vs.find((v) => /en-US/i.test(v.lang) && /Google|Natural|Samantha|Aria|Jenny/i.test(v.name))
-    || vs.find((v) => /en-US/i.test(v.lang)) || vs[0] || null;
+  // chưa tự chọn: ưu tiên giọng Anh-Anh chất lượng cao (đề IELTS chủ yếu giọng Anh), rồi giọng Mỹ chất lượng cao
+  const gb = (v: SpeechSynthesisVoice) => /en[-_]GB/i.test(v.lang), good = (v: SpeechSynthesisVoice) => /Natural|Neural|Online|Premium|Enhanced/i.test(v.name);
+  return vs.find((v) => v.name === name) || vs.find((v) => gb(v) && good(v)) || vs.find((v) => gb(v) && /Google/i.test(v.name))
+    || vs.find((v) => /en-US/i.test(v.lang) && (good(v) || /Google|Samantha|Aria|Jenny/i.test(v.name))) || vs.find(gb) || vs.find((v) => /en-US/i.test(v.lang)) || vs[0] || null;
 }
 // ---------- giọng theo vai (kiểu đề IELTS: nam / nữ, giọng Anh – Úc – Mỹ…) ----------
 /** Vai đọc: giới tính + giọng vùng */
@@ -35,7 +37,7 @@ function pickRoleVoice(r: Role): { v: SpeechSynthesisVoice | null; known: boolea
   let best: SpeechSynthesisVoice | null = null, bs = -1e9;
   for (const v of englishVoices()) {
     const g = genderOfVoice(v), lang = v.lang.replace('_', '-');
-    const s = (lang === r.lang ? 4 : lang.slice(0, 2) === 'en' ? 0 : -9) + (g === r.g ? 3 : g ? -6 : 0) + (/Google|Natural|Online/i.test(v.name) ? 1 : 0);
+    const s = (lang === r.lang ? 4 : lang.slice(0, 2) === 'en' ? 0 : -9) + (g === r.g ? 3 : g ? -6 : 0) + (/Natural|Neural|Online|Premium|Enhanced/i.test(v.name) ? 4 : /Google/i.test(v.name) ? 2 : 0);
     if (s > bs) { bs = s; best = v; }
   }
   return { v: best, known: !!best && genderOfVoice(best) === r.g };
@@ -171,7 +173,10 @@ export function speak(text: string, slow = false, role?: Role, rate?: number): P
     if (busy) setTimeout(go, 60); else go();
   });
 }
-export function stopSpeaking() { if (TTS) TTS.cancel(); audioSeq++; if (player) { player.pause(); } }
+const stopHooks: (() => void)[] = [];
+/** Đăng ký việc cần làm khi dừng đọc (vd dừng giọng AI đang phát) */
+export function onStopSpeaking(fn: () => void) { stopHooks.push(fn); }
+export function stopSpeaking() { if (TTS) TTS.cancel(); audioSeq++; if (player) { player.pause(); } stopHooks.forEach((f) => f()); }
 /** Gọi lại khi danh sách giọng đọc thay đổi */
 export function onVoicesChanged(fn: () => void) { if (TTS) TTS.onvoiceschanged = fn; }
 

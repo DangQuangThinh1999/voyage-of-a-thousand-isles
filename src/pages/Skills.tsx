@@ -15,6 +15,7 @@ import { PracticeBar } from '../components/PracticeBar';
 import { Cast } from '../components/Cast';
 import { DailyReading } from '../components/DailyReading';
 import { Library } from '../components/Library';
+import { hasAIVoice, speakScriptAI } from '../lib/voiceAI';
 import { addXP, app, go, save, tab as goTab, useApp } from '../state/store';
 
 export const SKILLS: [key: string, icon: string, name: string, color: string][] = [
@@ -82,9 +83,18 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
   const [gapOk, setGapOk] = useState<Record<number, boolean>>({});
   const [picks, setPicks] = useState<Record<number, number>>({});
   const stop = useRef(false), roles = useMemo(() => scriptRoles(script.map((s) => s[0])), [script]);
+  const aiLines = useMemo(() => script.map((s, i) => ({ text: stripSpeaker(s[0]), g: roles[i].g })), [script, roles]), [aiNote, setAiNote] = useState('');
   useEffect(() => () => { stop.current = true; stopSpeaking(); }, []);
   async function playAll(from = 0) {
     stop.current = false; setPlaying(true);
+    // nghe cả bài từ đầu ở tốc độ thường: giọng AI chuẩn IELTS (2 giọng, trọng âm, nối âm); không được thì đọc từng câu như cũ
+    if (from === 0 && !slow) {
+      setAiNote(await hasAIVoice(aiLines) ? '' : '⏳ Đang tạo giọng đọc chuẩn IELTS (lần đầu ~10–30 giây)…');
+      let ok = true;
+      do { ok = await speakScriptAI(aiLines, '', () => setAiNote('🎧 Giọng đọc AI chuẩn IELTS')); if (ok && loopR.current && !stop.current) await new Promise((r) => setTimeout(r, 1200)); } while (ok && loopR.current && !stop.current);
+      if (ok) { setPlaying(false); setCur(-1); return; }
+      setAiNote('');
+    }
     do {
       for (let i = from; i < script.length && !stop.current; i++) { setCur(i); await speak(stripSpeaker(script[i][0]), slow, roles[i]); }
       from = 0;
@@ -104,6 +114,7 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
           <button className={slow ? 'btn sm' : 'btn ghost sm'} onClick={() => setSlow(!slow)}>{slow ? '🐢 Chậm' : '⚡ Bình thường'}</button>
           <button className="btn ghost sm" onClick={() => setHide(!hide)}>{hide ? '👁 Hiện chữ' : '🙈 Ẩn chữ'}</button>
           <span className="muted small">Nghe trước khi xem chữ. Bấm vào một câu để nghe lại câu đó.</span>
+          {aiNote && <span className="small okc">{aiNote}</span>}
         </div>
         <div className="wave">{Array.from({ length: 72 }, (_, k) => { const li = Math.floor((k * script.length) / 72); return <i key={k} className={li < cur ? 'done' : li === cur ? 'on' : ''} style={{ height: 6 + ((k * 53) % 31) }} />; })}</div>
         <div className="lines">

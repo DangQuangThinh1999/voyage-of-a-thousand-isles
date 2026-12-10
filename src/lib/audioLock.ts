@@ -1,4 +1,4 @@
-// 🔒 Khi đang phát âm thanh: nút vừa bấm đổi thành "⏹ Dừng" (bấm để dừng), các nút nghe khác tạm khoá; phát xong tự mở lại.
+// 🔒 Khi đang phát âm thanh: nút vừa bấm đổi thành "⏸ Pause" (bấm để dừng), các nút nghe khác tạm khoá; phát xong tự mở lại.
 // Chạy toàn trang, không cần sửa từng nút: nhận diện nút nghe theo data-act="say", class "play" hoặc nhãn (🔊 ▶ 🐢 🔁 Nghe…).
 import { isAudioBusy, onAudioBusy, stopSpeaking } from './speech';
 
@@ -35,7 +35,7 @@ export function installAudioLock() {
   onAudioBusy((on) => {
     if (on) {
       // Nút vừa bấm trong 1,5 giây trước khi bắt đầu phát = nút nguồn → đổi icon ⏹
-      if (lastClick && Date.now() - lastClick.t < 1500 && isPlayBtn(lastClick.b)) { src = lastClick.b; src.classList.add('is-playing'); src.setAttribute('data-stop', src.classList.contains('icon') ? '⏹' : '⏹ Đang phát · bấm để dừng'); }
+      if (lastClick && Date.now() - lastClick.t < 1500 && isPlayBtn(lastClick.b)) { src = lastClick.b; src.classList.add('is-playing'); src.setAttribute('data-stop', src.classList.contains('icon') ? '⏸' : '⏸ Pause'); }
       document.body.classList.add('audio-busy');
       lockAll(); clearInterval(timer); timer = window.setInterval(lockAll, 400); // nút mới hiện ra lúc đang phát cũng khoá
     } else { clearInterval(timer); unlockAll(); }

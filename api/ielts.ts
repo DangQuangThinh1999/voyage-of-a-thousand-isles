@@ -54,9 +54,22 @@ export async function POST(req: Request): Promise<Response> {
   const spec = SPEC[String(b.part)]; if (!spec) return json({ error: 'bad_part' }, 400);
   const avoid = (b.avoid || []).slice(0, 8).map((x) => String(x).slice(0, 80));
   const vs = VAR[String(b.part)] || [''], v = vs[Math.floor(Math.random() * vs.length)];
-  const user = `${spec}${v ? `\nBIẾN THỂ DẠNG CÂU (đề thật hay đổi dạng): ${v}` : ''}\nĐộ khó: IELTS band mục tiêu ${String(b.band || '6.0').slice(0, 4)} (đề thật luôn có câu dễ → khó).${avoid.length ? `\nTránh chủ đề đã làm: ${avoid.join('; ')}` : ''}\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
-  return gemini(SYS, user, SCHEMA, 0.8, false, 60_000, 120_000);
+  const user = `${spec}${v ? `\nBIẾN THỂ DẠNG CÂU (đề thật hay đổi dạng): ${v}` : ''}\nĐộ khó: IELTS band mục tiêu ${String(b.band || '6.0').slice(0, 4)} (đề thật luôn có câu dễ → khó).${avoid.length ? `\nTránh chủ đề đã làm: ${avoid.join('; ')}` : ''}\n(Mã chống trùng nội bộ, TUYỆT ĐỐI không đưa vào title hay nội dung: ${Math.random().toString(36).slice(2, 8)}.)`;
+  // Bắt buộc đủ phần theo từng kỹ năng (trước đây chỉ bắt buộc title → có lúc AI trả đề rỗng: không lời thoại, không câu hỏi)
+  const k = String(b.part)[0], need = NEED[k === 'W' ? String(b.part) : k] || [];
+  const schema = { ...SCHEMA, properties: { ...SCHEMA.properties, questions: { type: 'ARRAY', items: Q, minItems: k === 'L' ? 10 : k === 'R' ? 12 : 0 } }, required: ['title', ...need] };
+  const t0 = Date.now();
+  for (let i = 0; i < 2 && Date.now() - t0 < 70_000; i++) {
+    const r = await gemini(SYS, user, schema, 0.8, false, 60_000, 120_000 - (Date.now() - t0));
+    if (!r.ok) return r;
+    const d = await r.clone().json().catch(() => null) as Record<string, unknown[] | string> | null;
+    const bad = !d || need.some((f) => !d[f] || (Array.isArray(d[f]) && !(d[f] as unknown[]).length)) || (k === 'L' || k === 'R') && (d.questions as unknown[]).length < 5;
+    if (!bad) return r;
+  }
+  return json({ error: 'incomplete', msg: 'AI trả đề thiếu phần, bấm tạo lại nhé' }, 502);
 }
+
+const NEED: Record<string, string[]> = { L: ['groups', 'script', 'questions'], R: ['groups', 'passage', 'questions'], W1: ['task', 'chart', 'model'], W2: ['task', 'model'], S: ['part1', 'cue', 'part3'] };
 
 /** Các dạng câu hỏi chính thức khác — chọn ngẫu nhiên để luyện đủ dạng như đề Cambridge. */
 const VAR: Record<string, string[]> = {

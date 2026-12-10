@@ -80,7 +80,11 @@ function Answer({ q, g, v, set, done }: { q: Q; g?: Group; v?: string; set: (x: 
 export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {}) {
   const KEY = KEY0 + (only || '');
   const { P } = useApp();
-  const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }, []);
+  const saved = useMemo(() => {
+    try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'), c = v?.part?.[0];
+      // bỏ đề lưu cũ bị rỗng (AI trả thiếu lời thoại/câu hỏi) để không kẹt ở màn trắng
+      if (v?.T && (c === 'L' || c === 'R') && !(v.T.questions?.length && (v.T.script?.length || v.T.passage?.length))) return { part: v.part };
+      return v; } catch { return null; } }, []);
   const [part, setPart] = useState<PartKey | null>(saved?.part || null), [T, setT] = useState<Test | null>(saved?.T || null), [ans, setAns] = useState<Record<number, string>>(saved?.ans || {});
   const [done, setDone] = useState(!!saved?.done), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [practice, setPractice] = useState(false), [played, setPlayed] = useState(!!saved?.played);
   const [start, setStart] = useState<number>(saved?.start || 0), [now, setNow] = useState(Date.now()), [essay, setEssay] = useState(saved?.essay || ''), [rep, setRep] = useState<CoachResult | null>(null), [grading, setGrading] = useState(false), [showModel, setShowModel] = useState(false);
@@ -93,6 +97,9 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
       const r = await aiFetch('/api/ielts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: k, band: P.settings.target }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.title) throw new Error(d.msg || 'AI đang bận, thử lại sau ít phút');
+      const c = k[0], empty = (x?: unknown[]) => !x || !x.length;
+      if ((c === 'L' && (empty(d.script) || empty(d.questions))) || (c === 'R' && (empty(d.passage) || empty(d.questions))) || (c === 'W' && !d.task) || (c === 'S' && empty(d.part1)))
+        throw new Error('AI trả đề thiếu phần (không có lời thoại/câu hỏi) — bấm tạo lại nhé');
       setT(d); setStart(Date.now());
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { startChunkQueue } from './lib/chunkQueue';
+import { installAudioLock } from './lib/audioLock';
 import { startAutoStock } from './state/exam';
 import { checkResume } from './state/resume';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -34,7 +35,7 @@ import { ExamDock } from './components/ExamDock';
 const Stats = lazy(() => import('./pages/Stats'));
 const Fun = lazy(() => import('./pages/Fun'));
 const FunPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Fun /></Suspense>;
-const IeltsTest = lazy(() => import('./pages/IeltsTest'));
+const IeltsTest = lazy(() => import('./pages/IeltsHub'));
 const IeltsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><IeltsTest /></Suspense>;
 const Habits = lazy(() => import('./pages/Habits'));
 const HabitsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Habits /></Suspense>;
@@ -51,7 +52,7 @@ const PAGES: Record<Screen, () => JSX.Element | null> = {
 export default function App() {
   const { scr, nav } = useApp();
   useAfterRender();
-  useEffect(() => { startChunkQueue(); startAutoStock(); const t = setTimeout(() => checkResume(), 400); return () => clearTimeout(t); }, []);
+  useEffect(() => { installAudioLock(); startChunkQueue(); startAutoStock(); const t = setTimeout(() => checkResume(), 400); return () => clearTimeout(t); }, []);
   const Page = PAGES[scr];
   return (
     <>

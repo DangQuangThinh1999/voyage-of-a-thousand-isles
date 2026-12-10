@@ -72,10 +72,11 @@ export const SUB: Partial<Record<Screen, Record<string, [slug: string, label: st
   grammar: { lib: ['thu-vien', '📚 Thư viện'], analyze: ['phan-tich-cau', '🔍 Phân tích câu'], mist: ['so-loi-sai', '📒 Sổ lỗi sai'], pos: ['tu-loai', '🧩 Từ loại'] },
   ipa: { chart: ['bang-ipa', '🔤 Bảng IPA'], pairs: ['cap-am-de-nham', '👂 Cặp âm dễ nhầm'], read: ['doc-phien-am', '📖 Đọc phiên âm'], stress: ['trong-am', '🎯 Trọng âm'], homo: ['tu-dong-am', '🔁 Từ đồng âm'], clusters: ['cum-phu-am', '🧩 Cụm phụ âm'], link: ['noi-am', '🔗 Nối âm'], speech: ['phan-tich-cau-noi', '🔍 Phân tích câu nói'] },
   journal: { write: ['viet-bai', '✍️ Viết & chấm'], guide: ['cam-nang-task-2', '📘 Cẩm nang Task 2'], exam: ['de-writing', '📝 Task 1 & 2 đề thật'] },
+  ielts: { parts: ['luyen-tung-phan', '📝 Luyện từng phần'], mock: ['thi-thu-day-du', '🏁 Thi thử đầy đủ'] },
   skills: { ladder: ['nghe-theo-cum', '🎧 Nghe theo cụm'], lib: ['hoc-lieu', '📚 Học liệu'], news: ['doc-bao', '📰 Đọc báo mỗi ngày'], weak: ['ky-nang-yeu', '📊 Kỹ năng yếu'], read: ['doc-hieu', '📖 Đọc hiểu'], listen: ['nghe-hieu', '🎧 Nghe hiểu'] },
 };
 /** Tab con mặc định của từng trang */
-export const DEFAULT_SUB: Partial<Record<Screen, string>> = { words: 'learn', speak: 'talk', grammar: 'lib', skills: 'weak', ipa: 'chart' };
+export const DEFAULT_SUB: Partial<Record<Screen, string>> = { words: 'learn', speak: 'talk', grammar: 'lib', skills: 'weak', ipa: 'chart', ielts: 'parts' };
 const BY_SLUG = Object.fromEntries(Object.entries(SLUG).map(([k, v]) => [v, k as Screen]));
 const unitWeek = (id: string) => UNITS.find((u) => u.id === id)?.week;
 /** Đường dẫn tầng trang (không gồm tab con) */

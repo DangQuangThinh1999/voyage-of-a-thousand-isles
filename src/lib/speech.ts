@@ -116,7 +116,8 @@ function chunks(t: string): string[] {
 }
 let audioSeq = 0;
 /** Phát bằng file mp3 (dự phòng) */
-async function speakAudio(text: string, slow: boolean, role?: Role, rate?: number): Promise<void> {
+function speakAudio(text: string, slow: boolean, role?: Role, rate?: number): Promise<void> { return track(speakAudio0(text, slow, role, rate)); }
+async function speakAudio0(text: string, slow: boolean, role?: Role, rate?: number): Promise<void> {
   const my = ++audioSeq;
   if (!player) player = new Audio();
   for (const c of chunks(text)) {
@@ -132,7 +133,8 @@ async function speakAudio(text: string, slow: boolean, role?: Role, rate?: numbe
 }
 /** Đọc tiếng Anh. role = đọc theo vai (nam/nữ, giọng vùng) cho bài nghe kiểu IELTS */
 /** rate = tốc độ đọc tuỳ chọn (0.5–2, vd luyện nghe tốc độ 2.0×); bỏ trống thì theo Cài đặt */
-export function speak(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
+export function speak(text: string, slow = false, role?: Role, rate?: number): Promise<void> { return track(speak0(text, slow, role, rate)); }
+function speak0(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
   unlock();
   // Câu / cụm (≥ 2 từ): giọng AI chuẩn IELTS (Gemini TTS, lưu lại trên máy); từ đơn & khi AI lỗi/hết lượt: giọng máy
   const t = text.trim();
@@ -189,6 +191,18 @@ function deviceSpeak(text: string, slow = false, role?: Role, rate?: number): Pr
 const stopHooks: (() => void)[] = [];
 /** Đăng ký việc cần làm khi dừng đọc (vd dừng giọng AI đang phát) */
 export function onStopSpeaking(fn: () => void) { stopHooks.push(fn); }
+// ---- Trạng thái "đang phát âm thanh" dùng chung: khoá các nút nghe khác, nút đang phát đổi thành ⏹ để dừng ----
+let busy = 0;
+const busySubs = new Set<(b: boolean) => void>();
+/** Bọc 1 lần phát âm thanh: đếm đang phát, báo cho giao diện khi bắt đầu / kết thúc */
+export function track<T>(p: Promise<T>): Promise<T> {
+  if (busy++ === 0) busySubs.forEach((f) => f(true));
+  const done = () => { busy = Math.max(0, busy - 1); if (busy === 0) busySubs.forEach((f) => f(false)); };
+  p.then(done, done);
+  return p;
+}
+export const isAudioBusy = () => busy > 0;
+export function onAudioBusy(f: (b: boolean) => void) { busySubs.add(f); return () => { busySubs.delete(f); }; }
 export function stopSpeaking() { aiSeq++; if (TTS) TTS.cancel(); audioSeq++; if (player) { player.pause(); } stopHooks.forEach((f) => f()); }
 /** Gọi lại khi danh sách giọng đọc thay đổi */
 export function onVoicesChanged(fn: () => void) { if (TTS) TTS.onvoiceschanged = fn; }

@@ -2,7 +2,7 @@
 // trọng âm, nối âm. File âm thanh lưu trong Cache API của trình duyệt → nghe lại không tốn lượt AI.
 // Lỗi / hết lượt / không có mạng → trả false để nơi gọi dùng giọng máy như cũ.
 import { aiFetch } from './ai';
-import { onStopSpeaking } from './speech';
+import { onStopSpeaking, track } from './speech';
 
 const CACHE = 'ht-voice-v1';
 let cur: HTMLAudioElement | null = null, seq = 0;
@@ -16,7 +16,8 @@ export async function hasAIVoice(lines: { text: string; g: 'f' | 'm' }[], accent
 }
 
 /** Đọc cả bài bằng giọng AI. onReady gọi khi bắt đầu phát. Trả true nếu phát xong, false nếu không dùng được (để fallback). */
-export async function speakScriptAI(lines: { text: string; g: 'f' | 'm' }[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> {
+export function speakScriptAI(lines: { text: string; g: 'f' | 'm' }[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> { return track(speakScriptAI0(lines, accent, onReady, rate)); }
+async function speakScriptAI0(lines: { text: string; g: 'f' | 'm' }[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> {
   const my = ++seq, key = `/voice-cache/${hash(JSON.stringify([lines, accent]))}`;
   let blob: Blob | null = null;
   try {

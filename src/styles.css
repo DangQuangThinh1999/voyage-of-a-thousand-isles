@@ -1294,3 +1294,9 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .ie-legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; font-size: .82rem; } .ie-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
 .ie-cue ul { margin: 0; padding-left: 20px; } .ie-model { line-height: 1.8; margin-top: 8px; }
 .ie-line summary { cursor: pointer; padding: 6px 0; line-height: 1.6; } .ie-line { border-bottom: 1px dashed var(--line); }
+.ie-now { outline: 2px solid var(--acc, #22d3ee); outline-offset: 6px; border-radius: 14px; }
+/* 🔒 đang phát âm thanh: nút nguồn đổi thành ⏹, nút nghe khác mờ đi */
+button.is-playing { position: relative; color: transparent !important; animation: playPulse 1.2s ease-in-out infinite; }
+button.is-playing::after { content: attr(data-stop); position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink, #fff); font-size: .9em; white-space: nowrap; }
+button.audio-off { opacity: .4; cursor: not-allowed; }
+@keyframes playPulse { 50% { box-shadow: 0 0 0 4px rgba(34, 211, 238, .25); } }

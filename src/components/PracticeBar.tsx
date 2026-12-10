@@ -14,13 +14,14 @@ export const ACTS: Act[] = [
   ['listen', 'skills', 'listen', '🎧', 'Nghe hiểu', 'Hội thoại, bài giảng, nhiều giọng', true],
   ['speak', 'speak', null, '🗣️', 'Nói', 'Nói theo chủ đề, mẫu câu, hỏi đáp giám khảo', true],
   ['write', 'journal', 'write', '✍️', 'Viết', 'Viết bài, AI chấm 4 tiêu chí', true],
+  ['wexam', 'journal', 'exam', '📝', 'Writing đề thật (Task 1 & 2)', 'Biểu đồ Task 1 + bài luận Task 2 đúng format, AI chấm', false],
   ['guide', 'journal', 'guide', '📘', 'Cẩm nang Writing Task 2', 'Bài mẫu, dạng đề, phát triển ý, đổi chủ ngữ, brainstorm', false],
   ['review', 'review', null, '🔁', 'Ôn từ', 'Lặp lại ngắt quãng các từ đã học', false],
   ['mist', 'grammar', 'mist', '📒', 'Sổ lỗi sai', 'Ôn lại các lỗi đã sai khi viết, nói, dịch', false],
   ['weak', 'skills', 'weak', '📊', 'Kỹ năng yếu', 'Xem kỹ năng nào cần luyện thêm', false],
 ];
 export const PRACTICE_SCREENS: Screen[] = ['skills', 'speak', 'journal', 'review'];
-const curAct = (scr: Screen) => (scr === 'skills' ? getParam('t') || 'weak' : scr === 'journal' ? (getParam('t') === 'guide' ? 'guide' : 'write') : scr);
+const curAct = (scr: Screen) => (scr === 'skills' ? getParam('t') || 'weak' : scr === 'journal' ? (getParam('t') === 'guide' ? 'guide' : getParam('t') === 'exam' ? 'wexam' : 'write') : scr);
 /** Mở 1 hoạt động luyện tập */
 export function openAct(key: string) {
   const a = ACTS.find((x) => x[0] === key); if (!a) return;

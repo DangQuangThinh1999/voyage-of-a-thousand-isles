@@ -1,0 +1,120 @@
+// Bộ khung câu hỏi IELTS dùng chung: 📝 Đề IELTS (luyện từng phần) và 🏁 Thi thử đầy đủ.
+import { SpeechAnalysis } from './SpeechAnalysis';
+import { aiFetch } from '../lib/ai';
+
+export type PartKey = 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'W1' | 'W2' | 'S';
+export interface Q { n: number; type: 'gap' | 'mcq' | 'tfng' | 'ynng' | 'match' | 'heading'; q: string; options?: string[]; answer: string; evidence?: string; why_vi: string }
+export interface Group { range: string; instructions: string; heading?: string; options?: string[] }
+export interface Test {
+  title: string; context?: string; accent?: string; groups?: Group[]; questions?: Q[];
+  script?: { who: string; g: 'f' | 'm'; text: string }[]; passage?: { label: string; text: string }[];
+  task?: string; chart?: { kind: 'bar' | 'line'; title: string; unit?: string; labels: string[]; series: { name: string; values: number[] }[] }; model?: string;
+  part1?: string[]; cue?: { topic: string; points: string[]; follow?: string }; part3?: string[];
+}
+export const PARTS: { k: PartKey; sk: string; name: string; info: string; min: number }[] = [
+  { k: 'L1', sk: '🎧 Listening', name: 'Part 1', info: 'Câu 1–10 · hội thoại đời sống · điền form', min: 10 },
+  { k: 'L2', sk: '🎧 Listening', name: 'Part 2', info: 'Câu 11–20 · độc thoại · trắc nghiệm + nối', min: 10 },
+  { k: 'L3', sk: '🎧 Listening', name: 'Part 3', info: 'Câu 21–30 · thảo luận học thuật', min: 10 },
+  { k: 'L4', sk: '🎧 Listening', name: 'Part 4', info: 'Câu 31–40 · bài giảng · điền ghi chú', min: 10 },
+  { k: 'R1', sk: '📖 Reading', name: 'Passage 1', info: 'Câu 1–13 · True/False/Not Given + ghi chú', min: 20 },
+  { k: 'R2', sk: '📖 Reading', name: 'Passage 2', info: 'Câu 14–26 · nối tiêu đề + trắc nghiệm + tóm tắt', min: 20 },
+  { k: 'R3', sk: '📖 Reading', name: 'Passage 3', info: 'Câu 27–40 · Yes/No/Not Given + nối câu', min: 20 },
+  { k: 'W1', sk: '✍️ Writing', name: 'Task 1', info: 'Mô tả biểu đồ · ≥150 từ', min: 20 },
+  { k: 'W2', sk: '✍️ Writing', name: 'Task 2', info: 'Bài luận · ≥250 từ', min: 40 },
+  { k: 'S', sk: '🗣️ Speaking', name: 'Part 1–3', info: 'Hỏi đáp · cue card · thảo luận', min: 14 },
+];
+/** Bảng quy đổi điểm thô /40 → band (Listening / Academic Reading, gần đúng theo Cambridge) */
+export const BAND: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [0, 0]];
+export const bandOf = (ok: number, n: number) => { const raw = Math.round((ok / Math.max(1, n)) * 40); return BAND.find(([r]) => raw >= r)![1]; };
+export const letter = (opt: string) => opt.trim().match(/^([A-Za-z]{1,4})[ .)]/)?.[1] || opt.trim();
+const nz = (s: string) => s.toLowerCase().replace(/[^a-z0-9£$€% ]+/g, ' ').replace(/\b(a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
+export const right = (q: Q, v?: string) => {
+  if (!v) return false;
+  if (q.type === 'gap') return q.answer.split('|').some((a) => nz(a) === nz(v));
+  if (q.type === 'tfng' || q.type === 'ynng') return v === q.answer.trim().toLowerCase();
+  return v.trim().toLowerCase() === letter(q.answer).toLowerCase();
+};
+export const KEY0 = 'ht.ielts.test.v1';
+
+export function Chart({ c }: { c: NonNullable<Test['chart']> }) {
+  const W = 340, H = 200, P = 34, max = Math.max(1, ...c.series.flatMap((s) => s.values)) * 1.1, COL = ['#22d3ee', '#a78bfa', '#fbbf24', '#f472b6'];
+  const x = (i: number) => P + (i + 0.5) * ((W - P - 8) / c.labels.length), y = (v: number) => H - 22 - (v / max) * (H - 40);
+  const bw = (W - P - 8) / c.labels.length / (c.series.length + 1);
+  return (
+    <figure className="ie-chart">
+      <figcaption>{c.title}{c.unit ? ` (${c.unit})` : ''}</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`}>
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => <g key={f}><line x1={P} x2={W - 8} y1={y(max * f / 1.1)} y2={y(max * f / 1.1)} className="ie-grid" /><text x={P - 4} y={y(max * f / 1.1) + 3} className="ie-ax" textAnchor="end">{Math.round(max * f / 1.1)}</text></g>)}
+        {c.labels.map((l, i) => <text key={l} x={x(i)} y={H - 6} className="ie-ax" textAnchor="middle">{l}</text>)}
+        {c.series.map((s, si) => c.kind === 'bar'
+          ? s.values.map((v, i) => <rect key={si + '-' + i} x={x(i) - (bw * c.series.length) / 2 + si * bw} y={y(v)} width={bw - 2} height={H - 22 - y(v)} rx="2" fill={COL[si % 4]}><title>{`${s.name} · ${c.labels[i]}: ${v}`}</title></rect>)
+          : <polyline key={si} fill="none" stroke={COL[si % 4]} strokeWidth="2" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />)}
+      </svg>
+      <div className="ie-legend">{c.series.map((s, i) => <span key={s.name}><i style={{ background: COL[i % 4] }} />{s.name}</span>)}</div>
+    </figure>
+  );
+}
+
+export function Answer({ q, g, v, set, done }: { q: Q; g?: Group; v?: string; set: (x: string) => void; done: boolean }) {
+  const tf = q.type === 'tfng' ? ['TRUE', 'FALSE', 'NOT GIVEN'] : q.type === 'ynng' ? ['YES', 'NO', 'NOT GIVEN'] : null;
+  const opts = q.type === 'mcq' ? q.options || [] : q.type === 'match' || q.type === 'heading' ? g?.options || q.options || [] : [];
+  if (q.type === 'gap') return <input className="ans ie-gap" value={v || ''} disabled={done} onChange={(e) => set(e.target.value)} placeholder={`${q.n}`} spellCheck={false} autoCapitalize="off" />;
+  if (tf) return <span className="ie-tf">{tf.map((o) => <button key={o} disabled={done} className={'chip2 ' + (v === o.toLowerCase() ? 'on' : '')} onClick={() => set(o.toLowerCase())}>{o}</button>)}</span>;
+  if (q.type === 'mcq') return <div className="ie-mcq">{opts.map((o) => <label key={o}><input type="radio" disabled={done} checked={v === letter(o).toLowerCase()} onChange={() => set(letter(o).toLowerCase())} /> {o}</label>)}</div>;
+  return <select className="ans ie-sel" disabled={done} value={v || ''} onChange={(e) => set(e.target.value)}><option value="">— chọn —</option>{opts.map((o) => <option key={o} value={letter(o).toLowerCase()}>{letter(o)}</option>)}</select>;
+}
+
+/** Gọi AI soạn 1 phần đề; ném lỗi nếu đề thiếu lời thoại/bài đọc/câu hỏi */
+export async function fetchPart(k: PartKey, band?: string): Promise<Test> {
+  const r = await aiFetch('/api/ielts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: k, band }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.title) throw new Error(d.msg || 'AI đang bận, thử lại sau ít phút');
+  const c = k[0], empty = (x?: unknown[]) => !x || !x.length;
+  if ((c === 'L' && (empty(d.script) || empty(d.questions))) || (c === 'R' && (empty(d.passage) || empty(d.questions))) || (c === 'W' && !d.task) || (c === 'S' && empty(d.part1)))
+    throw new Error('AI trả đề thiếu phần (không có lời thoại/câu hỏi) — bấm tạo lại nhé');
+  return d;
+}
+
+/** Các nhóm câu hỏi "Questions x–y" + lời dặn + đáp án/giải thích sau khi nộp */
+export function QGroups({ T, ans, setAns, done }: { T: Test; ans: Record<number, string>; setAns: (a: Record<number, string>) => void; done: boolean }) {
+  const qs = T.questions || [];
+  const groupOf = (n: number) => T.groups?.find((g) => { const [a, b] = g.range.split(/[–-]/).map((x) => +x.trim()); return n >= a && n <= (b || a); });
+  return (
+    <>
+      {(T.groups || [{ range: '', instructions: '' }]).map((g, gi) => {
+        const [a, b] = g.range.split(/[–-]/).map((x) => +x.trim());
+        const inG = g.range ? qs.filter((q) => q.n >= a && q.n <= (b || a)) : qs;
+        return (
+          <section key={gi} className="card ie-group">
+            {g.range && <b className="ie-range">Questions {g.range}</b>}
+            <p className="ie-instr">{g.instructions}</p>
+            {g.heading && <h4 className="ie-h">{g.heading}</h4>}
+            {g.options && g.options.length > 0 && <div className="ie-box">{g.options.map((o) => <div key={o}>{o}</div>)}</div>}
+            {inG.map((q) => {
+              const v = ans[q.n], ok1 = right(q, v);
+              return (
+                <div key={q.n} className={'ie-q' + (done ? (ok1 ? ' ok' : ' bad') : '')}>
+                  <div className="ie-qt"><span className="ie-n">{q.n}</span><span>{q.q}</span></div>
+                  <Answer q={q} g={groupOf(q.n)} v={v} set={(x) => setAns({ ...ans, [q.n]: x })} done={done} />
+                  {done && <div className={'qa-exp ' + (ok1 ? 'ok' : 'bad')}><b>{ok1 ? '✅ Đúng' : <>❌ Đáp án: <u>{q.answer.split('|')[0]}</u></>}</b><div>💡 {q.why_vi}</div>{q.evidence && <div className="small">📍 <i>“{q.evidence}”</i></div>}</div>}
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/** Transcript sau khi nộp bài, chạm 🔍 phân tích câu nói */
+export function Transcript({ T, title = '📜 Transcript · chạm để phân tích câu nói' }: { T: Test; title?: string }) {
+  if (!T.script) return null;
+  return <section className="card"><h3 className="m-0">{title}</h3>{T.script.map((l, i) => <details key={i} className="ie-line"><summary><b>{l.who}:</b> {l.text}</summary><SpeechAnalysis text={l.text} role={{ g: l.g, lang: 'en-GB' }} compact /></details>)}</section>;
+}
+
+/** Phát băng 1 phần (giọng AI chuẩn IELTS, lỗi thì dùng giọng máy) */
+export async function playPart(T: Test) {
+  const ok = await (await import('../lib/voiceAI')).speakScriptAI((T.script || []).map((l) => ({ text: l.text, g: l.g })), T.accent || 'British');
+  if (!ok) { const { speak } = await import('../lib/speech'); for (const l of T.script || []) await speak(l.text, false, { g: l.g, lang: 'en-GB' }); }
+}

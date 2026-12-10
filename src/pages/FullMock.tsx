@@ -1,0 +1,196 @@
+// 🏁 THI THỬ ĐẦY ĐỦ như thi thật: Listening (4 phần, 40 câu, mỗi phần NGHE 1 LẦN) → Reading (3 bài, 40 câu, 60 phút)
+// → Writing (Task 1 + Task 2, 60 phút, AI chấm). Hết giờ tự nộp. Ra band từng kỹ năng + Overall (làm tròn như IELTS).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CoachReport, Pills, Section } from '../components/ui';
+import { LoadBar } from '../components/Progress';
+import { TapText } from '../components/TapText';
+import { celebrate } from '../components/Celebrate';
+import { bandOf, Chart, fetchPart, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
+import { coachWriting, type CoachResult } from '../lib/coach';
+import { stopSpeaking } from '../lib/speech';
+import { addXP, askConfirm, useApp } from '../state/store';
+
+type Sk = 'L' | 'R' | 'W';
+type Stage = 'pick' | 'gen' | Sk | 'grading' | 'result';
+const KEYS: Record<Sk, PartKey[]> = { L: ['L1', 'L2', 'L3', 'L4'], R: ['R1', 'R2', 'R3'], W: ['W1', 'W2'] };
+const MIN: Record<Sk, number> = { L: 32, R: 60, W: 60 };
+const NAME: Record<Sk, string> = { L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' };
+const GAP_S = 20; // giây đọc câu hỏi trước mỗi phần (đề thật ~30 giây)
+const KEY = 'ht.ielts.mock.v1', HIST = 'ht.ielts.mock.hist';
+type Ans = Partial<Record<PartKey, Record<number, string>>>;
+interface S { stage: Stage; sel: Sk[]; tests: Partial<Record<PartKey, Test>>; ans: Ans; essay: Partial<Record<PartKey, string>>; t0: number; played: boolean; wb?: Partial<Record<PartKey, CoachResult>> }
+const NEW: S = { stage: 'pick', sel: ['L', 'R', 'W'], tests: {}, ans: {}, essay: {}, t0: 0, played: false };
+const round5 = (x: number) => Math.round(x * 2) / 2; // IELTS: .25 → .5, .75 → lên 1
+const wc = (s = '') => (s.match(/\S+/g) || []).length;
+
+export default function FullMock() {
+  const { P } = useApp();
+  const [s, setS0] = useState<S>(() => { try { return { ...NEW, ...JSON.parse(localStorage.getItem(KEY) || 'null') }; } catch { return NEW; } });
+  const set = (x: Partial<S>) => setS0((o) => ({ ...o, ...x }));
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* bỏ qua */ } }, [s]);
+  const [now, setNow] = useState(Date.now()), [cur, setCur] = useState(0), [gap, setGap] = useState(0), [pi, setPi] = useState(0), [err, setErr] = useState(''), [view, setView] = useState<Sk>('L');
+  const alive = useRef(true);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(t); alive.current = false; stopSpeaking(); }; }, []);
+  const need = useMemo(() => s.sel.flatMap((k) => KEYS[k]), [s.sel]);
+  const have = need.filter((k) => s.tests[k]).length;
+
+  const gen = async (sel = s.sel) => {
+    set({ stage: 'gen', sel }); setErr('');
+    const tests = { ...s.tests };
+    await Promise.all(sel.flatMap((k) => KEYS[k]).filter((k) => !tests[k]).map(async (k) => {
+      try { tests[k] = await fetchPart(k, P.settings.target); setS0((o) => ({ ...o, tests: { ...o.tests, [k]: tests[k] } })); } catch (e) { setErr((e as Error).message); }
+    }));
+    if (sel.flatMap((k) => KEYS[k]).every((k) => tests[k])) set({ stage: sel[0], t0: Date.now(), played: false });
+  };
+  const next = (from: Sk) => {
+    stopSpeaking(); alive.current = true;
+    const i = s.sel.indexOf(from), nx = s.sel[i + 1];
+    if (nx) { set({ stage: nx, t0: Date.now() }); setPi(0); window.scrollTo({ top: 0 }); } else finish();
+  };
+  const finish = async () => {
+    set({ stage: 'grading' });
+    const wb: S['wb'] = {};
+    if (s.sel.includes('W')) for (const k of KEYS.W) if (wc(s.essay[k]) >= 20) wb[k] = await coachWriting(s.essay[k]!, k === 'W1' ? 150 : 250);
+    setS0((o) => ({ ...o, wb, stage: 'result' }));
+  };
+  const left = s.stage === 'L' || s.stage === 'R' || s.stage === 'W' ? Math.max(0, MIN[s.stage] * 60 - Math.floor((now - s.t0) / 1000)) : 0;
+  // Hết giờ → tự nộp phần đó (như thi thật)
+  useEffect(() => { if ((s.stage === 'R' || s.stage === 'W' || (s.stage === 'L' && s.played && gap === 0 && cur === -1)) && s.t0 && left === 0) next(s.stage); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+
+  // ---- điểm ----
+  const score = (k: Sk) => { const qs = KEYS[k].flatMap((p) => (s.tests[p]?.questions || []).map((q) => right(q, s.ans[p]?.[q.n]))); return [qs.filter(Boolean).length, qs.length] as const; };
+  const band = (k: Sk): number | null => {
+    if (!s.sel.includes(k)) return null;
+    if (k === 'W') { const a = s.wb?.W1?.band ?? 0, b = s.wb?.W2?.band ?? 0; return round5((a + 2 * b) / 3); } // Task 2 tính gấp đôi Task 1
+    const [ok, n] = score(k); return bandOf(ok, n);
+  };
+
+  const head = (k: Sk, extra?: React.ReactNode) => (
+    <section className="card ie-head">
+      <div className="row between wrap"><b>🏁 Thi thử · {NAME[k]}</b><span className={'ie-clock' + (left < 300 ? ' warn' : '')}>⏱ {clock}</span></div>
+      {extra}
+      <div className="row gap wrap"><button className="btn sm" onClick={() => askConfirm({ icon: '📤', title: `Nộp phần ${NAME[k]}?`, msg: 'Sau khi nộp không quay lại sửa được (như thi thật).', ok: 'Nộp' }).then((y) => y && next(k))}>📤 Nộp {NAME[k]} → {s.sel[s.sel.indexOf(k) + 1] ? NAME[s.sel[s.sel.indexOf(k) + 1]] : 'xem điểm'}</button>
+        <button className="btn ghost sm" onClick={() => askConfirm({ icon: '✖', title: 'Bỏ bài thi thử này?', msg: 'Đề và đáp án đang làm sẽ bị xoá.', ok: 'Bỏ bài', danger: true }).then((y) => { if (y) { stopSpeaking(); setS0(NEW); } })}>✖ Bỏ bài</button></div>
+    </section>
+  );
+
+  // ---- chọn kỹ năng ----
+  if (s.stage === 'pick') {
+    const hist: { d: string; L?: number; R?: number; W?: number; o: number }[] = JSON.parse(localStorage.getItem(HIST) || '[]');
+    return (
+      <>
+        <Section>
+          <h2 className="m-0">🏁 Thi thử IELTS đầy đủ · như phòng thi thật</h2>
+          <p className="muted small m-0">Làm liền mạch theo đúng thứ tự thi: <b>Listening → Reading → Writing</b>. Listening: 4 phần, 40 câu, <b>mỗi phần chỉ nghe 1 lần</b>, có {GAP_S} giây đọc câu hỏi trước mỗi phần. Reading: 3 bài, 40 câu, 60 phút. Writing: Task 1 + Task 2 trong 60 phút. Hết giờ tự nộp. Ra band từng kỹ năng + Overall.</p>
+          <p className="muted small m-0">💡 Muốn nghe lại nhiều lần, làm từng phần → tab <b>📝 Luyện từng phần</b>.</p>
+        </Section>
+        <section className="card">
+          <h3 className="m-0">Chọn kỹ năng thi</h3>
+          <div className="row gap wrap mt-1">{(['L', 'R', 'W'] as Sk[]).map((k) => <label key={k} className="chip2"><input type="checkbox" checked={s.sel.includes(k)} onChange={(e) => set({ sel: (['L', 'R', 'W'] as Sk[]).filter((x) => (x === k ? e.target.checked : s.sel.includes(x))) })} /> {NAME[k]} · {MIN[k]} phút</label>)}</div>
+          <p className="muted small">Cần AI soạn {need.length} phần đề (mỗi phần 1 lượt AI, chỉ soạn 1 lần). Speaking thi riêng ở <b>Giao tiếp → 📝 Speaking đề thật</b>.</p>
+          <button className="btn big glow" disabled={!s.sel.length} onClick={() => gen()}>🏁 Bắt đầu thi ({s.sel.reduce((a, k) => a + MIN[k], 0)} phút)</button>
+        </section>
+        {hist.length > 0 && <section className="card"><h3 className="m-0">📈 Các lần thi thử</h3><table className="small"><tbody>{hist.slice(0, 10).map((h, i) => <tr key={i}><td>{h.d}</td><td>L {h.L ?? '–'}</td><td>R {h.R ?? '–'}</td><td>W {h.W ?? '–'}</td><td><b>Overall {h.o}</b></td></tr>)}</tbody></table></section>}
+      </>
+    );
+  }
+  if (s.stage === 'gen') return (
+    <Section>
+      <h3 className="m-0">🤖 AI đang soạn đề thi đầy đủ ({have}/{need.length} phần)</h3>
+      <LoadBar label={`Đang soạn ${need.filter((k) => !s.tests[k]).join(', ')}`} est={70} />
+      {err && <><p className="note">⚠️ Có phần soạn lỗi: {err}</p><div className="row gap"><button className="btn" onClick={() => gen()}>🔁 Soạn lại phần lỗi</button><button className="btn ghost" onClick={() => setS0(NEW)}>← Quay lại</button></div></>}
+    </Section>
+  );
+  if (s.stage === 'grading') return <Section><h3 className="m-0">🧑‍🏫 Đang chấm bài…</h3><LoadBar label="AI chấm Writing Task 1 & 2 theo 4 tiêu chí" est={40} /></Section>;
+
+  // ---- 🎧 Listening: 4 phần nối tiếp, mỗi phần nghe 1 lần ----
+  if (s.stage === 'L') {
+    const run = async () => {
+      set({ played: true }); alive.current = true;
+      for (let i = 0; i < 4 && alive.current; i++) {
+        setCur(i);
+        for (let g = GAP_S; g > 0 && alive.current; g--) { setGap(g); await new Promise((r) => setTimeout(r, 1000)); }
+        setGap(0); if (!alive.current) break;
+        await playPart(s.tests[KEYS.L[i]]!);
+      }
+      setCur(-1);
+    };
+    const playing = s.played && cur >= 0;
+    return (
+      <>
+        {head('L', <>
+          <p className="ie-instr m-0">You will hear four recordings. You will hear each recording ONCE only. Before each part you have some time to look at the questions.</p>
+          <div className="row gap wrap">
+            <button className="btn glow" disabled={s.played} onClick={run}>{!s.played ? '▶ Bắt đầu băng (không dừng được)' : playing ? (gap ? `⏳ Đọc câu hỏi Part ${cur + 1}: ${gap}s` : `🔊 Đang phát Part ${cur + 1}…`) : '🔒 Đã nghe xong (thi thật chỉ 1 lần)'}</button>
+            {s.played && cur < 0 && <span className="muted small">Kiểm tra lại đáp án rồi bấm Nộp.</span>}
+          </div>
+        </>)}
+        {KEYS.L.map((k, i) => (
+          <div key={k} className={playing && cur === i ? 'ie-now' : ''}>
+            <h3 className="m-0 mt-2">PART {i + 1}{playing && cur === i ? ' · 🔊 đang phát' : ''}</h3>
+            <QGroups T={s.tests[k]!} ans={s.ans[k] || {}} setAns={(a) => setS0((o) => ({ ...o, ans: { ...o.ans, [k]: a } }))} done={false} />
+          </div>
+        ))}
+      </>
+    );
+  }
+  // ---- 📖 Reading: 3 bài, chuyển qua lại tự do trong 60 phút ----
+  if (s.stage === 'R') {
+    const k = KEYS.R[pi], T = s.tests[k]!;
+    return (
+      <>
+        {head('R', <><p className="ie-instr m-0">You should spend about 20 minutes on each passage. There are 40 questions.</p>
+          <Pills id="mock-r" value={String(pi)} onChange={(v) => setPi(+v)} items={KEYS.R.map((p, i) => [String(i), `Passage ${i + 1} (${Object.keys(s.ans[p] || {}).length}/${s.tests[p]?.questions?.length || 0})`] as [string, string])} /></>)}
+        <div className="ie-read">
+          <section className="card ie-passage"><h3 className="m-0">READING PASSAGE {pi + 1} · {T.title}</h3>{(T.passage || []).map((p) => <p key={p.label}><b className="ie-lab">{p.label}</b> <TapText text={p.text} /></p>)}</section>
+          <div className="ie-qs"><QGroups T={T} ans={s.ans[k] || {}} setAns={(a) => setS0((o) => ({ ...o, ans: { ...o.ans, [k]: a } }))} done={false} /></div>
+        </div>
+      </>
+    );
+  }
+  // ---- ✍️ Writing: Task 1 + Task 2 trong 60 phút ----
+  if (s.stage === 'W') return (
+    <>
+      {head('W', <p className="ie-instr m-0">You should spend about 20 minutes on Task 1 and 40 minutes on Task 2.</p>)}
+      {KEYS.W.map((k, i) => { const T = s.tests[k]!, min = i ? 250 : 150, n = wc(s.essay[k]); return (
+        <section key={k} className="card ie-group">
+          <b className="ie-range">WRITING TASK {i + 1}</b>
+          <p className="ie-instr">You should spend about {i ? 40 : 20} minutes on this task.</p>
+          <div className="ie-box">{T.task}</div>
+          {T.chart && <Chart c={T.chart} />}
+          <textarea className="ans" rows={i ? 16 : 11} value={s.essay[k] || ''} onChange={(e) => setS0((o) => ({ ...o, essay: { ...o.essay, [k]: e.target.value } }))} placeholder="Write your answer here…" spellCheck={false} />
+          <span className={n >= min ? 'okc small' : 'muted small'}>{n} / {min} từ</span>
+        </section>
+      ); })}
+    </>
+  );
+
+  // ---- 🏆 Kết quả ----
+  const bs = s.sel.map((k) => band(k)!), overall = round5(bs.reduce((a, b) => a + b, 0) / Math.max(1, bs.length));
+  const saveHist = () => {
+    const h = JSON.parse(localStorage.getItem(HIST) || '[]');
+    h.unshift({ d: new Date().toLocaleDateString('vi-VN'), L: band('L') ?? undefined, R: band('R') ?? undefined, W: band('W') ?? undefined, o: overall });
+    localStorage.setItem(HIST, JSON.stringify(h.slice(0, 30)));
+    addXP(20 + Math.round(overall * 5)); if (overall >= 5) celebrate(`🏆 Overall ${overall}`, { big: true });
+    setS0(NEW);
+  };
+  return (
+    <>
+      <section className="card ie-head">
+        <h2 className="m-0">🏆 Kết quả thi thử</h2>
+        <div className="row gap wrap">{s.sel.map((k) => <div key={k} className="qa-result ok"><div className="qa-score">{band(k)}</div><div><b>{NAME[k]}</b>{k !== 'W' && <div className="small">{score(k)[0]}/{score(k)[1]} câu đúng</div>}</div></div>)}
+          <div className="qa-result ok"><div className="qa-score">{overall}</div><div><b>Overall{s.sel.length < 4 ? ' (chưa gồm Speaking)' : ''}</b><div className="small">Trung bình, làm tròn 0.5 như IELTS</div></div></div></div>
+        <div className="row gap wrap"><button className="btn glow" onClick={saveHist}>💾 Lưu kết quả & thi đề mới</button></div>
+        <Pills id="mock-v" value={view} onChange={setView} items={s.sel.map((k) => [k, `Xem lại ${NAME[k]}`] as [Sk, string])} />
+      </section>
+      {view === 'L' && s.sel.includes('L') && KEYS.L.map((k, i) => <div key={k}><h3 className="mt-2">PART {i + 1}</h3><QGroups T={s.tests[k]!} ans={s.ans[k] || {}} setAns={() => {}} done /><Transcript T={s.tests[k]!} title={`📜 Transcript Part ${i + 1}`} /></div>)}
+      {view === 'R' && s.sel.includes('R') && KEYS.R.map((k, i) => <div key={k}><h3 className="mt-2">PASSAGE {i + 1} · {s.tests[k]!.title}</h3><details className="card"><summary>📖 Xem lại bài đọc</summary>{(s.tests[k]!.passage || []).map((p) => <p key={p.label}><b className="ie-lab">{p.label}</b> <TapText text={p.text} /></p>)}</details><QGroups T={s.tests[k]!} ans={s.ans[k] || {}} setAns={() => {}} done /></div>)}
+      {view === 'W' && s.sel.includes('W') && KEYS.W.map((k, i) => <div key={k}>
+        <h3 className="mt-2">TASK {i + 1}</h3>
+        {s.wb?.[k] ? <CoachReport r={s.wb[k]!} title={`Task ${i + 1} · Band ${s.wb[k]!.band.toFixed(1)}`} /> : <p className="note">Bài quá ngắn (dưới 20 từ) → 0 điểm.</p>}
+        {s.tests[k]!.model && <details className="card"><summary>📘 Bài mẫu band 7</summary><div className="ie-model"><TapText text={s.tests[k]!.model!} /></div></details>}
+      </div>)}
+    </>
+  );
+}

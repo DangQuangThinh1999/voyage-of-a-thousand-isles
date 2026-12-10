@@ -41,7 +41,7 @@ node tools/check-drills.cjs [NN ...]
 | Path | Purpose |
 |---|---|
 | `src/main.tsx` | Boot: `initApp()`, auto-reload once on `vite:preloadError` (stale chunks after deploy), splash hide, test hook |
-| `src/App.tsx` | Shell: Sidebar, Header, `PAGES` map screen→component, global overlays (Toast, Search, ConfirmDialog, Celebrate, WeekSheet, NickModal, LoginPrompt, Drawer, ExamDock). Lazy pages: Stats, Fun, Habits, Garden |
+| `src/App.tsx` | Shell: Sidebar, Header, `PAGES` map screen→component, global overlays (Toast, Search, ConfirmDialog, Celebrate, WeekSheet, NickModal, LoginPrompt, Drawer, ExamDock). Lazy pages: Stats, Fun, Habits, IeltsTest, FullMock |
 | `src/state/store.ts` | `app` singleton (P progress, scr screen, arg, S session, R review, W words…), `emit()`, `useApp()`, URL routing (`SLUG`, `SUB`, `readHash`, `getParam/setParam`), `go/tab/withLeave/askConfirm/toast/goWeek`, `save()`/`addXP()`, time tracking (15 s ticks per skill, idle >90 s ignored) |
 | `src/state/session.ts` | Unit lesson / legacy quick-test runner (steps, answers, mic, passage playback) |
 | `src/state/exam.ts` | AI exam lifecycle, shared exam bank, auto-stocking, grading (`submitExam`, `pctToBand`) |
@@ -75,7 +75,7 @@ node tools/check-drills.cjs [NN ...]
 
 ### Navigation
 
-- `TABS` in `components/Tabs.tsx`: home 🏠 Học, words 📗 Từ mới, skills 🎯 Luyện tập, fun 🎮 Giải trí, habits 📅, garden 🚧, grammar 📐, ipa 🔊, stats 🏆, plan 🗺️. On phones only the first 4 + "☰ Thêm" show (`d-only`/`m-only` classes); the rest is in `Drawer.tsx` (`ITEMS`).
+- `TABS` in `components/Tabs.tsx`: home 🏠 Học, words 📗 Từ mới, skills 🎯 Luyện tập, fun 🎮 Giải trí, habits 📅, grammar 📐, ipa 🔊, stats 🏆, plan 🗺️. On phones only the first 4 + "☰ Thêm" show (`d-only`/`m-only` classes); the rest is in `Drawer.tsx` (`ITEMS`).
 - Desktop (≥1100px): `Sidebar.tsx` shows week cards with MiniRing/MiniBar and a "📝 Kiểm tra tuần N · best%" button.
 - Practice (`skills`, `speak`, `journal`, `review`) is one tab with `PracticeBar` (dropdown of `ACTS` + LevelPicker + TopicPicker).
 
@@ -130,13 +130,11 @@ Progress lives in `P` (`Progress`, localStorage `ht55.progress.v1` → Firestore
 
 ### 🎮 Giải trí (Fun, lazy)
 - Games by CEFR level using bank ranges: 🧩 Ghép cặp, ⚡ Đua tốc độ (60 s, best score per level in `ht.fun.*`), 🔤 Xếp chữ, 👂 Nghe đoán từ, 📸 Nhìn ảnh điền từ (Simple English Wikipedia extract + image), 🎧 Nghe điền từ (voice changes each round). Revealed answers show replay (normal/slow), POS, meaning, example sentence with translation.
-- Points balance = XP − `P.spent` (rename costs, garden purchases). File `pages/Fun.tsx`.
+- Points balance = XP − `P.spent` (rename costs, profile-card effects). File `pages/Fun.tsx`.
 
 ### 📅 Thói quen (Habits, lazy)
 - Monthly grid / weekly view, daily and weekly progress charts, Goal · Done · Left, monthly % ring, per-habit analysis. Study habits tick themselves from `P.days` (new words, review/listen/speak minutes…); custom habits are toggled by hand (+1 ⭐). File `pages/Habits.tsx`; saved `P.habits` (merged by union of done days).
 
-### 🌳 Khu vườn (Garden, lazy, **maintenance mode, admin only**)
-- Buy trees/house/decor/weather/seasonal items with points; trees grow with XP earned after planting; 💧 water once per tree per day (+15). Hidden from tabs/drawer/Fun for non-admins (`ADMIN_ONLY`), data kept in `P.garden`. File `pages/Garden.tsx`.
 
 ### 🏆 Thành tựu / 🗺️ Lộ trình / ⚙️ Cài đặt / 🛡️ Quản lý / 🎤 Test micro
 - Stats (lazy, recharts): XP level + title, skill map, 14-day chart, estimated Speaking/Writing band from `P.coach`, badges, leaderboard (top 30 by words; Firestore `board`, publishes own entry when logged in).
@@ -215,7 +213,7 @@ Progress lives in `P` (`Progress`, localStorage `ht55.progress.v1` → Firestore
 - No proper names as typed answers in exams. Exams need ≥1 unused exam ready; 1 exam = 1 AI turn.
 - Copyright: feeds show title + summary only; full text only for Wikipedia (CC BY-SA, via API) and NASA (public domain). The bookmarklet runs in the user's browser and never copies articles into the app.
 - Free AI only: Gemini free tier; "Hỏi AI" opens external chat with a prompt instead of a paid API.
-- Admin powers: open all weeks/milestones, free garden items, instant growth, unlimited watering, manage page; weeks with band ≥7.5 are locked for others unless admin unlocks per account.
+- Admin powers: open all weeks/milestones, manage page; weeks with band ≥7.5 are locked for others unless admin unlocks per account.
 - Guests: login prompt popup, "Chưa lưu" chip, progress kept only in sessionStorage until the tab closes; logout resets local progress (cloud copy is safe).
 - Chunk learning: round 2 must use different sentences; pass needs both directions ≥80; grade everything in one AI call; AI busy → queue, don't lose work.
 - Save unfinished work and offer "Làm tiếp / Về trang chủ" on reopen. Mid-session exit asks for confirmation.
@@ -229,7 +227,6 @@ Progress lives in `P` (`Progress`, localStorage `ht55.progress.v1` → Firestore
 - `src/data/listenDaily.ts` and `P.ld` + `.ld-*` CSS are leftovers of the removed "🎧 Nghe mỗi ngày" section (`473e67a`); nothing imports the data file.
 - `SrcTabs` and every `src === 'lib'` branch (Skills/Speak/Journal static sets) are unreachable because `prefs.ts` forces `src: 'ai'`. `LEVELS` is still used for static writing/speaking prompts and the Speak level picker.
 - Legacy rule-based quick tests (`session.ts startTest/startQuickTest`, `exercises.buildTest`) are only reachable from the exam error screen and the test hook.
-- Garden is in maintenance (UI redesign pending).
 - Pre-made exams exist only for weeks 1–2; `tools/gen-exams.ts` can produce w03–w12 and b6.0–b9.0.
 - `PracticeBar` says Viết is "AI chấm 4 tiêu chí", but `Journal.tsx` grades with rule-based `coachWriting` (only the model answer uses AI).
 - `guard()`/`tts` accept only `*.vercel.app` and localhost origins, so a custom domain would get 403 until the regex is updated.
@@ -244,7 +241,7 @@ Progress lives in `P` (`Progress`, localStorage `ht55.progress.v1` → Firestore
 - New user-facing text is Vietnamese; English content always has audio + translation; IPA British.
 - State: mutate `app.P` then `save()` (persist + cloud push) and `emit()`; `addXP(n)` does both. New `Progress` fields must be optional and get an explicit rule in `mergeProgress` (otherwise the newer side wins whole).
 - New storage keys: prefix `ht.` (localStorage, device-only) or put in `P` (synced).
-- Heavy pages/sections: `lazy()` + `<Suspense fallback={<LoadBar …/>}>` like Fun/Habits/Garden/Stats; big data via `import.meta.glob` or `?url` fetch.
+- Heavy pages/sections: `lazy()` + `<Suspense fallback={<LoadBar …/>}>` like Fun/Habits/Stats; big data via `import.meta.glob` or `?url` fetch.
 - Use `aiFetch` (never raw `fetch`) for `/api/*` AI calls so the token and quota toasts work; show `LoadBar`/`StepProgress` while waiting and give a no-AI fallback when possible.
 - CSS: classes in `styles.css` with theme vars (`--pri`, `--ink`, `--muted`, `--card`, `--line`, `--good`, `--bad`); Tailwind utilities are fine for layout. Avoid Tailwind class names clashing with custom ones (a `.fixed` clash once broke layouts). Check phone width.
 
@@ -265,7 +262,7 @@ Latest work (all pushed to `main`, Vercel auto-deploys):
 - 🧩 Bookmarklet `public/tratu/tratu.js` (tap word / select phrase on any site); `tools/tratu.cjs` copies dict+ipa into `dist/tratu/` at build; CORS header in `vercel.json`.
 - `LoadBar` (`src/components/Progress.tsx`) = shared loading bar (% + seconds left) — use it for every loading state.
 - Celebrate rule: confetti only when score ≥ 70% (perfect = big), speed game only on new record; results are inline cards, not floating text.
-- Garden page is maintenance/admin-only (`GARDEN_MAINTENANCE`, `ADMIN_ONLY` in `src/lib/perm.ts`). User picked "Hướng 3" (motion polish) over 3D garden.
+- Garden (Khu vườn) was DELETED at user request (old `P.garden` data ignored).
 
 TODO ideas from forumflashstudy.com (user asked "làm hết", not done yet — quota ran out):
 1. ✅ DONE (src/components/HistoryLog.tsx, bottom of Habits page) 🕘 Lịch sử học — timeline of what was studied/read/answered per day (data: `P.days`, `P.journal`, `P.coach`, `P.tests`, news read list in localStorage `ht.news.read`).

@@ -51,7 +51,6 @@ export interface Progress {
   /** 🎧 Nghe mỗi ngày: số bước đã xong theo ngày (5 = xong cả bài) */
   ld?: Record<string, number>;
   /** khu vườn: cây, nhà, đồ trang trí (đổi bằng điểm), thời tiết đang chọn; at = lần sửa cuối (để đồng bộ) */
-  garden?: { items: { id: number; k: string; x: number; y: number; xp0: number; w?: number; wd?: string }[]; owned: string[]; weather: string; at: number };
   /** thống kê từng kỹ năng: [đúng, tổng] */
   sk?: Record<string, [number, number]>;
   /** ngữ pháp đã học (làm đúng câu thử) */
@@ -201,7 +200,6 @@ export function mergeProgress(P: Progress, r: Progress | null | undefined): Prog
   m.t2 = (P.t2?.at || 0) >= (r.t2?.at || 0) ? P.t2 : r.t2;
   if (P.ladder || r.ladder) m.ladder = (P.ladder?.best || 0) >= (r.ladder?.best || 0) ? P.ladder : r.ladder;
   m.ld = { ...(r.ld || {}) }; for (const [k, v] of Object.entries(P.ld || {})) m.ld[k] = Math.max(v, m.ld[k] || 0);
-  m.garden = (P.garden?.at || 0) >= (r.garden?.at || 0) ? P.garden : r.garden;
   { const byId = new Map<number, NonNullable<Progress['mist']>[number]>(); for (const x of [...(older.mist || []), ...(newer.mist || [])]) { const o = byId.get(x.id); if (!o || x.ok >= o.ok) byId.set(x.id, x); } m.mist = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 300); }
   m.sk = { ...(older.sk || {}) };
   for (const [k, v] of Object.entries(newer.sk || {})) { const o = m.sk[k] || [0, 0]; m.sk[k] = v[1] >= o[1] ? v : o; }

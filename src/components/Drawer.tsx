@@ -22,7 +22,6 @@ const ITEMS: [Screen, string, string, string][] = [
   ['skills', '🎯', 'Luyện tập', 'Đọc · Nghe · Nói · Viết · Ôn từ'],
   ['habits', '📅', 'Thói quen', 'Bảng tích thói quen mỗi ngày'],
   ['fun', '🎮', 'Giải trí', 'Trò chơi từ vựng, điền từ theo ảnh'],
-  ['garden', '🚧', 'Khu vườn', 'Đang bảo trì'],
   ['stats', '🏆', 'Thành tựu', 'Cấp độ, xếp hạng'],
   ['plan', '🗺️', 'Lộ trình', 'Kế hoạch từng tuần'],
 ];

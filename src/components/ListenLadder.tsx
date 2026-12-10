@@ -22,16 +22,19 @@ const STEPS = [3, 4, 5, 6, 8, 10, 12, 99]; // 99 = cả câu
 const ROUND = 5, SPEEDS = [0.75, 1, 1.25, 1.5];
 const toks = (s: string) => s.split(/\s+/).filter(Boolean);
 /** Cắt cụm N từ quanh từ mới (giữ trọn câu nếu câu ngắn hơn) */
-function chunkOf(ex: string, w: string, n: number): string {
-  const t = toks(ex); if (n >= t.length) return ex;
+function chunkOf(ex: string, w: string, n: number): string { return chunkAt(ex, w, n).chunk; }
+/** Cụm + vị trí trong câu (để hiện câu ngữ cảnh với chỗ trống đúng cụm đó) */
+function chunkAt(ex: string, w: string, n: number): { chunk: string; frame: string } {
+  const t = toks(ex); if (n >= t.length) return { chunk: ex, frame: t.map(() => '____').join(' ') };
   const a = toks(w)[0].toLowerCase().replace(/[^a-z0-9'-]/g, ''), i = Math.max(0, t.findIndex((x) => x.toLowerCase().replace(/[^a-z0-9'-]/g, '').startsWith(a.slice(0, Math.max(3, a.length - 2)))));
   const s = Math.max(0, Math.min(t.length - n, i - Math.floor(Math.random() * Math.min(n - 1, i + 1))));
-  return t.slice(s, s + n).join(' ').replace(/^[^A-Za-z0-9']+|[,;:]+$/g, '');
+  const chunk = t.slice(s, s + n).join(' ').replace(/^[^A-Za-z0-9']+|[,;:]+$/g, '');
+  return { chunk, frame: t.map((x, i) => (i >= s && i < s + n ? '____' + (i === s + n - 1 ? (x.match(/[,;:.!?]+$/)?.[0] || '') : '') : x)).join(' ') };
 }
 
 /** Nguồn câu: 🎓 câu kiểu đề IELTS (Section 1–4, đáp án cần ghi, bẫy) hoặc 📗 câu ví dụ của từ mới theo mức độ */
 interface Src { full: string; vi?: string; anchor: string; w?: BankWord; sec?: number; key?: string; tip?: string }
-interface Item { s: Src; chunk: string; opts: string[] }
+interface Item { s: Src; chunk: string; frame: string; opts: string[] }
 /** Câu IELTS do AI soạn thêm (lưu trên máy, tối đa 600) — kho câu lớn dần, không lặp mãi bộ có sẵn */
 const EXTRA = 'ht.ielts.extra';
 const extras = (): IeltsChunk[] => { try { return JSON.parse(localStorage.getItem(EXTRA) || '[]'); } catch { return []; } };
@@ -45,7 +48,7 @@ export function ListenLadder() {
   const n = STEPS[L.step], [mode, setMode] = useState<'type' | 'pick'>('type'), [speed, setSpeed] = useState(1);
   const [more, setMore] = useState(0), [aiBusy, setAiBusy] = useState(false), [aiMsg, setAiMsg] = useState('');
   const [src, setSrc] = useState<'ielts' | 'words'>('ielts'), [pool, setPool] = useState<Src[] | null>(null), [k, setK] = useState(0), [round, setRound] = useState<number[]>([]);
-  const [typed, setTyped] = useState(''), [picked, setPicked] = useState<number | null>(null), [checked, setChecked] = useState(false), [plays, setPlays] = useState(0), [hint, setHint] = useState(false);
+  const [typed, setTyped] = useState(''), [picked, setPicked] = useState<number | null>(null), [checked, setChecked] = useState(false), [plays, setPlays] = useState(0), [hint, setHint] = useState(false), [showVi, setShowVi] = useState(false);
   const [, setLex] = useState(0);
   useEffect(() => { loadLex().then(() => setLex(1)); }, []); // từ điển phiên âm cho từng từ trong cụm
   // từ mới theo mức độ, có câu ví dụ đủ dài, chưa học
@@ -58,9 +61,9 @@ export function ListenLadder() {
   }, [cefr, src, more]); // eslint-disable-line react-hooks/exhaustive-deps
   const item: Item | null = useMemo(() => {
     if (!pool?.length) return null;
-    const s = pool[k % pool.length], chunk = chunkOf(s.full, s.anchor, n);
+    const s = pool[k % pool.length], { chunk, frame } = chunkAt(s.full, s.anchor, n);
     const others = shuffle(pool.filter((x) => x !== s)).slice(0, 2).map((o) => chunkOf(o.full, o.anchor, Math.min(n, toks(chunk).length)));
-    return { s, chunk, opts: shuffle([chunk, ...others]) };
+    return { s, chunk, frame, opts: shuffle([chunk, ...others]) };
   }, [pool, k, n]);
   const role = useMemo(() => roleFor(String(k) + cefr + n), [k, cefr, n]);
   const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed); };
@@ -100,7 +103,9 @@ export function ListenLadder() {
       L.best = Math.max(L.best, L.step); save(); emit(); setRound([]);
       if (msg.startsWith('⬆️')) celebrate(msg, { big: true });
     }
-    setK(k + 1); setTyped(''); setPicked(null); setChecked(false); setPlays(0); setHint(false);
+    const lastAcc = round.length ? round[round.length - 1] : 1;
+    if (pool && lastAcc < 0.8) { const p = [...pool]; p.splice(Math.min(p.length, (k % p.length) + 4), 0, item.s); setPool(p); } // nghe sai → quay lại sau 3 cụm
+    setK(k + 1); setTyped(''); setPicked(null); setChecked(false); setPlays(0); setHint(false); setShowVi(false);
   };
   const add = () => { const w = item.s.w; if (w && !P.srs[w.w]) { P.srs[w.w] = { b: 1, due: addDays(dayKey(), 1), f: w.f }; save(); emit(); } };
   const ok = acc >= 0.8, inStep = round.length % ROUND || (checked ? ROUND : 0);
@@ -120,7 +125,12 @@ export function ListenLadder() {
       </Section>
       <section className="card ladder-card">
         <div className="row between wrap"><b>Bậc {n === 99 ? 'cả câu' : `${n} từ`} · cụm {Math.min(inStep + (checked ? 0 : 1), ROUND)}/{ROUND}</b><span className="muted small">{role.g === 'f' ? '👩' : '👨'} {LANG_NAME[role.lang]}</span></div>
-        <div className="row gap wrap"><button className="btn glow" onClick={() => play()}>▶ Nghe lại{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Chậm</button>
+        <div className="ld-ctx">
+          <div className="small"><b>📍 Ngữ cảnh:</b> {item.s.sec ? SEC_NAME[item.s.sec] : 'Câu ví dụ thật chứa một từ mới — nghe cụm còn thiếu'}</div>
+          <p className="ld-frame m-0">{checked ? item.s.full : item.frame}</p>
+          {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
+        </div>
+        <div className="row gap wrap"><button className="btn glow" onClick={() => play()}>▶ Nghe cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Chậm</button><button className="btn ghost" onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe cả câu</button>
           {!checked && <button className="btn ghost sm" onClick={() => setHint(true)}>💡 Gợi ý</button>}</div>
         {hint && !checked && <p className="muted small m-0">{toks(item.chunk).length} từ · bắt đầu: {toks(item.chunk).map((t) => t[0] + '…').join(' ')}</p>}
         {mode === 'type'
@@ -139,7 +149,8 @@ export function ListenLadder() {
               <button className={'btn sm ' + (P.srs[item.s.w.w] ? '' : 'ghost')} disabled={!!P.srs[item.s.w.w]} onClick={add}>{P.srs[item.s.w.w] ? '✓ Đang ôn' : '＋ Ôn'}</button></div>}
           </div>
         )}
-        {checked && <button className="btn big glow" onClick={next}>Cụm tiếp →</button>}
+        {checked && <div className="row gap wrap">{!ok && <button className="btn big ghost" onClick={() => { setChecked(false); setTyped(''); setPicked(null); setRound(round.slice(0, -1)); play(); }}>🔁 Thử lại cụm này</button>}<button className="btn big glow" onClick={next}>Cụm tiếp →</button></div>}
+        {checked && !ok && <p className="muted small m-0">💡 Nghe lại vài lần, nhìn câu ngữ cảnh và phiên âm ở trên rồi thử lại. Cụm này sẽ quay lại sau 3 cụm để bạn ôn.</p>}
       </section>
     </>
   );

@@ -1245,3 +1245,5 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .ladder-ipa { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; }
 .ladder-ipa span { display: grid; line-height: 1.2; } .ladder-ipa small { color: var(--pri); font-size: .75rem; }
 .ladder-new { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.ld-ctx { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--pri-soft); }
+.ld-frame { font-size: 1.08rem; line-height: 1.7; font-weight: 600; word-spacing: .05em; }

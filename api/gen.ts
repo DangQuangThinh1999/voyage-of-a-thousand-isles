@@ -67,6 +67,18 @@ export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req, 60); if (bad) return bad;
   let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+  // Câu kiểu đề IELTS Listening cho "Nghe theo cụm": 20 câu mới, đa dạng Section/chủ đề, có đáp án cần ghi + bẫy
+  if (b.kind === 'chunks') {
+    const avoid = (Array.isArray(b.avoid) ? b.avoid : []).slice(0, 15).map((x) => String(x).slice(0, 90));
+    const rule = `Soạn đúng 20 câu NGHE kiểu đề IELTS Listening thật (băng thu âm chính thức, tiếng Anh-Anh tự nhiên, câu nói, không phải câu văn viết):
+- Trộn đều: ~7 câu Section 1 (gọi điện, điền form: đánh vần tên kiểu "That's B-R-O-W-N", số điện thoại, mã bưu điện, ngày, giờ, giá, địa chỉ), ~5 Section 2 (độc thoại: tour, cơ sở vật chất, bản đồ, lịch trình), ~4 Section 3 (sinh viên–giảng viên bàn bài tập, nghiên cứu), ~4 Section 4 (bài giảng học thuật).
+- Mỗi câu 8–22 từ, chủ đề/tên người/con số/địa điểm KHÁC NHAU, tự nhiên như người bản xứ nói. Ít nhất 6 câu có bẫy IELTS (người nói tự sửa, thông tin cũ/mới, hai con số dễ nhầm, từ đồng nghĩa).
+- key: từ/số/cụm (1–3 từ) thí sinh phải ghi, xuất hiện NGUYÊN VĂN trong t. tip: ghi chú bẫy bằng tiếng Việt (bắt buộc với câu có bẫy). vi: dịch tự nhiên, đủ dấu. sec: 1–4.
+${avoid.length ? `Không lặp lại các câu sau: ${avoid.join(' | ')}` : ''}
+Mã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+    const item = { type: 'OBJECT', properties: { sec: { type: 'INTEGER' }, t: { type: 'STRING' }, vi: { type: 'STRING' }, key: { type: 'STRING' }, tip: { type: 'STRING' } }, required: ['sec', 't', 'vi', 'key'] };
+    return gemini(BASE, rule, { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: item } }, required: ['items'] }, 0.95);
+  }
   // Kiểm tra hiểu bài cho bài người học vừa đọc (Đọc báo → đọc toàn bài): câu hỏi dựa HOÀN TOÀN vào văn bản gửi lên
   if (b.kind === 'quiz') {
     const text = String(b.text || '').slice(0, 9000), cefr = String(b.cefr || 'B1').slice(0, 4);

@@ -59,8 +59,8 @@ export async function POST(req: Request): Promise<Response> {
   const k = String(b.part)[0], need = NEED[k === 'W' ? String(b.part) : k] || [];
   const schema = { ...SCHEMA, properties: { ...SCHEMA.properties, questions: { type: 'ARRAY', items: Q, minItems: k === 'L' ? 10 : k === 'R' ? 12 : 0 } }, required: ['title', ...need] };
   const t0 = Date.now();
-  for (let i = 0; i < 2 && Date.now() - t0 < 70_000; i++) {
-    const r = await gemini(SYS, user, schema, 0.8, false, 60_000, 120_000 - (Date.now() - t0));
+  for (let i = 0; i < 2 && Date.now() - t0 < 150_000; i++) {
+    const r = await gemini(SYS, user, schema, 0.8, false, 110_000, 270_000 - (Date.now() - t0));
     if (!r.ok) return r;
     const d = await r.clone().json().catch(() => null) as Record<string, unknown[] | string> | null;
     const bad = !d || need.some((f) => !d[f] || (Array.isArray(d[f]) && !(d[f] as unknown[]).length)) || (k === 'L' || k === 'R') && (d.questions as unknown[]).length < 5;

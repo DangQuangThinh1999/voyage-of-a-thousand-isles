@@ -9,6 +9,7 @@ import { TapText } from '../components/TapText';
 import { celebrate } from '../components/Celebrate';
 import { coachWriting, type CoachResult } from '../lib/coach';
 import { stopSpeaking } from '../lib/speech';
+import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, tab, useApp } from '../state/store';
 
 import { bandOf, Chart, fetchPart, KEY0, PARTS, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
@@ -17,25 +18,39 @@ import { bandOf, Chart, fetchPart, KEY0, PARTS, playPart, QGroups, right, Transc
 export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {}) {
   const KEY = KEY0 + (only || '');
   const { P } = useApp();
-  const saved = useMemo(() => {
+  const load = () => {
     try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'), c = v?.part?.[0];
       // bỏ đề lưu cũ bị rỗng (AI trả thiếu lời thoại/câu hỏi) để không kẹt ở màn trắng
       if (v?.T && (c === 'L' || c === 'R') && !(v.T.questions?.length && (v.T.script?.length || v.T.passage?.length))) return { part: v.part };
-      return v; } catch { return null; } }, []);
+      return v; } catch { return null; } };
+  const saved = useMemo(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useJobs(); const busy = jobRunning(KEY);
   const [part, setPart] = useState<PartKey | null>(saved?.part || null), [T, setT] = useState<Test | null>(saved?.T || null), [ans, setAns] = useState<Record<number, string>>(saved?.ans || {});
-  const [done, setDone] = useState(!!saved?.done), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [played, setPlayed] = useState(!!saved?.played);
+  const [done, setDone] = useState(!!saved?.done), [err, setErr] = useState(saved?.T ? '' : jobError(KEY)), [played, setPlayed] = useState(!!saved?.played);
   const [start, setStart] = useState<number>(saved?.start || 0), [now, setNow] = useState(Date.now()), [essay, setEssay] = useState(saved?.essay || ''), [rep, setRep] = useState<CoachResult | null>(null), [grading, setGrading] = useState(false), [showModel, setShowModel] = useState(false);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ part, T, ans, done, start, essay, played })); } catch { /* bỏ qua */ } }, [part, T, ans, done, start, essay, played]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(t); stopSpeaking(); }; }, []);
   const meta = PARTS.find((p) => p.k === part);
-  const gen = async (k: PartKey) => {
-    setPart(k); setT(null); setAns({}); setDone(false); setErr(''); setBusy(true); setRep(null); setEssay(''); setPlayed(false); setShowModel(false);
-    try {
+  // Soạn đề chạy NỀN: rời trang vẫn chạy tiếp, xong có thông báo 🔔 (lib/jobs). Kết quả ghi thẳng vào localStorage.
+  const gen = (k: PartKey) => {
+    setPart(k); setT(null); setAns({}); setDone(false); setErr(''); setRep(null); setEssay(''); setPlayed(false); setShowModel(false); stopSpeaking();
+    const m = PARTS.find((p) => p.k === k)!;
+    runJob({ label: `Đề ${m.sk.replace(/^\S+\s/, '')} ${m.name}`, key: KEY }, async () => {
       const d = await fetchPart(k, P.settings.target);
-      setT(d); setStart(Date.now());
-    } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
+      localStorage.setItem(KEY, JSON.stringify({ part: k, T: d, ans: {}, done: false, start: 0, essay: '', played: false }));
+      return d.title;
+    });
   };
+  // Đề nền xong (hoặc lỗi) trong lúc đang mở trang này → hiện luôn, ẩn thông báo
+  useEffect(() => {
+    const f = (e: Event) => {
+      if ((e as CustomEvent).detail !== KEY) return;
+      const v = load(); setErr(jobError(KEY)); seenKey(KEY);
+      if (v?.T) { setPart(v.part); setT(v.T); setAns(v.ans || {}); setDone(!!v.done); setStart(Date.now()); setEssay(v.essay || ''); setPlayed(false); }
+    };
+    addEventListener('job-update', f); return () => removeEventListener('job-update', f);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (T && !start) setStart(Date.now()); seenKey(KEY); }, [T]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = meta && start ? Math.max(0, meta.min * 60 - Math.floor((now - start) / 1000)) : 0;
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   const qs = T?.questions || [];
@@ -55,7 +70,8 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
       ))}
     </>
   );
-  if (busy) return <Section><h3 className="m-0">📝 {meta?.sk} {meta?.name}</h3><LoadBar label="🤖 AI đang soạn đề đúng format IELTS" est={part.startsWith('R') ? 45 : 30} /></Section>;
+  if (busy) return <Section><h3 className="m-0">📝 {meta?.sk} {meta?.name}</h3><LoadBar label="🤖 AI đang soạn đề đúng format IELTS" est={part.startsWith('R') ? 70 : 60} />
+    <p className="muted small m-0">⏳ Soạn đề mất khoảng 1 phút. <b>Bạn cứ sang phần khác học</b> — xong sẽ có thông báo 🔔 góc phải, bấm vào là mở đúng đề này.</p></Section>;
   if (!T) return <Section><p className="note">⚠️ {err}</p><div className="row gap"><button className="btn" onClick={() => gen(part)}>🔁 Thử lại</button><button className="btn ghost" onClick={() => setPart(null)}>← Chọn phần khác</button></div></Section>;
 
   const header = (

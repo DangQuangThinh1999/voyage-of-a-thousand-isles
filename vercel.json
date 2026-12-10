@@ -24,5 +24,16 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/ielts.ts": {
+      "maxDuration": 300
+    },
+    "api/exam.ts": {
+      "maxDuration": 300
+    },
+    "api/voice.ts": {
+      "maxDuration": 120
+    }
+  }
 }

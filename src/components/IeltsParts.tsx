@@ -68,7 +68,7 @@ export function Answer({ q, g, v, set, done }: { q: Q; g?: Group; v?: string; se
 export async function fetchPart(k: PartKey, band?: string): Promise<Test> {
   const r = await aiFetch('/api/ielts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: k, band }) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok || !d.title) throw new Error(d.msg || 'AI đang bận, thử lại sau ít phút');
+  if (!r.ok || !d.title) throw new Error(d.msg || (r.status === 504 ? 'Máy chủ soạn đề quá lâu (hết giờ) — bấm Thử lại' : r.status === 429 ? 'Hết lượt AI, thử lại sau ít phút' : r.status === 503 ? 'AI đang quá tải, thử lại sau 1–2 phút' : `AI lỗi (mã ${r.status}) — bấm Thử lại`));
   const c = k[0], empty = (x?: unknown[]) => !x || !x.length;
   if ((c === 'L' && (empty(d.script) || empty(d.questions))) || (c === 'R' && (empty(d.passage) || empty(d.questions))) || (c === 'W' && !d.task) || (c === 'S' && empty(d.part1)))
     throw new Error('AI trả đề thiếu phần (không có lời thoại/câu hỏi) — bấm tạo lại nhé');

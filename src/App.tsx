@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { startChunkQueue } from './lib/chunkQueue';
 import { installAudioLock } from './lib/audioLock';
+import { purgeJobs } from './lib/jobs';
+import { JobBell } from './components/JobBell';
 import { startAutoStock } from './state/exam';
 import { checkResume } from './state/resume';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -52,7 +54,7 @@ const PAGES: Record<Screen, () => JSX.Element | null> = {
 export default function App() {
   const { scr, nav } = useApp();
   useAfterRender();
-  useEffect(() => { installAudioLock(); startChunkQueue(); startAutoStock(); const t = setTimeout(() => checkResume(), 400); return () => clearTimeout(t); }, []);
+  useEffect(() => { installAudioLock(); purgeJobs(); startChunkQueue(); startAutoStock(); const t = setTimeout(() => checkResume(), 400); return () => clearTimeout(t); }, []);
   const Page = PAGES[scr];
   return (
     <>
@@ -63,6 +65,7 @@ export default function App() {
       </AnimatePresence>
       <Tabs />
       <Toast />
+      <JobBell />
       <SearchModal />
       <ConfirmDialog />
       <Celebrate />

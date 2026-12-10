@@ -8,6 +8,7 @@ import { celebrate } from '../components/Celebrate';
 import { bandOf, Chart, fetchPart, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
 import { coachWriting, type CoachResult } from '../lib/coach';
 import { stopSpeaking } from '../lib/speech';
+import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, askConfirm, useApp } from '../state/store';
 
 type Sk = 'L' | 'R' | 'W';
@@ -34,14 +35,31 @@ export default function FullMock() {
   const need = useMemo(() => s.sel.flatMap((k) => KEYS[k]), [s.sel]);
   const have = need.filter((k) => s.tests[k]).length;
 
-  const gen = async (sel = s.sel) => {
-    set({ stage: 'gen', sel }); setErr('');
-    const tests = { ...s.tests };
-    await Promise.all(sel.flatMap((k) => KEYS[k]).filter((k) => !tests[k]).map(async (k) => {
-      try { tests[k] = await fetchPart(k, P.settings.target); setS0((o) => ({ ...o, tests: { ...o.tests, [k]: tests[k] } })); } catch (e) { setErr((e as Error).message); }
-    }));
-    if (sel.flatMap((k) => KEYS[k]).every((k) => tests[k])) set({ stage: sel[0], t0: Date.now(), played: false });
+  // Soạn đề chạy NỀN (lib/jobs): rời trang vẫn chạy, xong có thông báo 🔔. Mỗi phần xong ghi ngay vào localStorage.
+  const gen = (sel = s.sel) => {
+    const base: S = { ...s, stage: 'gen', sel }; setS0(base); setErr('');
+    localStorage.setItem(KEY, JSON.stringify(base));
+    const band = P.settings.target;
+    runJob({ label: 'Đề thi thử IELTS đầy đủ', key: KEY }, async () => {
+      const read = (): S => ({ ...NEW, ...JSON.parse(localStorage.getItem(KEY) || 'null') });
+      let fail = '';
+      await Promise.all(sel.flatMap((k) => KEYS[k]).filter((k) => !base.tests[k]).map(async (k) => {
+        try { const t = await fetchPart(k, band); const o = read(); localStorage.setItem(KEY, JSON.stringify({ ...o, tests: { ...o.tests, [k]: t } })); dispatchEvent(new CustomEvent('mock-part')); }
+        catch (e) { fail = (e as Error).message; }
+      }));
+      const o = read();
+      if (!sel.flatMap((k) => KEYS[k]).every((k) => o.tests[k])) throw new Error(`Có phần soạn lỗi (${fail}) — mở lại để soạn tiếp phần còn thiếu`);
+      localStorage.setItem(KEY, JSON.stringify({ ...o, stage: sel[0], t0: 0, played: false })); // t0 = 0: chờ người học bấm Bắt đầu
+      return 'mock';
+    });
   };
+  useJobs(); const running = jobRunning(KEY);
+  useEffect(() => {
+    const f = (e: Event) => { if (e.type === 'mock-part' || (e as CustomEvent).detail === KEY) { try { setS0({ ...NEW, ...JSON.parse(localStorage.getItem(KEY) || 'null') }); } catch { /* bỏ qua */ } setErr(jobError(KEY)); seenKey(KEY); } };
+    addEventListener('job-update', f); addEventListener('mock-part', f);
+    return () => { removeEventListener('job-update', f); removeEventListener('mock-part', f); };
+  }, []);
+  useEffect(() => { if (s.stage !== 'gen') seenKey(KEY); if (s.stage === 'gen' && !running) setErr(jobError(KEY) || 'Việc soạn đề bị gián đoạn'); }, [s.stage, running]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = (from: Sk) => {
     stopSpeaking(); alive.current = true;
     const i = s.sel.indexOf(from), nx = s.sel[i + 1];
@@ -98,12 +116,21 @@ export default function FullMock() {
   if (s.stage === 'gen') return (
     <Section>
       <h3 className="m-0">🤖 AI đang soạn đề thi đầy đủ ({have}/{need.length} phần)</h3>
-      <LoadBar label={`Đang soạn ${need.filter((k) => !s.tests[k]).join(', ')}`} est={70} />
-      {err && <><p className="note">⚠️ Có phần soạn lỗi: {err}</p><div className="row gap"><button className="btn" onClick={() => gen()}>🔁 Soạn lại phần lỗi</button><button className="btn ghost" onClick={() => setS0(NEW)}>← Quay lại</button></div></>}
+      {running && <><LoadBar label={`Đang soạn ${need.filter((k) => !s.tests[k]).join(', ')}`} est={90} />
+        <p className="muted small m-0">⏳ Mất khoảng 1–2 phút. <b>Bạn cứ sang phần khác học</b> — xong sẽ có thông báo 🔔 góc phải, bấm vào là quay lại đây.</p></>}
+      {!running && err && <><p className="note">⚠️ Có phần soạn lỗi: {err}</p><div className="row gap"><button className="btn" onClick={() => gen()}>🔁 Soạn lại phần lỗi</button><button className="btn ghost" onClick={() => setS0(NEW)}>← Quay lại</button></div></>}
     </Section>
   );
   if (s.stage === 'grading') return <Section><h3 className="m-0">🧑‍🏫 Đang chấm bài…</h3><LoadBar label="AI chấm Writing Task 1 & 2 theo 4 tiêu chí" est={40} /></Section>;
 
+  // Đề đã soạn xong nhưng chưa bắt đầu tính giờ
+  if ((s.stage === 'L' || s.stage === 'R' || s.stage === 'W') && !s.t0) return (
+    <Section>
+      <h2 className="m-0">✅ Đề thi thử đã sẵn sàng</h2>
+      <p className="muted small m-0">Gồm: {s.sel.map((k) => `${NAME[k]} (${MIN[k]} phút)`).join(' → ')}. Khi bấm Bắt đầu, đồng hồ chạy như phòng thi thật.</p>
+      <div className="row gap wrap"><button className="btn big glow" onClick={() => set({ t0: Date.now() })}>🏁 Bắt đầu {NAME[s.stage]}</button><button className="btn ghost" onClick={() => setS0(NEW)}>✖ Bỏ đề này</button></div>
+    </Section>
+  );
   // ---- 🎧 Listening: 4 phần nối tiếp, mỗi phần nghe 1 lần ----
   if (s.stage === 'L') {
     const run = async () => {

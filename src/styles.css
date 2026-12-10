@@ -1257,3 +1257,15 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .cs-marks { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
 .cs-marks li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; border-left: 4px solid var(--kc); background: var(--bg); font-size: .9rem; }
 .cs-spoken { margin: 0; padding: 12px; border-radius: 12px; background: var(--pri-soft); color: var(--pri); font-size: 1.12rem; font-family: 'Noto Sans', system-ui, sans-serif; letter-spacing: .01em; overflow-wrap: anywhere; }
+
+/* 👄 Mặt cắt khoang miệng */
+.mouth { display: grid; gap: 8px; padding: 10px; border-radius: 14px; background: #0b1424; border: 1px solid var(--line); }
+.mouth svg { width: 100%; max-height: 260px; }
+.m-face, .m-roof, .m-velum { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-linecap: round; }
+.m-velum.on { stroke: #fbbf24; } .m-lip { fill: none; stroke: #f9a8d4; stroke-width: 4; stroke-linecap: round; }
+.m-tooth { fill: #f8fafc; } .m-tongue { fill: #f9a8d4; fill-opacity: .85; stroke: #f472b6; stroke-width: 1.5; }
+.m-vf { fill: #475569; } .m-vf.buzz { fill: #fbbf24; animation: vf .08s linear infinite alternate; }
+@keyframes vf { to { transform: translateY(1.5px); } }
+.m-air { fill: none; stroke: #22d3ee; stroke-width: 2; stroke-dasharray: 4 4; }
+.m-label { fill: #94a3b8; font-size: 8px; }
+.m-lead { fill: none; stroke: #475569; stroke-width: .8; stroke-dasharray: 2 2; } .m-dot { fill: #94a3b8; } .m-label { font-size: 9px; }

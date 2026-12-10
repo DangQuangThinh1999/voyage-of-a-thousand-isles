@@ -14,6 +14,7 @@ import { pick1, shuffle } from '../lib/util';
 import { app, save } from '../state/store';
 import { LoadBar } from '../components/Progress';
 import { ConnectedSpeech } from '../components/ConnectedSpeech';
+import { MouthDiagram } from '../components/MouthDiagram';
 import { LINK_RULES, LINK_SENTENCES } from '../data/linking';
 
 interface Sound { ipa: string; type: string; name_vi: string; examples: [string, string][]; how_vi: string; mistake_vi: string; vi_like: string }
@@ -36,6 +37,7 @@ const hl = (ipa: string, s: string) => ipa.replace(new RegExp(s.replace(/[.*+?^$
 function SoundDetail({ s }: { s: Sound }) {
   return (
     <>
+      <MouthDiagram ipa={s.ipa} word={s.examples[0][0]} />
       <div className="vsec"><h4>👄 Cách phát âm</h4><p className="m-0">{s.how_vi}</p></div>
       <div className="vsec"><h4>⚠️ Người Việt hay sai</h4><p className="m-0">{s.mistake_vi}</p></div>
       <div className="vsec"><h4>🔊 Ví dụ: nghe → đọc theo → nghe lại giọng mình</h4>

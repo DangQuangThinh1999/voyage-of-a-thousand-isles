@@ -16,6 +16,7 @@ import { Cast } from '../components/Cast';
 import { DailyReading } from '../components/DailyReading';
 import { Library } from '../components/Library';
 import { hasAIVoice, speakScriptAI } from '../lib/voiceAI';
+import { ListenLadder } from '../components/ListenLadder';
 import { addXP, app, go, save, tab as goTab, useApp } from '../state/store';
 
 export const SKILLS: [key: string, icon: string, name: string, color: string][] = [
@@ -185,7 +186,7 @@ const SETS = () => [
 /** Tab Kỹ năng: kỹ năng yếu + luyện Đọc + luyện Nghe */
 export function Skills() {
   const { P } = useApp();
-  const [tab, setTab] = useRouteParam<'lib' | 'news' | 'weak' | 'read' | 'listen'>('t', 'weak');
+  const [tab, setTab] = useRouteParam<'ladder' | 'lib' | 'news' | 'weak' | 'read' | 'listen'>('t', 'weak');
   const sets = SETS();
   const [ai, setAi] = useState<GenItem | null>(null), [{ src }] = useGenPref();
   const [si, setSi] = useRouteNum('s', 0);
@@ -228,6 +229,7 @@ export function Skills() {
       )}
       {tab === 'news' && <DailyReading />}
       {tab === 'lib' && <Library />}
+      {tab === 'ladder' && <ListenLadder />}
       {(tab === 'read' || tab === 'listen') && (
         <>
           {src === 'ai' && <GenBar kind={tab === 'read' ? 'reading' : 'listening'} onItem={setAi} />}

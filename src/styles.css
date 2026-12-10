@@ -1235,3 +1235,13 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .seed-bar { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; margin-bottom: 6px; }
 .seed-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #34d399, #22d3ee); }
 .seed-steps { margin-top: 4px; }
+
+/* 🪜 Nghe theo cụm tăng dần */
+.ladder { display: flex; gap: 4px; margin: 10px 0; }
+.ladder span { flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; font-weight: 800; font-size: .8rem; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.ladder span.done { background: var(--good-soft); color: var(--good); border-color: var(--good); }
+.ladder span.on { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); }
+.ladder-card { display: grid; gap: 10px; }
+.ladder-ipa { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; }
+.ladder-ipa span { display: grid; line-height: 1.2; } .ladder-ipa small { color: var(--pri); font-size: .75rem; }
+.ladder-new { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }

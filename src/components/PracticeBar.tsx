@@ -9,6 +9,7 @@ type Act = [key: string, scr: Screen, sub: string | null, icon: string, label: s
 export const ACTS: Act[] = [
   ['lib', 'skills', 'lib', '📚', 'Học liệu A2–C2', 'Gói từ vựng theo chủ đề, câu ví dụ, nghe & tra từ', false],
   ['news', 'skills', 'news', '📰', 'Đọc báo mỗi ngày', 'Wikipedia · New York Times · Medium — chạm từ tra nghĩa, nghe Oxford', false],
+  ['ladder', 'skills', 'ladder', '🪜', 'Nghe theo cụm (tăng dần)', 'Cụm 3 từ → cả câu, mỗi cụm 1 từ mới', false],
   ['read', 'skills', 'read', '📖', 'Đọc hiểu', 'Bài đọc + câu hỏi kiểu IELTS', true],
   ['listen', 'skills', 'listen', '🎧', 'Nghe hiểu', 'Hội thoại, bài giảng, nhiều giọng', true],
   ['speak', 'speak', null, '🗣️', 'Nói', 'Nói theo chủ đề, mẫu câu, hỏi đáp giám khảo', true],

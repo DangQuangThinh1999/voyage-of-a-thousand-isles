@@ -25,13 +25,22 @@ export function purgeJobs() {
 }
 
 /** Chạy fn ở nền. fn tự ghi kết quả vào localStorage[key] và trả về chữ ký (vd tiêu đề đề) để nhận diện. */
-export function runJob(o: { label: string; key: string }, fn: () => Promise<string | void>): string {
+export function runJob(o: { label: string; key: string; path?: string }, fn: () => Promise<string | void>): string {
+  const j = startJob(o);
+  fn().then((sig) => j.done(sig || undefined)).catch((e) => j.fail((e as Error).message));
+  return j.id;
+}
+/** Bắt đầu 1 việc nền tự quản (khi code đã có vòng chạy riêng, vd đề kiểm tra tuần): trả về done / fail */
+export function startJob(o: { label: string; key: string; path?: string }) {
   const id = Math.random().toString(36).slice(2, 9);
-  jobs = [{ id, label: o.label, key: o.key, path: location.pathname + location.search, status: 'run' as const, at: Date.now() }, ...jobs.filter((j) => !(j.key === o.key && j.status !== 'done'))];
+  jobs = [{ id, label: o.label, key: o.key, path: o.path || location.pathname + location.search, status: 'run' as const, at: Date.now() }, ...jobs.filter((j) => !(j.key === o.key && j.status !== 'done'))];
   save();
-  fn().then((sig) => { upd(id, { status: 'done', sig: sig || undefined }); dispatchEvent(new CustomEvent('job-update', { detail: o.key })); })
-    .catch((e) => { upd(id, { status: 'err', msg: (e as Error).message }); dispatchEvent(new CustomEvent('job-update', { detail: o.key })); });
-  return id;
+  const fire = () => dispatchEvent(new CustomEvent('job-update', { detail: o.key }));
+  return {
+    id,
+    done: (sig?: string) => { upd(id, { status: 'done', sig }); fire(); },
+    fail: (msg: string) => { upd(id, { status: 'err', msg }); fire(); },
+  };
 }
 export const jobRunning = (key: string) => jobs.some((j) => j.key === key && j.status === 'run');
 export const jobError = (key: string) => jobs.find((j) => j.key === key && j.status === 'err' && !j.hidden)?.msg || '';

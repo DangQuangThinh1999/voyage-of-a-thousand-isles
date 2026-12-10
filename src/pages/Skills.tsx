@@ -194,7 +194,8 @@ export function Skills() {
   const { P } = useApp();
   const [tab, setTab] = useRouteParam<'ladder' | 'lib' | 'news' | 'weak' | 'read' | 'listen'>('t', 'weak');
   const sets = SETS();
-  const [ai, setAi] = useState<GenItem | null>(null), [{ src }] = useGenPref(), [fmt, setFmt] = useState<'exam' | 'drill'>('exam');
+  const [ai, setAi] = useState<GenItem | null>(null), [{ src }] = useGenPref(), [fmt, setFmt0] = useState<'exam' | 'drill'>(() => (localStorage.getItem('ht.skills.fmt') as 'exam' | 'drill') || 'exam');
+  const setFmt = (v: 'exam' | 'drill') => { setFmt0(v); localStorage.setItem('ht.skills.fmt', v); }; // nhớ chế độ → bấm thông báo 🔔 quay lại đúng chỗ
   const [si, setSi] = useRouteNum('s', 0);
   const st = skillStats(P), tried = st.filter((s) => s.n >= 5).sort((a, b) => a.acc - b.acc), weak = tried[0];
   const ACTION: Record<string, [string, () => void]> = {

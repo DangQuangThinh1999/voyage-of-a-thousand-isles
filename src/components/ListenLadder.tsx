@@ -18,6 +18,7 @@ import { IELTS_CHUNKS, type IeltsChunk } from '../data/ieltsChunks';
 import { aiFetch } from '../lib/ai';
 import { SpeechAnalysis } from './SpeechAnalysis';
 import { speakScriptAI } from '../lib/voiceAI';
+import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { WordsHit } from './WordsHit';
 
 const STEPS = [3, 4, 5, 6, 8, 10, 12, 99]; // 99 = cả câu
@@ -48,7 +49,7 @@ export function ListenLadder() {
   const [{ cefr }, setPref] = useGenPref();
   const L = P.ladder || (P.ladder = { step: 0, best: 0 });
   const n = STEPS[L.step], [mode, setMode] = useState<'type' | 'pick'>('type'), [speed, setSpeed] = useState(1);
-  const [more, setMore] = useState(0), [aiBusy, setAiBusy] = useState(false), [aiMsg, setAiMsg] = useState('');
+  const [more, setMore] = useState(0), [aiMsg, setAiMsg] = useState('');
   const [src, setSrc] = useState<'ielts' | 'words'>('ielts'), [pool, setPool] = useState<Src[] | null>(null), [k, setK] = useState(0), [round, setRound] = useState<number[]>([]);
   const [typed, setTyped] = useState(''), [picked, setPicked] = useState<number | null>(null), [checked, setChecked] = useState(false), [plays, setPlays] = useState(0), [hint, setHint] = useState(false), [showVi, setShowVi] = useState(false), [aiV, setAiV] = useState(false);
   const [, setLex] = useState(0);
@@ -71,9 +72,15 @@ export function ListenLadder() {
   const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed); };
   useEffect(() => { if (item) { const t = setTimeout(() => speak(item.s.full, false, role, speed), 350); return () => { clearTimeout(t); stopSpeaking(); }; } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 🤖 AI soạn 20 câu IELTS mới: kiểm tra đáp án có trong câu, độ dài 8–22 từ, không trùng → lưu thêm vào kho */
-  const genMore = async () => {
-    setAiBusy(true); setAiMsg('');
-    try {
+  // Soạn thêm câu chạy NỀN: rời trang vẫn chạy, xong có thông báo 🔔
+  const JK = 'ht.ladder.job'; useJobs(); const aiBusy = jobRunning(JK);
+  useEffect(() => {
+    const f = (e: Event) => { if ((e as CustomEvent).detail !== JK) return; const m = jobError(JK); setAiMsg(m ? '⚠️ ' + m : `✅ Đã thêm câu mới (kho: ${extras().length + IELTS_CHUNKS.length} câu)`); if (!m) { setMore((x) => x + 1); setK(0); } seenKey(JK); };
+    addEventListener('job-update', f); return () => removeEventListener('job-update', f);
+  }, []);
+  const genMore = () => {
+    setAiMsg('');
+    runJob({ label: '20 câu nghe kiểu đề IELTS', key: JK }, async () => {
       const have = [...extras(), ...IELTS_CHUNKS];
       const r = await aiFetch('/api/gen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'chunks', avoid: shuffle(have).slice(0, 12).map((c) => c.t) }) });
       const d = await r.json().catch(() => ({}));
@@ -81,9 +88,8 @@ export function ListenLadder() {
       const seen = new Set(have.map((c) => c.t.toLowerCase()));
       const ok = ((d.items || []) as IeltsChunk[]).filter((c) => c.t && c.key && [1, 2, 3, 4].includes(c.sec) && c.t.toLowerCase().includes(c.key.toLowerCase()) && wc(c.t) >= 8 && wc(c.t) <= 24 && !seen.has(c.t.toLowerCase()));
       localStorage.setItem(EXTRA, JSON.stringify([...ok, ...extras()].slice(0, 600)));
-      setAiMsg(`✅ Đã thêm ${ok.length} câu mới (kho: ${extras().length + IELTS_CHUNKS.length} câu)`); setMore(more + 1); setK(0);
-    } catch (e) { setAiMsg('⚠️ ' + (e as Error).message); }
-    setAiBusy(false);
+      return `${ok.length} câu`;
+    });
   };
   if (!pool) return <LoadBar label="🎧 Đang chuẩn bị cụm nghe theo mức độ" est={2} />;
   if (!item) return <Section><p className="muted m-0">Đã học hết từ ở mức {cefr}. Chọn mức cao hơn nhé!</p><LevelPicker value={cefr} onChange={(c) => setPref({ cefr: c })} /></Section>;
@@ -116,7 +122,7 @@ export function ListenLadder() {
       <Section>
         <h3 className="m-0">🎧 Nghe theo cụm, tăng dần</h3>
         <p className="muted small m-0">Mỗi câu tự phát <b>cả câu</b> trước (như nghe đề thật); muốn nghe kỹ thì bấm <b>🔎 Nghe riêng cụm</b>. Cụm tăng dần độ dài khi tai đã quen. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. 🎓 Câu kiểu đề IELTS có đáp án cần ghi và bẫy hay gặp; 📗 Từ mới thì mỗi cụm có 1 từ mới.</p>
-        {src === 'ielts' && <div className="row gap wrap mt-2">{aiBusy ? <LoadBar label="🤖 AI đang soạn 20 câu kiểu đề IELTS mới" est={20} /> : <button className="btn sm ghost" onClick={genMore}>🤖 Thêm 20 câu mới (AI)</button>}<span className="muted small">{aiMsg || `Kho: ${IELTS_CHUNKS.length + extras().length} câu`}</span></div>}
+        {src === 'ielts' && <div className="row gap wrap mt-2">{aiBusy ? <LoadBar label="🤖 AI đang soạn 20 câu kiểu đề IELTS mới — cứ học tiếp, xong sẽ báo 🔔" est={20} /> : <button className="btn sm ghost" onClick={genMore}>🤖 Thêm 20 câu mới (AI)</button>}<span className="muted small">{aiMsg || `Kho: ${IELTS_CHUNKS.length + extras().length} câu`}</span></div>}
         <div className="mt-2"><Pills id="ld-src" value={src} onChange={(v) => { setSrc(v); setK(0); setRound([]); setChecked(false); setTyped(''); setPicked(null); }} items={[['ielts', '🎓 Câu kiểu đề IELTS'], ['words', '📗 Từ mới theo mức độ']]} /></div>
         <div className="ladder">{STEPS.map((s, i) => <span key={s} className={i < L.step ? 'done' : i === L.step ? 'on' : ''}>{s === 99 ? 'Câu' : s}</span>)}</div>
         <div className="pbar-row">

@@ -8,8 +8,10 @@ import { roadmap, weekRange } from '../lib/roadmap';
 import { promoteWords } from '../lib/srs';
 import { norm } from '../lib/text';
 import { dayKey, sample } from '../lib/util';
-import { stopSpeaking } from '../lib/speech';
-import { addXP, app, askConfirm, emit, go, save, toast } from './store';
+import { scriptRoles, stopSpeaking, stripSpeaker } from '../lib/speech';
+import { addXP, app, emit, go, save, toast } from './store';
+import { seenKey, startJob } from '../lib/jobs';
+import { preloadVoice } from '../lib/voiceAI';
 import { Cloud } from '../lib/cloud';
 
 export interface ExamQ { type: 'mcq' | 'tfng' | 'type'; q: string; q_vi: string; options: string[]; answer: number; answer_text: string; ipa: string; evidence: string; why_vi: string }
@@ -237,7 +239,8 @@ async function generate(key: string) {
   const E: ExamState = { key, title: ctx.title, day: dayKey(), cefr: ctx.cefr, band: ctx.band, status: 'gen', src: 'ai', parts: { lr: 'wait', vg: 'wait', ws: 'wait' }, started: Date.now(), exam: {},
     ans: { q: {}, writing: '', speak: {}, tries: {}, plays: 0 } };
   EXAMS[key] = E; emit();
-  toast('🌍 Đang lấy đề từ khắp thế giới… bạn có thể học tiếp, xong sẽ báo');
+  // Việc nền + thông báo 🔔: người học cứ học tiếp, xong bấm thông báo là vào đề; đang mở trang đề thì đề tự hiện
+  const J = startJob({ label: `Đề ${ctx.title.toLowerCase()}`, key: 'exam:' + key, path: '/de-thi/' + encodeURIComponent(key) });
   const base = { cefr: ctx.cefr, band: ctx.band, target: app.P.settings.target, now: levelNow(app.P), topics: ctx.topics, words: ctx.words };
   const job = (part: 'lr' | 'vg' | 'ws') => post({ ...base, part }).then((d) => {
     if (EXAMS[key] !== E) return;
@@ -251,14 +254,19 @@ async function generate(key: string) {
   if (EXAMS[key] !== E) return;
   // phần nào lỗi thì thử lại một lần
   for (const p of ['lr', 'vg', 'ws'] as const) if (E.parts[p] === 'err') { E.parts[p] = 'wait'; emit(); await job(p); }
-  if (!hasAll(E)) { E.status = 'error'; emit(); persistExams(); toast('⚠️ Chưa soạn được đề: ' + (E.err || 'lỗi')); return; }
+  if (!hasAll(E)) { E.status = 'error'; emit(); persistExams(); J.fail('Chưa soạn được đề: ' + (E.err || 'lỗi')); return; }
   validate(E.exam as Exam);
+  // tải trước âm thanh bài nghe → vào đề là nghe được ngay
+  try {
+    const L = (E.exam as Exam).listening, r = scriptRoles(L.script.map((l) => l.en), L.accent);
+    await preloadVoice(L.script.map((l, i) => ({ text: stripSpeaker(l.en), g: r[i].g })), L.accent);
+  } catch { /* lỗi giọng AI: vào đề sẽ dùng giọng máy */ }
+  if (EXAMS[key] !== E) return;
   E.status = 'ready'; E.err = undefined; emit(); persistExams();
   // lưu vào kho chung để người khác cũng làm được; đánh dấu id để không gặp lại
   saveToPool(key, E.exam as Exam, E.cefr, E.band).then((id) => { if (id && EXAMS[key] === E) { E.sid = id; persistExams(); } setTimeout(() => prefetchNext(key, id || undefined), 20000); });
-  if (app.scr === 'exam' && app.arg === key) return;
-  askConfirm({ icon: '📝', title: `Đề ${ctx.title.toLowerCase()} đã soạn xong!`, msg: 'Đề gồm Nghe · Đọc · Từ vựng & Ngữ pháp · Viết · Nói, có sẵn đáp án và giải thích (chỉ hiện sau khi nộp). Nếu chưa làm, đề được giữ tới hết hôm nay.', ok: 'Vào làm bài', cancel: 'Để sau' })
-    .then((ok) => { if (ok) openExam(key); });
+  J.done();
+  if (app.scr === 'exam' && app.arg === key) seenKey('exam:' + key); // đang nhìn trang đề → đề tự hiện, khỏi báo
 }
 
 /** Sửa nhẹ dữ liệu AI trả về để không lỗi giao diện (thiếu lựa chọn, chỉ số đáp án sai…) */

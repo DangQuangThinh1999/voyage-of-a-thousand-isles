@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { generate, genHistory, hourly, type GenItem, type GenKind } from '../lib/gen';
 import { useGenPref } from '../state/prefs';
 import { LoadBar } from './Progress';
+import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
+const NAME: Record<string, string> = { reading: 'đọc', listening: 'nghe', writing: 'viết', speaking: 'nói' };
 import { Dropdown } from './Dropdown';
 
 const SEEN = 'ht.gen.seen.v1';
@@ -15,29 +17,36 @@ const WAIT = ['AI đang chọn chủ đề…', 'Đang soạn bài theo chuẩn 
 /** Thanh tạo bài mới bằng AI: chọn cấp độ + chủ đề, bấm tạo; có danh sách bài đã tạo để làm lại */
 export function GenBar({ kind, onItem }: { kind: GenKind; onItem: (it: GenItem) => void }) {
   const [{ cefr, topic }] = useGenPref();
-  const [busy, setBusy] = useState(false);
+  // Tạo bài chạy NỀN (lib/jobs): rời trang vẫn chạy, xong có thông báo 🔔; đang ở trang thì bài tự hiện
+  const JK = 'ht.genjob.' + kind; useJobs(); const busy = jobRunning(JK);
   const [err, setErr] = useState('');
+  const take = () => { try { const it = JSON.parse(localStorage.getItem(JK) || 'null') as GenItem | null; if (it) { localStorage.removeItem(JK); markSeen(it); onItem(it); seenKey(JK); return true; } } catch { /* bỏ qua */ } return false; };
+  useEffect(() => {
+    const f = (e: Event) => { if ((e as CustomEvent).detail !== JK) return; const m = jobError(JK); if (m) { setErr(m); seenKey(JK); } else take(); };
+    addEventListener('job-update', f); return () => removeEventListener('job-update', f);
+  }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!busy) return; setStep(0); const t = setInterval(() => setStep((s) => Math.min(WAIT.length - 1, s + 1)), 9000); return () => clearInterval(t); }, [busy]);
   const [step, setStep] = useState(0);
   const hist = genHistory(kind);
   // Bài của giờ này: tự tải khi mở trang (đổi mỗi giờ), cùng trình độ đang chọn
   const [hr, setHr] = useState<GenItem | null>(null), [hrBusy, setHrBusy] = useState(false), auto = useRef(false);
+  // Quay lại trang sau khi bài nền đã xong → mở luôn bài đó
+  useEffect(() => { if (!jobRunning(JK) && take()) auto.current = true; }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true; setHrBusy(true);
     hourly(kind, cefr).then((it) => {
       if (!live) return; setHr(it); setHrBusy(false);
       if (auto.current) return; auto.current = true;
       // mở trang: bài của giờ này chưa làm → dùng luôn; làm rồi (hoặc không có) → AI tạo bài mới
-      if (it && !seen(it)) { markSeen(it); onItem(it); } else go();
+      if (it && !seen(it)) { markSeen(it); onItem(it); } else if (!jobRunning(JK)) go();
     });
     const t = setInterval(() => hourly(kind, cefr).then((it) => { if (live && it) setHr(it); }), 10 * 60_000);
     return () => { live = false; clearInterval(t); };
   }, [kind, cefr]); // eslint-disable-line react-hooks/exhaustive-deps
   const nextHour = (new Date().getHours() + 1) % 24;
-  async function go() {
-    setBusy(true); setErr(''); setStep(0);
-    const t = setInterval(() => setStep((s) => Math.min(WAIT.length - 1, s + 1)), 9000);
-    try { const it = await generate(kind, cefr, topic); markSeen(it); onItem(it); } catch (e) { setErr((e as Error).message); }
-    clearInterval(t); setBusy(false);
+  function go() {
+    setErr('');
+    runJob({ label: `Bài ${NAME[kind] || kind} mới (AI)`, key: JK }, async () => { const it = await generate(kind, cefr, topic); localStorage.setItem(JK, JSON.stringify(it)); return it.title; });
   }
   return (
     <div className={'card genbar' + (busy || (hrBusy && !hr) ? ' loading' : '')} aria-busy={busy || (hrBusy && !hr)}>
@@ -51,7 +60,7 @@ export function GenBar({ kind, onItem }: { kind: GenKind; onItem: (it: GenItem) 
       <AnimatePresence>
         {(busy || (hrBusy && !hr)) && (
           <motion.div className="gen-wait mt-2" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-            {busy ? <LoadBar key="gen" label={`🤖 ${WAIT[step]}`} est={35} /> : <LoadBar key="hr" label="📥 Đang lấy bài của giờ này" est={5} />}
+            {busy ? <><LoadBar key="gen" label={`🤖 ${WAIT[step]}`} est={35} /><p className="muted small m-0">Bạn cứ sang phần khác học — xong sẽ có thông báo 🔔, hoặc đợi ở đây bài sẽ tự hiện.</p></> : <LoadBar key="hr" label="📥 Đang lấy bài của giờ này" est={5} />}
           </motion.div>
         )}
       </AnimatePresence>

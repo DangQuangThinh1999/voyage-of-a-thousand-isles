@@ -211,7 +211,7 @@ let started = false;
 export function initApp() {
   if (started) return; started = true;
   document.documentElement.dataset.theme = app.P.settings.theme || 'dark';
-  configureSpeech(() => ({ rate: app.P.settings.rate, voice: app.P.settings.voice, fast: inTest() }));
+  configureSpeech(() => ({ rate: app.P.settings.rate, voice: app.P.settings.voice, fast: inTest(), ai: app.P.settings.aiVoice !== false }));
   onVoicesChanged(() => { if (app.scr === 'settings') emit(); });
   let lastAct = Date.now();
   (['click', 'keydown', 'touchstart'] as const).forEach((ev) => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
@@ -246,4 +246,5 @@ export function initApp() {
     if (readHash()) { app.S = null; emit(); }
   });
   addEventListener('pagehide', () => { persist(app.P); Cloud.push(); });
+  addEventListener('ai-voice-wait', () => toast('⏳ Đang tạo giọng AI chuẩn IELTS… (lần đầu vài giây, nghe lại sẽ phát ngay)'));
 }

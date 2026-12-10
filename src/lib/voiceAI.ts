@@ -24,7 +24,9 @@ export async function speakScriptAI(lines: { text: string; g: 'f' | 'm' }[], acc
     const hit = c && (await c.match(key));
     if (hit) blob = await hit.blob();
     else {
+      const t = setTimeout(() => { if (my === seq) dispatchEvent(new CustomEvent('ai-voice-wait')); }, 1200);
       const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines, accent }) });
+      clearTimeout(t);
       if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) return false;
       blob = await r.blob();
       if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});

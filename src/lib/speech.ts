@@ -9,7 +9,7 @@ const W = window as unknown as { SpeechRecognition?: new () => AnyRecognition; w
 /** Có hỗ trợ nhận giọng nói không (Chrome, Edge) */
 export const SR = W.SpeechRecognition || W.webkitSpeechRecognition;
 
-export interface SpeechOptions { rate: number; voice: string; fast: boolean }
+export interface SpeechOptions { rate: number; voice: string; fast: boolean; /** đọc câu/cụm bằng giọng AI chuẩn IELTS */ ai?: boolean }
 let getOpts: () => SpeechOptions = () => ({ rate: 0.85, voice: '', fast: false });
 /** Đặt hàm lấy cài đặt giọng đọc (tốc độ, giọng, đang làm bài kiểm tra hay không) */
 export function configureSpeech(fn: () => SpeechOptions) { getOpts = fn; }
@@ -134,6 +134,18 @@ async function speakAudio(text: string, slow: boolean, role?: Role, rate?: numbe
 /** rate = tốc độ đọc tuỳ chọn (0.5–2, vd luyện nghe tốc độ 2.0×); bỏ trống thì theo Cài đặt */
 export function speak(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
   unlock();
+  // Câu / cụm (≥ 2 từ): giọng AI chuẩn IELTS (Gemini TTS, lưu lại trên máy); từ đơn & khi AI lỗi/hết lượt: giọng máy
+  const t = text.trim();
+  if (getOpts().ai && /\s/.test(t) && t.length <= 1200 && /[a-z]/i.test(t)) {
+    const my = ++aiSeq, accent = role?.lang === 'en-AU' ? 'Australian' : role?.lang === 'en-US' ? 'American' : 'British';
+    return import('./voiceAI').then((m) => m.speakScriptAI([{ text: t, g: role?.g || 'f' }], accent, undefined, slow ? 0.7 : rate || getOpts().rate / 0.85 || 1))
+      .then((ok) => { if (!ok && my === aiSeq) return deviceSpeak(text, slow, role, rate); }).catch(() => deviceSpeak(text, slow, role, rate));
+  }
+  return deviceSpeak(text, slow, role, rate);
+}
+let aiSeq = 0;
+/** Đọc bằng giọng có sẵn của máy (hoặc mp3 dự phòng) */
+function deviceSpeak(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
   if (useAudio || !TTS) return speakAudio(text, slow, role, rate);
   const busy = TTS.speaking || TTS.pending;
   if (busy) TTS.cancel();
@@ -164,7 +176,7 @@ export function speak(text: string, slow = false, role?: Role, rate?: number): P
       setTimeout(() => {
         if (started || done) return;
         TTS.cancel(); done = true;
-        if (remote && englishVoices().some((x) => x.localService)) { localOnly = true; speak(text, slow, role).then(res); return; }
+        if (remote && englishVoices().some((x) => x.localService)) { localOnly = true; deviceSpeak(text, slow, role, rate).then(res); return; }
         useAudio = true; speakAudio(text, slow, role, rate).then(res);
       }, remote ? 6000 : 2500);
       // phòng trường hợp trình duyệt không gọi onend (iOS): tự kết thúc sau thời gian ước tính
@@ -177,7 +189,7 @@ export function speak(text: string, slow = false, role?: Role, rate?: number): P
 const stopHooks: (() => void)[] = [];
 /** Đăng ký việc cần làm khi dừng đọc (vd dừng giọng AI đang phát) */
 export function onStopSpeaking(fn: () => void) { stopHooks.push(fn); }
-export function stopSpeaking() { if (TTS) TTS.cancel(); audioSeq++; if (player) { player.pause(); } stopHooks.forEach((f) => f()); }
+export function stopSpeaking() { aiSeq++; if (TTS) TTS.cancel(); audioSeq++; if (player) { player.pause(); } stopHooks.forEach((f) => f()); }
 /** Gọi lại khi danh sách giọng đọc thay đổi */
 export function onVoicesChanged(fn: () => void) { if (TTS) TTS.onvoiceschanged = fn; }
 

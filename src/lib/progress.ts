@@ -25,7 +25,7 @@ export interface SrsCard { b: number; due: string; f?: string; k?: 1 }
 export interface JournalEntry { id: number; d: string; u: string; t: string }
 export interface TestResult { best: number; passed: boolean; date?: string }
 /** wpd = số từ mới mỗi ngày */
-export interface Settings { rate: number; voice: string; goalMin: number; wpd: number; target: string; theme: 'dark' | 'light' }
+export interface Settings { rate: number; voice: string; goalMin: number; wpd: number; target: string; theme: 'dark' | 'light'; /** giọng AI chuẩn IELTS cho câu/cụm (mặc định bật) */ aiVoice?: boolean }
 export interface Progress {
   v: 1; xp: number; streak: number; lastDay: string;
   days: Record<string, Day>;

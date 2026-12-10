@@ -16,7 +16,8 @@ function wav(pcm: Uint8Array, rate = 24000): Uint8Array {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const bad = await guard(req, 40, 1); if (bad) return bad;
+  // giọng đọc không trừ lượt AI của người học (cost 0), chỉ giới hạn chống lạm dụng theo IP
+  const bad = await guard(req, 300, 0); if (bad) return bad;
   let b: { lines?: { g?: string; text?: string }[]; accent?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 600) })).filter((l) => l.text).slice(0, 40) as { g: 'f' | 'm'; text: string }[];

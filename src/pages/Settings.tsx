@@ -8,7 +8,7 @@ import { Cloud } from '../lib/cloud';
 import { englishVoices, pickVoice } from '../lib/speech';
 import { login, logout, reset, setGoal, setRate, setVoice } from '../state/actions';
 import { say } from '../state/session';
-import { go, useApp } from '../state/store';
+import { emit, go, save, useApp } from '../state/store';
 
 const GOALS = [30, 60, 120, 180, 210, 240];
 /** Cài đặt: tài khoản, micro, giọng đọc, mục tiêu, xóa tiến độ */
@@ -26,6 +26,8 @@ export function Settings() {
       <AiQuotaCard />
       <Card><h3>Micro</h3><p className="muted small">Kiểm tra micro, xem máy nghe được bao nhiêu từ và nghe lại giọng mình.</p><button className="btn" data-act="tab" data-tab="mic" onClick={() => go('mic')}>🎤 Test micro</button></Card>
       <Card><h3>Giọng đọc</h3>
+        <label className="row gap" style={{ alignItems: 'flex-start' }}><input type="checkbox" checked={P.settings.aiVoice !== false} onChange={(e) => { P.settings.aiVoice = e.target.checked; save(); emit(); }} />
+          <span><b>🤖 Giọng AI chuẩn IELTS cho câu và cụm từ</b><br /><span className="muted small">Giọng thần kinh tự nhiên: đúng trọng âm, nối âm, giọng Anh/Úc/Mỹ. Mỗi câu mới tốn 1 lượt AI lần đầu, nghe lại miễn phí. Tắt thì dùng giọng máy bên dưới.</span></span></label>
         {vs.length ? <Dropdown className="w-full" label="Giọng" value={cur ? cur.name : ''} onChange={setVoice} options={vs.map((v) => ({ value: v.name, icon: /GB|UK/i.test(v.lang + v.name) ? '🇬🇧' : /US/i.test(v.lang) ? '🇺🇸' : '🗣️', label: v.name, sub: v.lang }))} />
           : <p className="muted">Không tìm thấy giọng đọc tiếng Anh. Hãy dùng Chrome hoặc Edge.</p>}
         <label className="lbl">Tốc độ: <b id="rateV">{P.settings.rate}</b></label>

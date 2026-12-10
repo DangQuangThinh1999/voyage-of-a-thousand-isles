@@ -23,6 +23,8 @@ export function wordIpa(w: string): string | undefined {
   const t = w.toLowerCase().replace(/[’]/g, "'");
   if (CONTR[t]) return CONTR[t];
   if (IPA[t]) return strip(IPA[t]);
+  // từ ghép có gạch nối (part-time, well-known): ghép phiên âm từng phần
+  if (t.includes('-')) { const ps = t.split('-').filter(Boolean).map((x) => wordIpa(x)); if (ps.length > 1 && ps.every(Boolean)) return ps.join('-'); }
   const b = (x: string) => IPA[x] && strip(IPA[x]);
   let m: string | undefined;
   if (t.endsWith("'s") && (m = b(t.slice(0, -2)))) return m + 'z';

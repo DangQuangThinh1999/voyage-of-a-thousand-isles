@@ -293,7 +293,7 @@ export function Pron() {
   return (
     <>
       <div className="pagehead">
-        <h2>🔊 Phát âm IPA</h2>
+        <h2>🔊 IPA</h2>
         <Pills id="pron" value={tab} onChange={setTab} items={[['chart', '🔤 Bảng IPA'], ['pairs', '👂 Cặp âm dễ nhầm'], ['read', '📖 Đọc phiên âm'], ['stress', '🎯 Trọng âm'], ['homo', '🔁 Từ đồng âm'], ['clusters', '🧩 Cụm phụ âm'], ['link', '🔗 Nối âm'], ['speech', '🔍 Phân tích câu nói']]} />
       </div>
       {tab === 'speech' ? <ConnectedSpeech /> : tab === 'link' ? <Linking /> : tab === 'read' ? <ReadIpa /> : tab === 'stress' ? <Stress /> : !d ? <LoadBar label="Đang tải dữ liệu phát âm" est={2} />

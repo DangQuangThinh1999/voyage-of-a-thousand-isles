@@ -1269,3 +1269,4 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .m-air { fill: none; stroke: #22d3ee; stroke-width: 2; stroke-dasharray: 4 4; }
 .m-label { fill: #94a3b8; font-size: 8px; }
 .m-lead { fill: none; stroke: #475569; stroke-width: .8; stroke-dasharray: 2 2; } .m-dot { fill: #94a3b8; } .m-label { font-size: 9px; }
+.sa { display: grid; gap: 8px; } .sa.compact .cs-sent { font-size: 1rem; } .sa.compact .cs-spoken { font-size: .98rem; padding: 8px 10px; }

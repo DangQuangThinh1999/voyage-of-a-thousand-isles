@@ -17,6 +17,7 @@ import { DailyReading } from '../components/DailyReading';
 import { Library } from '../components/Library';
 import { hasAIVoice, speakScriptAI } from '../lib/voiceAI';
 import { ListenLadder } from '../components/ListenLadder';
+import { SpeechAnalysis } from '../components/SpeechAnalysis';
 import { addXP, app, go, save, tab as goTab, useApp } from '../state/store';
 
 export const SKILLS: [key: string, icon: string, name: string, color: string][] = [
@@ -126,6 +127,7 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
             </button>
           ))}
         </div>
+        {cur >= 0 && !playing && <div className="mt-2"><div className="small muted">🔍 Câu {cur + 1} khi nói tự nhiên:</div><SpeechAnalysis text={stripSpeaker(script[cur][0])} role={roles[cur]} compact /></div>}
       </Section>
       {gaps.length > 0 && (
         <Section>

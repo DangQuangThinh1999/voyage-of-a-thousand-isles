@@ -16,6 +16,7 @@ import { LevelPicker } from './TopicPicker';
 import { Pills, Section } from './ui';
 import { IELTS_CHUNKS, type IeltsChunk } from '../data/ieltsChunks';
 import { aiFetch } from '../lib/ai';
+import { SpeechAnalysis } from './SpeechAnalysis';
 import { WordsHit } from './WordsHit';
 
 const STEPS = [3, 4, 5, 6, 8, 10, 12, 99]; // 99 = cả câu
@@ -142,7 +143,9 @@ export function ListenLadder() {
             {sc && <div><WordsHit T={sc.T} hit={sc.hit} /></div>}
             <div className="ladder-ipa">{toks(item.chunk).map((t, i) => { const c = t.replace(/[^A-Za-z'-]/g, ''); return <span key={i}><b>{t}</b><small>{(c && wordIpa(c)) ? `/${wordIpa(c)}/` : ''}</small></span>; })}</div>
             <div><SayBoth text={item.chunk} size="xs" role={role} /> <span className="muted small">nghe lại cụm</span></div>
-            <div className="small"><span className="muted">Câu đầy đủ:</span> {item.s.full} <SayBoth text={item.s.full} size="xs" role={role} />{item.s.vi && <div className="muted">🇻🇳 {item.s.vi}</div>}</div>
+            <div className="small muted">🔍 Câu đầy đủ khi nói tự nhiên (IPA cả câu, âm yếu, nối âm, âm mất/đổi):</div>
+            <SpeechAnalysis text={item.s.full} role={role} compact />
+            {item.s.vi && <div className="muted small">🇻🇳 {item.s.vi}</div>}
             {item.s.sec && <div className="ladder-new"><span className="chip2">🎓 {SEC_NAME[item.s.sec]}</span><span>🎯 Cần ghi: <b>{item.s.key}</b></span></div>}
             {item.s.tip && <div className="small">⚠️ <b>Bẫy IELTS:</b> {item.s.tip}</div>}
             {item.s.w && <div className="ladder-new"><span>🆕 <b>{item.s.w.w}</b> <span className="ipa inline">{item.s.w.ipa}</span> — {firstSense(item.s.w.vi)}</span>

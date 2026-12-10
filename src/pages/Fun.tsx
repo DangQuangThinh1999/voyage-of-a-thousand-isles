@@ -14,6 +14,7 @@ import { addXP, go, useApp } from '../state/store';
 import { at, celebrate, CountUp } from '../components/Celebrate';
 import { perm } from '../lib/perm';
 import { LoadBar } from '../components/Progress';
+import { SpeechAnalysis } from '../components/SpeechAnalysis';
 import { balance } from '../lib/nick';
 
 /** Đoạn từ trong kho theo mức độ */
@@ -182,6 +183,7 @@ function Cloze({ cefr, topic, round, next, listen }: { cefr: string; topic: numb
       })}</p>
       {easy && !done && <div className="chunk-words">{bank.map((b) => <button key={b} className="chip2" disabled={used.has(b)} onClick={() => fillNext(b)}>{b}</button>)}<button className="chip2" onClick={() => setAns({})}>↺ Xoá</button></div>}
       {!done ? <button className="btn big" onClick={check}>✅ Kiểm tra</button> : <>
+        {listen && <><p className="muted small m-0">🔍 Đoạn văn khi nói tự nhiên (IPA, âm yếu, nối âm):</p><SpeechAnalysis text={text} role={role} compact /></>}
         <p className="muted small m-0">👇 Đọc lại cả đoạn, chạm vào từ để xem nghĩa:</p>
         <TapText text={text} className="fun-text" />
         <p className="muted small m-0">Nguồn: <a href={w.url} target="_blank" rel="noopener">Simple English Wikipedia</a> (CC BY-SA)</p>

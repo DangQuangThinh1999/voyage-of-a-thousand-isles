@@ -12,6 +12,7 @@ import { aiExam, bankDone, bankIdsAll, curExam, staticIds, isRight, openBankExam
 import { startQuickTest } from '../state/session';
 import { Cast } from '../components/Cast';
 import { hasAIVoice, speakScriptAI } from '../lib/voiceAI';
+import { SpeechAnalysis } from '../components/SpeechAnalysis';
 import { askConfirm, emit, go, goWeek, useApp } from '../state/store';
 
 type Tab = 'listening' | 'reading' | 'vocab' | 'writing' | 'speaking';
@@ -352,7 +353,7 @@ function Results({ E }: { E: ExamState }) {
 const nz = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 /** Script/bài đọc sau khi nộp: câu chứa căn cứ được tô sáng + nhãn số câu hỏi (xanh = bạn đúng, đỏ = sai), đáp án gõ in đậm */
 function Script({ lines, qs, E, sec, title, audio }: { lines: { en: string; vi: string }[]; qs: ExamQ[]; E: ExamState; sec: SecKey; title: string; audio?: boolean }) {
-  const [vi, setVi] = useState(true);
+  const [vi, setVi] = useState(true), [an, setAn] = useState(-1);
   const hitOf = (line: string) => qs.map((q, k) => ({ q, k })).filter(({ q }) => { const a = nz(line), b = nz(strip(q.evidence || '')); return b.length > 6 && (a.includes(b) || b.includes(a)); });
   const bold = (line: string, hs: { q: ExamQ }[]) => {
     const keys = hs.filter(({ q }) => q.type === 'type').flatMap(({ q }) => q.answer_text.split('|')).filter((x) => x.trim().length > 0);
@@ -366,11 +367,12 @@ function Script({ lines, qs, E, sec, title, audio }: { lines: { en: string; vi: 
       {lines.map((l, i) => {
         const hs = hitOf(l.en);
         return (
-          <p key={i} className={'sline ' + (hs.length ? 'hit' : '')}>
+          <div key={i} className={'sline ' + (hs.length ? 'hit' : '')}>
             {hs.map(({ q, k }) => <span key={k} className={'qtag ' + (isRight(q, E.ans.q[qid(sec, k)]) ? 'ok' : 'no')}>Câu {k + 1}</span>)}
-            <span>{bold(l.en, hs)}</span>{audio && <> <AudioButton text={strip(l.en)} className="icon xs" /></>}
+            <span>{bold(l.en, hs)}</span>{audio && <> <AudioButton text={strip(l.en)} className="icon xs" /> <button className="icon xs" title="Phân tích câu nói" onClick={() => setAn(an === i ? -1 : i)}>🔍</button></>}
             {vi && <><br /><span className="muted small">{l.vi}</span></>}
-          </p>
+            {an === i && <div className="mt-1"><SpeechAnalysis text={strip(l.en)} compact /></div>}
+          </div>
         );
       })}
     </div>

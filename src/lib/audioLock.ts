@@ -1,6 +1,7 @@
-// 🔒 Khi đang phát âm thanh: nút vừa bấm đổi thành "⏸ Pause" (bấm để dừng), các nút nghe khác tạm khoá; phát xong tự mở lại.
+// 🔒 Khi đang phát âm thanh: nút vừa bấm đổi thành "🔊 Đang nghe…" và khoá (1 câu) hoặc "⏸ Pause / ▶ Play" (bài dài), các nút nghe khác tạm khoá; phát xong tự mở lại.
 // Chạy toàn trang, không cần sửa từng nút: nhận diện nút nghe theo data-act="say", class "play" hoặc nhãn (🔊 ▶ 🐢 🔁 Nghe…).
 import { isAudioBusy, onAudioBusy, stopSpeaking } from './speech';
+import { canResume, isHeld, pauseAI, resumeAI } from './voiceAI';
 
 const PLAY_RE = /^\s*(🔊|▶|🐢|🔁\s*Nghe|🔎\s*Nghe|🤖\s*Giọng|🎧\s*Nghe|Nghe\b)/u;
 // Bỏ qua nút điều hướng (tab, thanh chọn, menu thả xuống, đóng/dừng)
@@ -10,6 +11,12 @@ let src: HTMLButtonElement | null = null, lastClick: { b: HTMLButtonElement; t: 
 const locked = new Set<HTMLButtonElement>();
 
 function lockAll() {
+  // Nút nguồn: bài dài → bật để Pause/Play; 1 câu → khoá luôn (không có Pause), nghe xong mới bấm lại được
+  if (src) {
+    const ic = src.classList.contains('icon');
+    if (canResume()) { src.disabled = false; if (!src.classList.contains('long')) { src.classList.add('long'); src.setAttribute('data-stop', ic ? '⏸' : '⏸ Pause'); } }
+    else if (!src.classList.contains('long')) src.disabled = true;
+  }
   document.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     if (b === src || locked.has(b) || b.disabled || !isPlayBtn(b)) return;
     b.disabled = true; b.classList.add('audio-off'); locked.add(b);
@@ -17,7 +24,7 @@ function lockAll() {
 }
 function unlockAll() {
   locked.forEach((b) => { b.disabled = false; b.classList.remove('audio-off'); }); locked.clear();
-  if (src) { src.classList.remove('is-playing'); src.removeAttribute('data-stop'); src = null; }
+  if (src) { src.disabled = false; src.classList.remove('is-playing', 'is-held', 'long'); src.removeAttribute('data-stop'); src = null; }
   document.body.classList.remove('audio-busy');
 }
 
@@ -28,14 +35,20 @@ export function installAudioLock() {
   document.addEventListener('click', (e) => {
     const b = (e.target as Element)?.closest?.('button') as HTMLButtonElement | null;
     if (!b) return;
-    if (b === src && isAudioBusy()) { e.preventDefault(); e.stopPropagation(); stopSpeaking(); unlockAll(); return; }
+    if (b === src && isAudioBusy()) {
+      e.preventDefault(); e.stopPropagation();
+      const ic = b.classList.contains('icon');
+      // Bài dài: Pause giữ chỗ, Play nghe tiếp. 1 câu: dừng hẳn, bấm lại thì nghe từ đầu.
+      if (canResume() && b.classList.contains('long')) { if (isHeld()) { resumeAI(); b.setAttribute('data-stop', ic ? '⏸' : '⏸ Pause'); b.classList.remove('is-held'); } else { pauseAI(); b.setAttribute('data-stop', ic ? '▶' : '▶ Play'); b.classList.add('is-held'); } return; }
+      stopSpeaking(); unlockAll(); return;
+    }
     lastClick = { b, t: Date.now() };
   }, true);
   let timer = 0;
   onAudioBusy((on) => {
     if (on) {
       // Nút vừa bấm trong 1,5 giây trước khi bắt đầu phát = nút nguồn → đổi icon ⏹
-      if (lastClick && Date.now() - lastClick.t < 1500 && isPlayBtn(lastClick.b)) { src = lastClick.b; src.classList.add('is-playing'); src.setAttribute('data-stop', src.classList.contains('icon') ? '⏸' : '⏸ Pause'); }
+      if (lastClick && Date.now() - lastClick.t < 1500 && isPlayBtn(lastClick.b)) { src = lastClick.b; src.classList.add('is-playing'); src.setAttribute('data-stop', src.classList.contains('icon') ? '🔊' : '🔊 Đang nghe…'); lockAll(); }
       document.body.classList.add('audio-busy');
       lockAll(); clearInterval(timer); timer = window.setInterval(lockAll, 400); // nút mới hiện ra lúc đang phát cũng khoá
     } else { clearInterval(timer); unlockAll(); }

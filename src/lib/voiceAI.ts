@@ -5,8 +5,13 @@ import { aiFetch } from './ai';
 import { onStopSpeaking, track } from './speech';
 
 const CACHE = 'ht-voice-v1';
-let cur: HTMLAudioElement | null = null, seq = 0;
-onStopSpeaking(() => { seq++; if (cur) { cur.pause(); cur = null; } });
+let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
+/** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
+export const canResume = () => !!cur && long;
+export const isHeld = () => held;
+export function pauseAI() { if (cur && !cur.paused) { held = true; cur.pause(); } }
+export function resumeAI() { if (cur && held) { held = false; cur.play().catch(() => {}); } }
+onStopSpeaking(() => { seq++; held = false; if (cur) { const a = cur; cur = null; a.pause(); a.dispatchEvent(new Event('ended')); } });
 
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); };
 
@@ -34,10 +39,11 @@ async function speakScriptAI0(lines: { text: string; g: 'f' | 'm' }[], accent = 
     }
   } catch { return false; }
   if (my !== seq || !blob) return my !== seq; // đã bấm dừng trong lúc chờ: coi như xong, không fallback
-  const url = URL.createObjectURL(blob), a = new Audio(url); cur = a; a.playbackRate = rate;
+  const url = URL.createObjectURL(blob), a = new Audio(url); cur = a; a.playbackRate = rate; held = false;
+  long = lines.length > 1 || lines.reduce((n, l) => n + l.text.length, 0) > 160;
   return new Promise((res) => {
     const end = (ok: boolean) => { URL.revokeObjectURL(url); if (cur === a) cur = null; res(ok); };
-    a.onended = () => end(true); a.onerror = () => end(false); a.onpause = () => { if (!a.ended) end(true); };
+    a.onended = () => end(true); a.onerror = () => end(false); a.onpause = () => { if (!a.ended && !held) end(true); };
     a.play().then(() => onReady?.()).catch(() => end(false));
   });
 }

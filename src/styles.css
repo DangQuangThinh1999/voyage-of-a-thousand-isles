@@ -1300,3 +1300,5 @@ button.is-playing { position: relative; color: transparent !important; animation
 button.is-playing::after { content: attr(data-stop); position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink, #fff); font-size: .9em; white-space: nowrap; }
 button.audio-off { opacity: .4; cursor: not-allowed; }
 @keyframes playPulse { 50% { box-shadow: 0 0 0 4px rgba(34, 211, 238, .25); } }
+button.is-held { animation: none; }
+button.is-playing:disabled { opacity: 1; cursor: default; } button.is-playing:disabled::after { color: #22d3ee; font-weight: 700; }

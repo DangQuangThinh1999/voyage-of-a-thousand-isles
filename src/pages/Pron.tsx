@@ -13,6 +13,7 @@ import { speak } from '../lib/speech';
 import { pick1, shuffle } from '../lib/util';
 import { app, save } from '../state/store';
 import { LoadBar } from '../components/Progress';
+import { ConnectedSpeech } from '../components/ConnectedSpeech';
 import { LINK_RULES, LINK_SENTENCES } from '../data/linking';
 
 interface Sound { ipa: string; type: string; name_vi: string; examples: [string, string][]; how_vi: string; mistake_vi: string; vi_like: string }
@@ -286,14 +287,14 @@ function LinkQuiz() {
 
 export function Pron() {
   const d = usePron();
-  const [tab, setTab] = useRouteParam<'chart' | 'pairs' | 'read' | 'stress' | 'homo' | 'clusters' | 'link'>('t', 'chart');
+  const [tab, setTab] = useRouteParam<'chart' | 'pairs' | 'read' | 'stress' | 'homo' | 'clusters' | 'link' | 'speech'>('t', 'chart');
   return (
     <>
       <div className="pagehead">
         <h2>🔊 Phát âm IPA</h2>
-        <Pills id="pron" value={tab} onChange={setTab} items={[['chart', '🔤 Bảng IPA'], ['pairs', '👂 Cặp âm dễ nhầm'], ['read', '📖 Đọc phiên âm'], ['stress', '🎯 Trọng âm'], ['homo', '🔁 Từ đồng âm'], ['clusters', '🧩 Cụm phụ âm'], ['link', '🔗 Nối âm']]} />
+        <Pills id="pron" value={tab} onChange={setTab} items={[['chart', '🔤 Bảng IPA'], ['pairs', '👂 Cặp âm dễ nhầm'], ['read', '📖 Đọc phiên âm'], ['stress', '🎯 Trọng âm'], ['homo', '🔁 Từ đồng âm'], ['clusters', '🧩 Cụm phụ âm'], ['link', '🔗 Nối âm'], ['speech', '🔍 Phân tích câu nói']]} />
       </div>
-      {tab === 'link' ? <Linking /> : tab === 'read' ? <ReadIpa /> : tab === 'stress' ? <Stress /> : !d ? <LoadBar label="Đang tải dữ liệu phát âm" est={2} />
+      {tab === 'speech' ? <ConnectedSpeech /> : tab === 'link' ? <Linking /> : tab === 'read' ? <ReadIpa /> : tab === 'stress' ? <Stress /> : !d ? <LoadBar label="Đang tải dữ liệu phát âm" est={2} />
         : tab === 'chart' ? <Chart d={d} /> : tab === 'pairs' ? <Pairs d={d} /> : tab === 'homo' ? <Homophones d={d} /> : <Clusters d={d} />}
     </>
   );

@@ -1247,3 +1247,13 @@ details.qvi { margin: 2px 0 6px; font-size: .85rem; color: var(--muted); } detai
 .ladder-new { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .ld-ctx { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--pri-soft); }
 .ld-frame { font-size: 1.08rem; line-height: 1.7; font-weight: 600; word-spacing: .05em; }
+
+/* 🔍 Phân tích câu nói */
+.cs { display: grid; gap: 10px; } .cs h4 { color: var(--pri); }
+.cs-sent { font-size: 1.15rem; font-weight: 600; line-height: 1.8; margin: 0; }
+.cs-sent span[class^='k-'] { border-bottom: 3px solid var(--kc); background: color-mix(in srgb, var(--kc) 14%, transparent); border-radius: 4px; }
+.k-weak { --kc: #94a3b8; } .k-link { --kc: #22d3ee; } .k-elide { --kc: #fb7185; } .k-assim { --kc: #fbbf24; }
+.cs-legend { display: flex; flex-wrap: wrap; gap: 6px; } .cs-legend span { padding: 2px 10px; border-radius: 99px; font-size: .8rem; font-weight: 700; border: 1px solid var(--kc); color: var(--kc); }
+.cs-marks { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.cs-marks li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; border-left: 4px solid var(--kc); background: var(--bg); font-size: .9rem; }
+.cs-spoken { margin: 0; padding: 12px; border-radius: 12px; background: var(--pri-soft); color: var(--pri); font-size: 1.12rem; font-family: 'Noto Sans', system-ui, sans-serif; letter-spacing: .01em; overflow-wrap: anywhere; }

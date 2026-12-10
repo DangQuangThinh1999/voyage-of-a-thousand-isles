@@ -9,9 +9,9 @@ export function JobBell() {
       <AnimatePresence>
         {list.map((j) => (
           <motion.div key={j.id} layout initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }} className={'job ' + j.status}>
-            <button className="job-main" disabled={j.status === 'run'} onClick={() => openJob(j.id)}>
+            <button className="job-main" onClick={() => openJob(j.id)}>
               <b>{j.status === 'run' ? '⏳ Đang soạn' : j.status === 'done' ? '🔔 Đã tạo xong' : '⚠️ Lỗi'} · {j.label}</b>
-              <small>{j.status === 'run' ? 'Bạn cứ học phần khác, xong sẽ báo ở đây' : j.status === 'done' ? 'Bấm để mở đề' : j.msg}</small>
+              <small>{j.status === 'run' ? 'Bạn cứ học phần khác, xong sẽ báo ở đây · bấm để xem' : j.status === 'done' ? 'Bấm để mở đề' : j.msg}</small>
             </button>
             {j.status !== 'run' && <button className="icon xs" title={j.status === 'done' ? 'Bỏ đề này (chưa làm thì mai tự xoá)' : 'Đóng'} onClick={() => dismissJob(j.id)}>✕</button>}
           </motion.div>

@@ -1,5 +1,5 @@
 // 📝 ĐỀ IELTS: luyện từng PHẦN của đề IELTS Academic đúng format thi thật (AI soạn qua /api/ielts):
-// Listening Part 1–4 (luyện tập: nghe lại không giới hạn; thi như thật ở tab 🏁 Thi thử đầy đủ), Reading Passage 1–3, Writing Task 1–2 (biểu đồ thật, AI chấm),
+// Listening Part 1–4 (luyện tập: nghe lại không giới hạn; thi như thật ở tab 🏁 Thi IELTS), Reading Passage 1–3, Writing Task 1–2 (biểu đồ thật, AI chấm),
 // Speaking Part 1–3 (cue card, đồng hồ chuẩn bị/nói, ghi âm). Chấm điểm, quy đổi band, giải thích từng câu kèm căn cứ.
 import { useEffect, useMemo, useState } from 'react';
 import { CoachReport, Section } from '../components/ui';
@@ -96,7 +96,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
         {header}
         <section className="card">
           <p className="ie-instr">Practice mode: you can play the recording as many times as you like.</p>
-          <p className="muted small m-0">🔁 Luyện tập: nghe lại không giới hạn. Muốn thi như thật (mỗi phần chỉ nghe 1 lần, tính band) → tab <b>🏁 Thi thử đầy đủ</b>.</p>
+          <p className="muted small m-0">🔁 Luyện tập: nghe lại không giới hạn. Muốn thi như thật (mỗi phần chỉ nghe 1 lần, tính band) → tab <b>🏁 Thi IELTS</b>.</p>
           <div className="row gap wrap">
             <button className="btn glow" onClick={() => { setPlayed(true); playPart(T); }}>{played ? '🔁 Nghe lại' : '▶ Nghe băng'}</button>
             <button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button>

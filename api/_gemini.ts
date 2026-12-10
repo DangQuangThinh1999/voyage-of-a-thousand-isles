@@ -28,7 +28,7 @@ export async function guard(req: Request, perHour = 120, cost = 1): Promise<Resp
 const COOL = new Map<string, number>();
 
 /** Luật chung cho MỌI nội dung AI tạo: người học muốn tất cả đúng chuẩn IELTS chính thức. */
-export const IELTS_RULE = `\n\nGLOBAL RULE (applies to every English sentence, example, passage, script, question and answer you produce): it must be authentic, official-standard IELTS material — the topics, register, vocabulary, question formats and wording found in Cambridge IELTS Academic tests and the official IELTS band descriptors. Use natural, idiomatic, correct British English (British spelling) as a real IELTS test or examiner would. Never invent non-IELTS question types, never use unnatural textbook sentences, and never contradict official IELTS rules (word limits, timings, instructions, band criteria).`;
+export const IELTS_RULE = `\n\nGLOBAL RULE (applies to every English sentence, example, passage, script, question and answer you produce): it must be authentic, official-standard IELTS material — the topics, register, vocabulary, question formats and wording found in the MOST RECENT Cambridge IELTS Academic tests (Cambridge IELTS 17–20, real tests 2022–2026) and the official IELTS band descriptors. Use natural, idiomatic, correct British English (British spelling) as a real IELTS test or examiner would. Never invent non-IELTS question types, never use unnatural textbook sentences, and never contradict official IELTS rules (word limits, timings, instructions, band criteria).`;
 
 export async function gemini(system: string, user: string, schema: unknown, temperature = 0.2, fast = false, perModelMs = 32_000, budgetMs = 100_000): Promise<Response> {
   const key = process.env.GEMINI_API_KEY!;

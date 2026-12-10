@@ -101,7 +101,7 @@ export default function FullMock() {
         <Section>
           <h2 className="m-0">🏁 Thi thử IELTS đầy đủ · như phòng thi thật</h2>
           <p className="muted small m-0">Làm liền mạch theo đúng thứ tự thi: <b>Listening → Reading → Writing</b>. Listening: 4 phần, 40 câu, <b>mỗi phần chỉ nghe 1 lần</b>, có {GAP_S} giây đọc câu hỏi trước mỗi phần. Reading: 3 bài, 40 câu, 60 phút. Writing: Task 1 + Task 2 trong 60 phút. Hết giờ tự nộp. Ra band từng kỹ năng + Overall.</p>
-          <p className="muted small m-0">💡 Muốn nghe lại nhiều lần, làm từng phần → tab <b>📝 Luyện từng phần</b>.</p>
+          <p className="muted small m-0">💡 Muốn nghe lại nhiều lần, làm từng phần → tab <b>📝 Đề IELTS</b>.</p>
         </Section>
         <section className="card">
           <h3 className="m-0">Chọn kỹ năng thi</h3>

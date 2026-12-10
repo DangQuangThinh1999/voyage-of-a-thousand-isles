@@ -1,6 +1,7 @@
 // ⏳ Việc chạy nền (AI soạn đề lâu): người học cứ đi học phần khác, xong sẽ hiện thông báo 🔔.
 // Bấm thông báo → nhảy tới đúng chỗ đề vừa tạo. Bấm ✕ (không thích đề đó) → đề chưa làm sẽ tự xoá vào ngày mai.
 import { useSyncExternalStore } from 'react';
+import { app, emit } from '../state/store';
 
 export interface Job { id: string; label: string; path: string; key: string; status: 'run' | 'done' | 'err'; msg?: string; at: number; sig?: string; hidden?: boolean; delAt?: number }
 const KEY = 'ht.jobs.v1';
@@ -35,7 +36,14 @@ export function runJob(o: { label: string; key: string }, fn: () => Promise<stri
 export const jobRunning = (key: string) => jobs.some((j) => j.key === key && j.status === 'run');
 export const jobError = (key: string) => jobs.find((j) => j.key === key && j.status === 'err' && !j.hidden)?.msg || '';
 /** Đã mở đề → ẩn thông báo, giữ dữ liệu */
-export function openJob(id: string) { const j = jobs.find((x) => x.id === id); upd(id, { hidden: true, delAt: undefined }); if (j && location.pathname + location.search !== j.path) { history.pushState(null, '', j.path); dispatchEvent(new PopStateEvent('popstate')); } }
+export function openJob(id: string) {
+  const j = jobs.find((x) => x.id === id); if (!j) return;
+  if (j.status !== 'run') upd(id, { hidden: true, delAt: undefined });
+  // Luôn mở lại trang (kể cả đang ở cùng trang nhưng khác tab con) → trang đọc đề mới từ localStorage
+  if (location.pathname + location.search !== j.path) history.pushState(null, '', j.path);
+  dispatchEvent(new PopStateEvent('popstate'));
+  app.nav++; app.scrollReq = 'top'; emit();
+}
 /** Không thích → ẩn thông báo, mai xoá đề (nếu vẫn chưa làm) */
 export function dismissJob(id: string) { const t = new Date(); t.setHours(24, 0, 0, 0); upd(id, { hidden: true, delAt: jobs.find((j) => j.id === id)?.status === 'done' ? t.getTime() : Date.now() }); }
 /** Đang ở đúng trang của đề → coi như đã xem */

@@ -272,7 +272,8 @@ TODO ideas from forumflashstudy.com (user asked "làm hết", not done yet — q
 2. 🔁 Ôn tập tập trung — one place for wrong words, grammar mistakes (`P.mist`), wrong reading answers.
 3. ✅ DONE (src/components/Library.tsx, Luyện tập → Học liệu) 📚 Học liệu A1–C2 — numbered library of grammar/vocab lessons filterable by CEFR (`src/data/levels/*` packs are still unused).
 4. Simplify nav like ForumFlash: Trang chủ · Lộ trình · Ôn tập · Học liệu · Công cụ · Lịch sử.
-5. Weeks 9–12 units (B1) still missing — same format as `src/data/units/a2.ts`, new file `src/data/units/b1.ts` (auto lazy-loaded).
+5. ✅ DONE 2026-12-10 (src/data/units/b1.ts, 12 units work…goals) Weeks 9–12 units (B1) — was missing — same format as `src/data/units/a2.ts`, new file `src/data/units/b1.ts` (auto lazy-loaded).
 
 User prefs: Vietnamese replies, reuse components/styles, UX clean (no layout shift, inline explanations), free tools only, push before quota runs out, keep token use low (Sonnet subagents for bulk content).
 - 🎧 IELTS-style AI voice (2026-12-10): `api/voice.ts` (Gemini TTS, multi-speaker Woman=Kore / Man=Charon, accent from exam, style prompt = official IELTS recording: natural pace, word stress, linking) → WAV; client `src/lib/voiceAI.ts` caches audio in Cache API (`ht-voice-v1`), falls back to browser TTS. Used for whole-script playback in Exam listening and Skills ListeningTutor (from start, normal speed). Browser fallback now prefers en-GB Natural/Neural voices. NOT verified against live Gemini yet (no key locally) — if model name 404s, update `MODELS` in api/voice.ts.
+- 🪜 Nghe theo cụm (`src/components/ListenLadder.tsx`, Luyện tập → Nghe theo cụm): ladder 3→4→5→6→8→10→12 words→sentence (P.ladder), sources 🎓 IELTS chunks (`src/data/ieltsChunks.ts`, 200 items Section 1–4 + AI extras via api/gen kind `chunks`, stored localStorage `ht.ielts.extra`) or 📗 bank words. User rule: EVERYTHING must be IELTS-standard, natural and varied.

@@ -14,6 +14,7 @@ import { celebrate } from './Celebrate';
 import { LoadBar } from './Progress';
 import { LevelPicker } from './TopicPicker';
 import { Pills, Section } from './ui';
+import { IELTS_CHUNKS } from '../data/ieltsChunks';
 import { WordsHit } from './WordsHit';
 
 const STEPS = [3, 4, 5, 6, 8, 10, 12, 99]; // 99 = cả câu
@@ -22,34 +23,38 @@ const toks = (s: string) => s.split(/\s+/).filter(Boolean);
 /** Cắt cụm N từ quanh từ mới (giữ trọn câu nếu câu ngắn hơn) */
 function chunkOf(ex: string, w: string, n: number): string {
   const t = toks(ex); if (n >= t.length) return ex;
-  const i = Math.max(0, t.findIndex((x) => x.toLowerCase().replace(/[^a-z'-]/g, '').startsWith(w.toLowerCase().slice(0, Math.max(3, w.length - 2)))));
+  const a = toks(w)[0].toLowerCase().replace(/[^a-z0-9'-]/g, ''), i = Math.max(0, t.findIndex((x) => x.toLowerCase().replace(/[^a-z0-9'-]/g, '').startsWith(a.slice(0, Math.max(3, a.length - 2)))));
   const s = Math.max(0, Math.min(t.length - n, i - Math.floor(Math.random() * Math.min(n - 1, i + 1))));
   return t.slice(s, s + n).join(' ').replace(/^[^A-Za-z0-9']+|[,;:]+$/g, '');
 }
 
-interface Item { w: BankWord; chunk: string; opts: string[] }
+/** Nguồn câu: 🎓 câu kiểu đề IELTS (Section 1–4, đáp án cần ghi, bẫy) hoặc 📗 câu ví dụ của từ mới theo mức độ */
+interface Src { full: string; vi?: string; anchor: string; w?: BankWord; sec?: number; key?: string; tip?: string }
+interface Item { s: Src; chunk: string; opts: string[] }
+const SEC_NAME = ['', 'Section 1 · hội thoại đời sống (form, số, tên, ngày)', 'Section 2 · độc thoại giới thiệu (tour, địa điểm)', 'Section 3 · thảo luận học thuật', 'Section 4 · bài giảng học thuật'];
 
 export function ListenLadder() {
   const { P } = useApp();
   const [{ cefr }, setPref] = useGenPref();
   const L = P.ladder || (P.ladder = { step: 0, best: 0 });
   const n = STEPS[L.step], [mode, setMode] = useState<'type' | 'pick'>('type'), [speed, setSpeed] = useState(1);
-  const [pool, setPool] = useState<BankWord[] | null>(null), [k, setK] = useState(0), [round, setRound] = useState<number[]>([]);
+  const [src, setSrc] = useState<'ielts' | 'words'>('ielts'), [pool, setPool] = useState<Src[] | null>(null), [k, setK] = useState(0), [round, setRound] = useState<number[]>([]);
   const [typed, setTyped] = useState(''), [picked, setPicked] = useState<number | null>(null), [checked, setChecked] = useState(false), [plays, setPlays] = useState(0), [hint, setHint] = useState(false);
   const [, setLex] = useState(0);
   useEffect(() => { loadLex().then(() => setLex(1)); }, []); // từ điển phiên âm cho từng từ trong cụm
   // từ mới theo mức độ, có câu ví dụ đủ dài, chưa học
   useEffect(() => {
     let live = true; setPool(null);
+    if (src === 'ielts') { setPool(shuffle(IELTS_CHUNKS).map((c) => ({ full: c.t, vi: c.vi, anchor: c.key, sec: c.sec, key: c.key, tip: c.tip }))); return; }
     const [a, b] = CEFR_RANGE[cefr] || CEFR_RANGE.A2;
-    bankRange(a, b).then((ws) => { if (live) setPool(shuffle(ws.filter((w) => w.ex && toks(w.ex).length >= 4 && !P.srs[w.w])).slice(0, 200)); }).catch(() => live && setPool([]));
+    bankRange(a, b).then((ws) => { if (live) setPool(shuffle(ws.filter((w) => w.ex && toks(w.ex).length >= 4 && !P.srs[w.w])).slice(0, 200).map((w) => ({ full: w.ex, vi: w.exvi, anchor: w.w, w }))); }).catch(() => live && setPool([]));
     return () => { live = false; };
-  }, [cefr]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cefr, src]); // eslint-disable-line react-hooks/exhaustive-deps
   const item: Item | null = useMemo(() => {
     if (!pool?.length) return null;
-    const w = pool[k % pool.length], chunk = chunkOf(w.ex, w.w, n);
-    const others = shuffle(pool.filter((x) => x !== w)).slice(0, 2).map((o) => chunkOf(o.ex, o.w, Math.min(n, toks(chunk).length)));
-    return { w, chunk, opts: shuffle([chunk, ...others]) };
+    const s = pool[k % pool.length], chunk = chunkOf(s.full, s.anchor, n);
+    const others = shuffle(pool.filter((x) => x !== s)).slice(0, 2).map((o) => chunkOf(o.full, o.anchor, Math.min(n, toks(chunk).length)));
+    return { s, chunk, opts: shuffle([chunk, ...others]) };
   }, [pool, k, n]);
   const role = useMemo(() => roleFor(String(k) + cefr + n), [k, cefr, n]);
   const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed); };
@@ -76,16 +81,17 @@ export function ListenLadder() {
     }
     setK(k + 1); setTyped(''); setPicked(null); setChecked(false); setPlays(0); setHint(false);
   };
-  const add = () => { const w = item.w; if (!P.srs[w.w]) { P.srs[w.w] = { b: 1, due: addDays(dayKey(), 1), f: w.f }; save(); emit(); } };
+  const add = () => { const w = item.s.w; if (w && !P.srs[w.w]) { P.srs[w.w] = { b: 1, due: addDays(dayKey(), 1), f: w.f }; save(); emit(); } };
   const ok = acc >= 0.8, inStep = round.length % ROUND || (checked ? ROUND : 0);
   return (
     <>
       <Section>
         <h3 className="m-0">🎧 Nghe theo cụm, tăng dần</h3>
-        <p className="muted small m-0">Nghe cụm ngắn trước, tai quen rồi tăng dần độ dài. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. Mỗi cụm có 1 từ mới để học.</p>
+        <p className="muted small m-0">Nghe cụm ngắn trước, tai quen rồi tăng dần độ dài. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. 🎓 Câu kiểu đề IELTS có đáp án cần ghi và bẫy hay gặp; 📗 Từ mới thì mỗi cụm có 1 từ mới.</p>
+        <div className="mt-2"><Pills id="ld-src" value={src} onChange={(v) => { setSrc(v); setK(0); setRound([]); setChecked(false); setTyped(''); setPicked(null); }} items={[['ielts', '🎓 Câu kiểu đề IELTS'], ['words', '📗 Từ mới theo mức độ']]} /></div>
         <div className="ladder">{STEPS.map((s, i) => <span key={s} className={i < L.step ? 'done' : i === L.step ? 'on' : ''}>{s === 99 ? 'Câu' : s}</span>)}</div>
         <div className="pbar-row">
-          <LevelPicker value={cefr} onChange={(c) => setPref({ cefr: c })} />
+          {src === 'words' && <LevelPicker value={cefr} onChange={(c) => setPref({ cefr: c })} />}
           <Pills id="ld-mode" value={mode} onChange={(m) => { setMode(m); setChecked(false); setPicked(null); }} items={[['type', '✍️ Chép lại'], ['pick', '🧩 Chọn cụm đúng']]} />
           <span className="ld-speed">{SPEEDS.map((x) => <button key={x} className={x === speed ? 'on' : ''} onClick={() => setSpeed(x)}>{x}×</button>)}</span>
         </div>
@@ -104,9 +110,11 @@ export function ListenLadder() {
             {sc && <div><WordsHit T={sc.T} hit={sc.hit} /></div>}
             <div className="ladder-ipa">{toks(item.chunk).map((t, i) => { const c = t.replace(/[^A-Za-z'-]/g, ''); return <span key={i}><b>{t}</b><small>{(c && wordIpa(c)) ? `/${wordIpa(c)}/` : ''}</small></span>; })}</div>
             <div><SayBoth text={item.chunk} size="xs" role={role} /> <span className="muted small">nghe lại cụm</span></div>
-            <div className="small"><span className="muted">Câu đầy đủ:</span> {item.w.ex} <SayBoth text={item.w.ex} size="xs" role={role} />{item.w.exvi && <div className="muted">🇻🇳 {item.w.exvi}</div>}</div>
-            <div className="ladder-new"><span>🆕 <b>{item.w.w}</b> <span className="ipa inline">{item.w.ipa}</span> — {firstSense(item.w.vi)}</span>
-              <button className={'btn sm ' + (P.srs[item.w.w] ? '' : 'ghost')} disabled={!!P.srs[item.w.w]} onClick={add}>{P.srs[item.w.w] ? '✓ Đang ôn' : '＋ Ôn'}</button></div>
+            <div className="small"><span className="muted">Câu đầy đủ:</span> {item.s.full} <SayBoth text={item.s.full} size="xs" role={role} />{item.s.vi && <div className="muted">🇻🇳 {item.s.vi}</div>}</div>
+            {item.s.sec && <div className="ladder-new"><span className="chip2">🎓 {SEC_NAME[item.s.sec]}</span><span>🎯 Cần ghi: <b>{item.s.key}</b></span></div>}
+            {item.s.tip && <div className="small">⚠️ <b>Bẫy IELTS:</b> {item.s.tip}</div>}
+            {item.s.w && <div className="ladder-new"><span>🆕 <b>{item.s.w.w}</b> <span className="ipa inline">{item.s.w.ipa}</span> — {firstSense(item.s.w.vi)}</span>
+              <button className={'btn sm ' + (P.srs[item.s.w.w] ? '' : 'ghost')} disabled={!!P.srs[item.s.w.w]} onClick={add}>{P.srs[item.s.w.w] ? '✓ Đang ôn' : '＋ Ôn'}</button></div>}
           </div>
         )}
         {checked && <button className="btn big glow" onClick={next}>Cụm tiếp →</button>}

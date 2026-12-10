@@ -143,7 +143,8 @@ export function speak(text: string, slow = false, role?: Role, rate?: number): P
     const rv = role ? pickRoleVoice(role) : null, v = rv ? rv.v : pickVoice(o.voice); if (v) u.voice = v;
     u.lang = v ? v.lang : role?.lang || 'en-US';
     // máy không có giọng đúng giới tính → chỉnh cao độ để nghe ra nam / nữ
-    if (role && !rv?.known) u.pitch = role.g === 'm' ? 0.75 : 1.2;
+    // không có giọng đúng giới tính: chỉnh cao độ cho câu dài; câu/cụm ngắn giữ nguyên (hạ cao độ làm méo phụ âm xát /f/ → nghe như /v/)
+    if (role && !rv?.known && text.length > 60) u.pitch = role.g === 'm' ? 0.8 : 1.15;
     u.rate = slow ? 0.55 : rate ? Math.min(2, Math.max(0.5, rate)) : o.fast ? Math.max(1, o.rate) : o.rate; // bài kiểm tra đọc nhanh hơn
     u.volume = 1;
     let done = false, started = false;

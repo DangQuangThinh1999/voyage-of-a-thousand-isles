@@ -11,7 +11,11 @@ service cloud.firestore {
     match /board/{uid} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'photo', 'words', 'xp', 'band', 'streak', 'updated'])
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'words', 'xp', 'band', 'streak', 'updated', 'card', 'sk', 'best', 'days'])
+        && (!('card' in request.resource.data) || (request.resource.data.card is string && request.resource.data.card.size() <= 12))
+        && (!('sk' in request.resource.data) || (request.resource.data.sk is map && request.resource.data.sk.size() <= 6))
+        && (!('best' in request.resource.data) || request.resource.data.best is number)
+        && (!('days' in request.resource.data) || request.resource.data.days is int)
         && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 24
         && request.resource.data.words is int && request.resource.data.words >= 0 && request.resource.data.words <= 20000
         && request.resource.data.xp is int && request.resource.data.streak is int;

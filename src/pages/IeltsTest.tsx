@@ -12,7 +12,7 @@ import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, tab, useApp } from '../state/store';
 
-import { bandOf, Chart, fetchPart, KEY0, PARTS, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
+import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, KEY0, PARTS, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
 
 /** only = chỉ hiện các phần của 1 kỹ năng (dùng trong Luyện tập → Đọc / Nghe / Viết / Nói) */
 export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {}) {
@@ -31,12 +31,15 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ part, T, ans, done, start, essay, played })); } catch { /* bỏ qua */ } }, [part, T, ans, done, start, essay, played]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(t); stopSpeaking(); }; }, []);
   const meta = PARTS.find((p) => p.k === part);
+  const au = useAudioReady(part?.startsWith('L') && T ? [T] : []);
   // Soạn đề chạy NỀN: rời trang vẫn chạy tiếp, xong có thông báo 🔔 (lib/jobs). Kết quả ghi thẳng vào localStorage.
   const gen = (k: PartKey) => {
     setPart(k); setT(null); setAns({}); setDone(false); setErr(''); setRep(null); setEssay(''); setPlayed(false); setShowModel(false); stopSpeaking();
     const m = PARTS.find((p) => p.k === k)!;
     runJob({ label: `Đề ${m.sk.replace(/^\S+\s/, '')} ${m.name}`, key: KEY }, async () => {
       const d = await fetchPart(k, P.settings.target);
+      // Bài nghe: tải luôn âm thanh ở nền → thông báo "xong" là nghe được ngay
+      if (d.script?.length) await (await import('../lib/voiceAI')).preloadVoice(d.script.map((l) => ({ text: l.text, g: l.g })), d.accent || 'British').catch(() => false);
       localStorage.setItem(KEY, JSON.stringify({ part: k, T: d, ans: {}, done: false, start: 0, essay: '', played: false }));
       return d.title;
     });
@@ -46,12 +49,13 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
     const f = (e: Event) => {
       if ((e as CustomEvent).detail !== KEY) return;
       const v = load(); setErr(jobError(KEY)); seenKey(KEY);
-      if (v?.T) { setPart(v.part); setT(v.T); setAns(v.ans || {}); setDone(!!v.done); setStart(Date.now()); setEssay(v.essay || ''); setPlayed(false); }
+      if (v?.T) { setPart(v.part); setT(v.T); setAns(v.ans || {}); setDone(!!v.done); setStart(0); setEssay(v.essay || ''); setPlayed(false); }
     };
     addEventListener('job-update', f); return () => removeEventListener('job-update', f);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (T && !start) setStart(Date.now()); seenKey(KEY); }, [T]); // eslint-disable-line react-hooks/exhaustive-deps
-  const left = meta && start ? Math.max(0, meta.min * 60 - Math.floor((now - start) / 1000)) : 0;
+  useEffect(() => { seenKey(KEY); }, [T]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Đồng hồ CHỈ chạy khi người học bấm: Nghe → bấm ▶ Nghe băng; Đọc/Viết/Nói → bấm ▶ Bắt đầu làm bài
+  const left = !meta ? 0 : !start ? meta.min * 60 : Math.max(0, meta.min * 60 - Math.floor((now - start) / 1000));
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   const qs = T?.questions || [];
   const ok = qs.filter((q) => right(q, ans[q.n])).length;
@@ -70,13 +74,13 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
       ))}
     </>
   );
-  if (busy) return <Section><h3 className="m-0">📝 {meta?.sk} {meta?.name}</h3><LoadBar label="🤖 AI đang soạn đề đúng format IELTS" est={part.startsWith('R') ? 70 : 60} />
+  if (busy) return <Section><h3 className="m-0">📝 {meta?.sk} {meta?.name}</h3><LoadBar label={part.startsWith('L') ? '🤖 AI đang soạn đề + tải âm thanh bài nghe' : '🤖 AI đang soạn đề đúng format IELTS'} est={part.startsWith('R') ? 70 : 60} />
     <p className="muted small m-0">⏳ Soạn đề mất khoảng 1 phút. <b>Bạn cứ sang phần khác học</b> — xong sẽ có thông báo 🔔 góc phải, bấm vào là mở đúng đề này.</p></Section>;
   if (!T) return <Section><p className="note">⚠️ {err}</p><div className="row gap"><button className="btn" onClick={() => gen(part)}>🔁 Thử lại</button><button className="btn ghost" onClick={() => setPart(null)}>← Chọn phần khác</button></div></Section>;
 
   const header = (
     <section className="card ie-head">
-      <div className="row between wrap"><b>{meta?.sk} · {meta?.name}</b><span className={'ie-clock' + (left < 60 && !done ? ' warn' : '')}>⏱ {done ? 'Đã nộp' : clock}</span></div>
+      <div className="row between wrap"><b>{meta?.sk} · {meta?.name}</b><span className={'ie-clock' + (start && left < 60 && !done ? ' warn' : '')}>⏱ {done ? 'Đã nộp' : start ? clock : `${meta?.min} phút · chưa bắt đầu`}</span></div>
       <h2 className="m-0">{T.title}</h2>{T.context && <p className="muted small m-0">{T.context}</p>}
       <div className="row gap wrap"><button className="btn ghost sm" onClick={() => setPart(null)}>← Chọn phần khác</button><button className="btn ghost sm" onClick={() => gen(part)}>🔁 Đề mới</button></div>
     </section>
@@ -94,19 +98,32 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
     return (
       <>
         {header}
-        <section className="card">
+        {!au.ready ? <AudioLoading s={au} /> : <section className="card">
+          {!au.ai && <p className="note small m-0">⚠️ Giọng AI chuẩn IELTS đang bận — tạm dùng giọng của máy.</p>}
           <p className="ie-instr">Practice mode: you can play the recording as many times as you like.</p>
           <p className="muted small m-0">🔁 Luyện tập: nghe lại không giới hạn. Muốn thi như thật (mỗi phần chỉ nghe 1 lần, tính band) → tab <b>🏁 Thi IELTS</b>.</p>
           <div className="row gap wrap">
-            <button className="btn glow" onClick={() => { setPlayed(true); playPart(T); }}>{played ? '🔁 Nghe lại' : '▶ Nghe băng'}</button>
+            <button className="btn glow" onClick={() => { setPlayed(true); if (!start) setStart(Date.now()); playPart(T); }}>{played ? '🔁 Nghe lại' : '▶ Nghe băng'}</button>
             <button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button>
           </div>
-        </section>
-        {questions}
+        </section>}
+        <fieldset className="ie-lock" disabled={!au.ready && !done}>
+        {questions}</fieldset>
         {done && <Transcript T={T} />}
       </>
     );
   }
+  // Đọc / Viết / Nói: chưa bấm Bắt đầu thì chưa hiện đề, chưa tính giờ (như phòng thi)
+  if (!start && !done) return (
+    <>
+      {header}
+      <Section>
+        <h3 className="m-0">⏱ Sẵn sàng làm {meta?.sk} {meta?.name}?</h3>
+        <p className="muted small m-0">Thời gian làm bài: <b>{meta?.min} phút</b>. Đồng hồ chỉ bắt đầu chạy khi bạn bấm.</p>
+        <button className="btn big glow" onClick={() => setStart(Date.now())}>▶ Bắt đầu làm bài</button>
+      </Section>
+    </>
+  );
   // 📖 Reading
   if (part.startsWith('R')) return (
     <>

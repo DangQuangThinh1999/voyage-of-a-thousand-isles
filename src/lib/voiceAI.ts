@@ -15,35 +15,78 @@ onStopSpeaking(() => { seq++; held = false; if (cur) { const a = cur; cur = null
 
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); };
 
-/** Có file đã lưu sẵn cho bài này chưa (để biết bấm nghe có phải chờ tạo giọng không) */
-export async function hasAIVoice(lines: { text: string; g: 'f' | 'm' }[], accent = ''): Promise<boolean> {
-  try { return !!(await (await caches.open(CACHE)).match(`/voice-cache/${hash(JSON.stringify([lines, accent]))}`)); } catch { return false; }
+/** Chia bài dài thành đoạn (≤ 22 lượt thoại, ≤ 2400 ký tự ~ 3 phút) để giọng AI đọc ĐỦ từng chữ, không bị cắt cuối bài */
+type Line = { text: string; g: 'f' | 'm' };
+function split(lines: Line[]): Line[][] {
+  const out: Line[][] = []; let cur: Line[] = [], n = 0;
+  for (const l of lines) {
+    if (cur.length && (cur.length >= 22 || n + l.text.length > 2400)) { out.push(cur); cur = []; n = 0; }
+    cur.push(l); n += l.text.length;
+  }
+  if (cur.length) out.push(cur);
+  return out;
 }
 
-/** Đọc cả bài bằng giọng AI. onReady gọi khi bắt đầu phát. Trả true nếu phát xong, false nếu không dùng được (để fallback). */
-export function speakScriptAI(lines: { text: string; g: 'f' | 'm' }[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> { return track(speakScriptAI0(lines, accent, onReady, rate)); }
-async function speakScriptAI0(lines: { text: string; g: 'f' | 'm' }[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> {
-  const my = ++seq, key = `/voice-cache/${hash(JSON.stringify([lines, accent]))}`;
-  let blob: Blob | null = null;
+/** Có file đã lưu sẵn cho bài này chưa (để biết bấm nghe có phải chờ tạo giọng không) */
+export async function hasAIVoice(lines: Line[], accent = ''): Promise<boolean> {
+  try { const c = await caches.open(CACHE); for (const p of split(lines)) if (!(await c.match(`/voice-cache/${hash(JSON.stringify([p, accent]))}`))) return false; return true; } catch { return false; }
+}
+
+/** Lấy file giọng của 1 đoạn (có trong Cache thì lấy luôn, không thì gọi AI rồi lưu) */
+async function fetchVoice(lines: Line[], accent: string, my: number, warn: boolean): Promise<Blob | null> {
+  const key = `/voice-cache/${hash(JSON.stringify([lines, accent]))}`;
   try {
     const c = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
     const hit = c && (await c.match(key));
-    if (hit) blob = await hit.blob();
-    else {
-      const t = setTimeout(() => { if (my === seq) dispatchEvent(new CustomEvent('ai-voice-wait')); }, 1200);
-      const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines, accent }) });
-      clearTimeout(t);
-      if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) return false;
-      blob = await r.blob();
-      if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
-    }
-  } catch { return false; }
-  if (my !== seq || !blob) return my !== seq; // đã bấm dừng trong lúc chờ: coi như xong, không fallback
+    if (hit) return await hit.blob();
+    const t = warn ? setTimeout(() => { if (my === seq) dispatchEvent(new CustomEvent('ai-voice-wait')); }, 1200) : 0;
+    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines, accent }) });
+    clearTimeout(t);
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) return null;
+    const blob = await r.blob();
+    if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
+    return blob;
+  } catch { return null; }
+}
+
+/** Phát 1 file; trả true khi phát hết (hoặc bị bấm dừng), false nếu lỗi */
+function playBlob(blob: Blob, rate: number, onReady?: () => void): Promise<boolean> {
   const url = URL.createObjectURL(blob), a = new Audio(url); cur = a; a.playbackRate = rate; held = false;
-  long = lines.length > 1 || lines.reduce((n, l) => n + l.text.length, 0) > 160;
   return new Promise((res) => {
     const end = (ok: boolean) => { URL.revokeObjectURL(url); if (cur === a) cur = null; res(ok); };
     a.onended = () => end(true); a.onerror = () => end(false); a.onpause = () => { if (!a.ended && !held) end(true); };
     a.play().then(() => onReady?.()).catch(() => end(false));
   });
+}
+
+/** Tải TRƯỚC toàn bộ âm thanh của bài (lần lượt từng đoạn, lưu Cache) → báo tiến độ; true = đủ giọng AI */
+export async function preloadVoice(lines: Line[], accent = '', onProg?: (done: number, total: number) => void): Promise<boolean> {
+  const parts = split(lines); let ok = true;
+  onProg?.(0, parts.length);
+  for (let i = 0; i < parts.length; i++) { if (!(await fetchVoice(parts[i], accent, -1, false))) { ok = false; break; } onProg?.(i + 1, parts.length); }
+  return ok;
+}
+
+export function speakScriptAI(lines: Line[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> { return track(speakScriptAI0(lines, accent, onReady, rate)); }
+/** Đọc cả bài: đoạn 1 tải xong là phát, đồng thời tải trước đoạn sau → nghe liền mạch, đủ 100% lời thoại */
+async function speakScriptAI0(lines: Line[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> {
+  const my = ++seq, parts = split(lines), got: Promise<Blob | null>[] = [];
+  long = lines.length > 1 || lines.reduce((n, l) => n + l.text.length, 0) > 160;
+  const get = (i: number) => (got[i] ??= fetchVoice(parts[i], accent, my, i === 0));
+  for (let i = 0; i < parts.length; i++) {
+    const blob = await get(i);
+    if (i + 1 < parts.length) get(i + 1); // tải trước đoạn kế tiếp
+    if (my !== seq) return true; // đã bấm dừng
+    if (!blob) {
+      if (i === 0) return false; // đoạn đầu lỗi → nơi gọi đọc cả bài bằng giọng máy
+      // đoạn giữa lỗi → đọc tiếp phần còn lại bằng giọng máy, KHÔNG bỏ sót câu nào
+      const { speakDevice } = await import('./speech');
+      for (const p of parts.slice(i)) for (const l of p) { if (my !== seq) return true; await speakDevice(l.text, l.g); }
+      return true;
+    }
+    const ok = await playBlob(blob, rate, i === 0 ? onReady : undefined);
+    if (my !== seq) return true;
+    if (!ok && i === 0) return false;
+  }
+  return true;
 }

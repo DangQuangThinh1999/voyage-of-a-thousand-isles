@@ -147,6 +147,8 @@ function speak0(text: string, slow = false, role?: Role, rate?: number): Promise
 }
 let aiSeq = 0;
 /** Đọc bằng giọng có sẵn của máy (hoặc mp3 dự phòng) */
+/** Giọng máy (không qua AI) — dùng khi giọng AI lỗi giữa bài */
+export function speakDevice(text: string, g: 'f' | 'm' = 'f'): Promise<void> { return deviceSpeak(text, false, { g, lang: 'en-GB' }); }
 function deviceSpeak(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
   if (useAudio || !TTS) return speakAudio(text, slow, role, rate);
   const busy = TTS.speaking || TTS.pending;
@@ -202,6 +204,10 @@ export function track<T>(p: Promise<T>): Promise<T> {
   return p;
 }
 export const isAudioBusy = () => busy > 0;
+/** Đang phát cả 1 bài dài (nhiều câu) → nút nguồn là nút Dừng/Pause, không khoá */
+let longMode = false;
+export const setLongMode = (b: boolean) => { longMode = b; };
+export const isLongMode = () => longMode;
 export function onAudioBusy(f: (b: boolean) => void) { busySubs.add(f); return () => { busySubs.delete(f); }; }
 export function stopSpeaking() { aiSeq++; if (TTS) TTS.cancel(); audioSeq++; if (player) { player.pause(); } stopHooks.forEach((f) => f()); }
 /** Gọi lại khi danh sách giọng đọc thay đổi */

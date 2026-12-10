@@ -20,8 +20,8 @@ export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req, 300, 0); if (bad) return bad;
   let b: { lines?: { g?: string; text?: string }[]; accent?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
-  const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 600) })).filter((l) => l.text).slice(0, 40) as { g: 'f' | 'm'; text: string }[];
-  if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 5000) return json({ error: 'bad_text' }, 400);
+  const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500) })).filter((l) => l.text).slice(0, 24) as { g: 'f' | 'm'; text: string }[];
+  if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 3000) return json({ error: 'bad_text', msg: 'Đoạn quá dài — trình duyệt tự chia nhỏ (≤22 câu, ≤2400 ký tự)' }, 400);
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
   const genders = [...new Set(lines.map((l) => l.g))], LABEL = { f: 'Woman', m: 'Man' };
   const style = `Read this aloud exactly as an official IELTS Listening test recording. Speakers have a natural ${accent} accent, speak at a natural conversational pace (not slow, not rushed), with correct word stress, natural sentence stress, connected speech and linking between words, and natural intonation. Do not add or change any words.`;

@@ -69,12 +69,17 @@ async function push() {
   } catch (e) { console.warn('Cloud push', e); }
 }
 
-export interface BoardEntry { uid: string; name: string; photo: string; words: number; xp: number; band: string; streak: number }
+export interface BoardEntry { uid: string; name: string; photo: string; words: number; xp: number; band: string; streak: number; card?: string; sk?: Record<string, number>; best?: number; days?: number }
 /** Đăng thành tích của mình lên bảng xếp hạng (chỉ khi đã đăng nhập) */
 async function publishBoard(e: Omit<BoardEntry, 'uid'>) {
   if (!st.user) return;
   const { fs, db } = st.fb;
-  await fs.setDoc(fs.doc(db, 'board', st.user.uid), { ...e, updated: fs.serverTimestamp() });
+  try { await fs.setDoc(fs.doc(db, 'board', st.user.uid), { ...e, updated: fs.serverTimestamp() }); }
+  catch {
+    // Quy tắc Firestore cũ chưa nhận thông tin thẻ profile (card, sk, best, days) → lưu phần cơ bản
+    const { name, photo, words, xp, band, streak } = e;
+    await fs.setDoc(fs.doc(db, 'board', st.user.uid), { name, photo, words, xp, band, streak, updated: fs.serverTimestamp() });
+  }
 }
 /** Top người học nhiều từ nhất */
 async function readBoard(): Promise<BoardEntry[]> {

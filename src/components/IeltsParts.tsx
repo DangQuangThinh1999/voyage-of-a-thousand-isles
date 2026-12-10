@@ -1,6 +1,10 @@
 // Bộ khung câu hỏi IELTS dùng chung: 📝 Đề IELTS (luyện từng phần) và 🏁 Thi thử đầy đủ.
 import { SpeechAnalysis } from './SpeechAnalysis';
 import { aiFetch } from '../lib/ai';
+import { onStopSpeaking, setLongMode, speak, track } from '../lib/speech';
+import { preloadVoice, speakScriptAI } from '../lib/voiceAI';
+import { useEffect, useState } from 'react';
+import { LoadBar } from './Progress';
 
 export type PartKey = 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'W1' | 'W2' | 'S';
 export interface Q { n: number; type: 'gap' | 'mcq' | 'tfng' | 'ynng' | 'match' | 'heading'; q: string; options?: string[]; answer: string; evidence?: string; why_vi: string }
@@ -24,7 +28,7 @@ export const PARTS: { k: PartKey; sk: string; name: string; info: string; min: n
   { k: 'S', sk: '🗣️ Speaking', name: 'Part 1–3', info: 'Hỏi đáp · cue card · thảo luận', min: 14 },
 ];
 /** Bảng quy đổi điểm thô /40 → band (Listening / Academic Reading, gần đúng theo Cambridge) */
-export const BAND: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [0, 0]];
+export const BAND: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [3, 2], [2, 1.5], [1, 1], [0, 0]];
 export const bandOf = (ok: number, n: number) => { const raw = Math.round((ok / Math.max(1, n)) * 40); return BAND.find(([r]) => raw >= r)![1]; };
 export const letter = (opt: string) => opt.trim().match(/^([A-Za-z]{1,4})[ .)]/)?.[1] || opt.trim();
 const nz = (s: string) => s.toLowerCase().replace(/[^a-z0-9£$€% ]+/g, ' ').replace(/\b(a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -114,7 +118,42 @@ export function Transcript({ T, title = '📜 Transcript · chạm để phân t
 }
 
 /** Phát băng 1 phần (giọng AI chuẩn IELTS, lỗi thì dùng giọng máy) */
-export async function playPart(T: Test) {
-  const ok = await (await import('../lib/voiceAI')).speakScriptAI((T.script || []).map((l) => ({ text: l.text, g: l.g })), T.accent || 'British');
-  if (!ok) { const { speak } = await import('../lib/speech'); for (const l of T.script || []) await speak(l.text, false, { g: l.g, lang: 'en-GB' }); }
+/** Cả bài là 1 lần phát (khoá nút suốt bài); bấm Dừng thì dừng hẳn, không đọc tiếp câu sau. */
+export function playPart(T: Test): Promise<void> {
+  const my = ++playSeq; setLongMode(true);
+  return track((async () => {
+    try {
+      const ok = await speakScriptAI((T.script || []).map((l) => ({ text: l.text, g: l.g })), T.accent || 'British');
+      if (!ok && my === playSeq) for (const l of T.script || []) { if (my !== playSeq) break; await speak(l.text, false, { g: l.g, lang: 'en-GB' }); }
+    } finally { if (my === playSeq) setLongMode(false); }
+  })());
+}
+let playSeq = 0;
+onStopSpeaking(() => { playSeq++; setLongMode(false); });
+
+/** Tải trước âm thanh của các phần nghe; chưa xong thì chưa cho làm bài. ai = false nếu giọng AI lỗi (dùng giọng máy) */
+export function useAudioReady(tests: (Test | undefined)[]) {
+  const [st, setSt] = useState({ ready: false, done: 0, total: 0, ai: true });
+  const key = tests.map((t) => t?.title || '').join('|');
+  useEffect(() => {
+    let live = true; const list = tests.filter((t): t is Test => !!t?.script?.length);
+    if (!list.length) { setSt({ ready: true, done: 0, total: 0, ai: true }); return; }
+    setSt({ ready: false, done: 0, total: 0, ai: true });
+    (async () => {
+      let base = 0, total = 0, ai = true;
+      for (const t of list) {
+        const ok = await preloadVoice(t.script!.map((l) => ({ text: l.text, g: l.g })), t.accent || 'British', (d, n) => { if (!live) return; if (d === 0) total += n; setSt({ ready: false, done: base + d, total, ai }); });
+        if (!ok) { ai = false; break; }
+        base = total;
+      }
+      if (live) setSt({ ready: true, done: total, total, ai });
+    })();
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return st;
+}
+
+/** Thanh tiến trình tải âm thanh */
+export function AudioLoading({ s }: { s: { done: number; total: number } }) {
+  return <section className="card"><LoadBar label={`🎧 Đang tải âm thanh bài nghe${s.total ? ` (${s.done}/${s.total} đoạn)` : ''} — tải xong mới làm bài được`} est={Math.max(8, (s.total - s.done) * 15)} pct={s.total ? Math.max(3, (s.done / s.total) * 100) : undefined} /></section>;
 }

@@ -1,6 +1,6 @@
 // 🔒 Khi đang phát âm thanh: nút vừa bấm đổi thành "🔊 Đang nghe…" và khoá (1 câu) hoặc "⏸ Pause / ▶ Play" (bài dài), các nút nghe khác tạm khoá; phát xong tự mở lại.
 // Chạy toàn trang, không cần sửa từng nút: nhận diện nút nghe theo data-act="say", class "play" hoặc nhãn (🔊 ▶ 🐢 🔁 Nghe…).
-import { isAudioBusy, onAudioBusy, stopSpeaking } from './speech';
+import { isAudioBusy, isLongMode, onAudioBusy, stopSpeaking } from './speech';
 import { canResume, isHeld, pauseAI, resumeAI } from './voiceAI';
 
 const PLAY_RE = /^\s*(🔊|▶|🐢|🔁\s*Nghe|🔎\s*Nghe|🤖\s*Giọng|🎧\s*Nghe|Nghe\b)/u;
@@ -15,6 +15,7 @@ function lockAll() {
   if (src) {
     const ic = src.classList.contains('icon');
     if (canResume()) { src.disabled = false; if (!src.classList.contains('long')) { src.classList.add('long'); src.setAttribute('data-stop', ic ? '⏸' : '⏸ Pause'); } }
+    else if (isLongMode()) { src.disabled = false; if (!src.classList.contains('stopper')) { src.classList.add('stopper'); src.classList.remove('long'); src.setAttribute('data-stop', ic ? '⏹' : '⏹ Stop'); } }
     else if (!src.classList.contains('long')) src.disabled = true;
   }
   document.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
@@ -24,7 +25,7 @@ function lockAll() {
 }
 function unlockAll() {
   locked.forEach((b) => { b.disabled = false; b.classList.remove('audio-off'); }); locked.clear();
-  if (src) { src.disabled = false; src.classList.remove('is-playing', 'is-held', 'long'); src.removeAttribute('data-stop'); src = null; }
+  if (src) { src.disabled = false; src.classList.remove('is-playing', 'is-held', 'long', 'stopper'); src.removeAttribute('data-stop'); src = null; }
   document.body.classList.remove('audio-busy');
 }
 

@@ -275,7 +275,7 @@ const units: Unit[] = [
     id: 'society', week: 12, emoji: '🤲', title: 'Society & community', vi: 'Xã hội & cộng đồng',
     words: [
       ['community', 'cộng đồng', '🏘️'], ['volunteer', 'tình nguyện viên; tình nguyện', '🙋'], ['charity', 'tổ chức từ thiện', '❤️'], ['government', 'chính phủ', '🏛️'],
-      ['crime', 'tội phạm', '🚔'], ['poverty', 'sự nghèo đói', '🥣'], ['citizen', 'công dân', '🪪'], ['neighbour', 'hàng xóm', '🏡'],
+      ['crime', 'tội phạm', '🚔'], ['poverty', 'sự nghèo đói', '🥣'], ['citizen', 'công dân', '🎴'], ['neighbour', 'hàng xóm', '🏡'],
       ['equality', 'sự bình đẳng', '⚖️'], ['election', 'cuộc bầu cử', '🗳️'], ['donate', 'quyên góp', '🎁'], ['unemployment', 'tình trạng thất nghiệp', '📉'],
       ['homeless', 'vô gia cư', '🏚️'], ['generation', 'thế hệ', '👨‍👩‍👧'], ['tax', 'thuế', '🧾'], ['elderly', 'người cao tuổi', '👵'],
     ],

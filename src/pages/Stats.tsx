@@ -1,16 +1,20 @@
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Area, AreaChart, Bar as RBar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Bar, Ring, Section } from '../components/ui';
+import { Bar, Pills, Ring, Section } from '../components/ui';
+import { useRouteParam } from '../lib/route';
 import { BANK_TOTAL } from '../data/bank';
 import { Cloud, type BoardEntry } from '../lib/cloud';
-import { bankLearned, levelNow, streakNow, type Progress } from '../lib/progress';
+import { bankLearned, streakNow, type Progress } from '../lib/progress';
 import { wordsFor } from '../lib/roadmap';
 import { addDays, dayKey } from '../lib/util';
 import { login } from '../state/actions';
 import { useApp } from '../state/store';
 import { skillStats } from './Skills';
 import { LoadBar } from '../components/Progress';
+import { Sheet } from '../components/Sheet';
+import { ProfileCard, myCard } from '../components/ProfileCard';
+import { CardShop } from '../components/CardShop';
 import { titleOf, xpLevel } from '../lib/level';
 
 type Badge = [icon: string, name: string, desc: string, ok: boolean];
@@ -88,13 +92,15 @@ function Charts({ P }: { P: Progress }) {
 }
 
 function Leaderboard({ P }: { P: Progress }) {
+  const [open, setOpen] = useState<BoardEntry | null>(null);
   const [rows, setRows] = useState<BoardEntry[] | null>(null);
   const [err, setErr] = useState('');
   const u = Cloud.user;
   useEffect(() => {
     (async () => {
       try {
-        if (u) await Cloud.publishBoard({ name: (P.nick || u.displayName || 'Bạn học').slice(0, 24), photo: u.photoURL || '', words: bankLearned(P), xp: P.xp, band: levelNow(P), streak: streakNow(P) });
+        if (u) { const c = myCard(P, (P.nick || u.displayName || 'Bạn học').slice(0, 24), u.photoURL || '', streakNow(P));
+          await Cloud.publishBoard({ name: c.name, photo: c.photo || '', words: c.words, xp: c.xp, band: c.band, streak: c.streak, card: c.card || 'none', sk: c.sk || {}, best: c.best || 0, days: c.days || 0 }); }
         setRows(await Cloud.readBoard());
       } catch (e) { setErr(String((e as Error).message || e)); }
     })();
@@ -107,10 +113,13 @@ function Leaderboard({ P }: { P: Progress }) {
         : !rows ? <LoadBar label="🏆 Đang tải bảng xếp hạng" est={3} />
           : rows.length === 0 ? <p className="muted">Chưa có ai. Bạn là người đầu tiên!</p>
             : <ol className="board">{rows.map((r, i) => (
-              <motion.li key={r.uid} className={u && r.uid === u.uid ? 'me' : ''} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }}>
+              <motion.li key={r.uid} className={(u && r.uid === u.uid ? 'me' : '') + ' clickable'} title="Bấm xem thẻ profile" onClick={() => setOpen(r)} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }}>
                 <span className="rk">{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>{r.photo ? <img src={r.photo} alt="" /> : <span className="av">⛵</span>}
                 <span className="flex-1"><b>{r.name}</b><small className="muted block">IELTS ~{r.band} · 🔥 {r.streak}</small></span><b>{r.words.toLocaleString('vi-VN')} từ</b>
               </motion.li>))}</ol>}
+      <Sheet open={!!open} onClose={() => setOpen(null)} head={<b>🎴 Thẻ của {open?.name}</b>}>
+        {open && <div className="pc-sheet"><ProfileCard d={{ ...open, band: open.band, best: open.best || undefined }} /></div>}
+      </Sheet>
     </Section>
   );
 }
@@ -119,9 +128,12 @@ function Leaderboard({ P }: { P: Progress }) {
 export default function Stats() {
   const { P } = useApp();
   const L = xpLevel(P.xp), w = bankLearned(P), bs = badges(P), got = bs.filter((b) => b[3]).length;
+  const [t, setT] = useRouteParam<'main' | 'shop'>('t', 'main');
+  const head = <div className="pagehead"><h2>🏆 Thành tựu</h2><Pills id="stats" value={t} onChange={setT} items={[['main', '🏆 Tổng quan'], ['shop', '🛒 Cửa hàng thẻ profile']]} /></div>;
+  if (t === 'shop') return <>{head}<CardShop /></>;
   return (
     <>
-      <h2>🏆 Thành tựu</h2>
+      {head}
       <Section className="hero-lv">
         <div className="flex flex-wrap items-center gap-4">
           <Ring pct={L.pct} size={110} color="#fbbf24"><div><div className="text-xs text-muted">Cấp</div><div className="text-3xl font-black">{L.lv}</div></div></Ring>

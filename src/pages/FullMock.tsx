@@ -5,11 +5,11 @@ import { CoachReport, Pills, Section } from '../components/ui';
 import { LoadBar } from '../components/Progress';
 import { TapText } from '../components/TapText';
 import { celebrate } from '../components/Celebrate';
-import { bandOf, Chart, fetchPart, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
+import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
 import { coachWriting, type CoachResult } from '../lib/coach';
 import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
-import { addXP, askConfirm, useApp } from '../state/store';
+import { addXP, app, askConfirm, save, useApp } from '../state/store';
 
 type Sk = 'L' | 'R' | 'W';
 type Stage = 'pick' | 'gen' | Sk | 'grading' | 'result';
@@ -49,11 +49,15 @@ export default function FullMock() {
       }));
       const o = read();
       if (!sel.flatMap((k) => KEYS[k]).every((k) => o.tests[k])) throw new Error(`Có phần soạn lỗi (${fail}) — mở lại để soạn tiếp phần còn thiếu`);
+      // Tải trước âm thanh 4 phần nghe → vào thi là nghe liền mạch, không phải chờ
+      const { preloadVoice } = await import('../lib/voiceAI');
+      for (const k of KEYS.L) { const t = o.tests[k]; if (sel.includes('L') && t?.script) await preloadVoice(t.script.map((l) => ({ text: l.text, g: l.g })), t.accent || 'British').catch(() => false); }
       localStorage.setItem(KEY, JSON.stringify({ ...o, stage: sel[0], t0: 0, played: false })); // t0 = 0: chờ người học bấm Bắt đầu
       return 'mock';
     });
   };
   useJobs(); const running = jobRunning(KEY);
+  const au = useAudioReady(s.stage === 'L' ? KEYS.L.map((k) => s.tests[k]) : []);
   useEffect(() => {
     const f = (e: Event) => { if (e.type === 'mock-part' || (e as CustomEvent).detail === KEY) { try { setS0({ ...NEW, ...JSON.parse(localStorage.getItem(KEY) || 'null') }); } catch { /* bỏ qua */ } setErr(jobError(KEY)); seenKey(KEY); } };
     addEventListener('job-update', f); addEventListener('mock-part', f);
@@ -63,7 +67,7 @@ export default function FullMock() {
   const next = (from: Sk) => {
     stopSpeaking(); alive.current = true;
     const i = s.sel.indexOf(from), nx = s.sel[i + 1];
-    if (nx) { set({ stage: nx, t0: Date.now() }); setPi(0); window.scrollTo({ top: 0 }); } else finish();
+    if (nx) { set({ stage: nx, t0: 0 }); setPi(0); window.scrollTo({ top: 0 }); } else finish();
   };
   const finish = async () => {
     set({ stage: 'grading' });
@@ -71,7 +75,8 @@ export default function FullMock() {
     if (s.sel.includes('W')) for (const k of KEYS.W) if (wc(s.essay[k]) >= 20) wb[k] = await coachWriting(s.essay[k]!, k === 'W1' ? 150 : 250);
     setS0((o) => ({ ...o, wb, stage: 'result' }));
   };
-  const left = s.stage === 'L' || s.stage === 'R' || s.stage === 'W' ? Math.max(0, MIN[s.stage] * 60 - Math.floor((now - s.t0) / 1000)) : 0;
+  // Đồng hồ chỉ chạy khi bấm: Listening → bấm ▶ Bắt đầu băng; Reading/Writing → bấm Bắt đầu
+  const left = s.stage === 'L' || s.stage === 'R' || s.stage === 'W' ? (!s.t0 ? MIN[s.stage] * 60 : Math.max(0, MIN[s.stage] * 60 - Math.floor((now - s.t0) / 1000))) : 0;
   // Hết giờ → tự nộp phần đó (như thi thật)
   useEffect(() => { if ((s.stage === 'R' || s.stage === 'W' || (s.stage === 'L' && s.played && gap === 0 && cur === -1)) && s.t0 && left === 0) next(s.stage); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
@@ -86,9 +91,9 @@ export default function FullMock() {
 
   const head = (k: Sk, extra?: React.ReactNode) => (
     <section className="card ie-head">
-      <div className="row between wrap"><b>🏁 Thi thử · {NAME[k]}</b><span className={'ie-clock' + (left < 300 ? ' warn' : '')}>⏱ {clock}</span></div>
+      <div className="row between wrap"><b>🏁 Thi thử · {NAME[k]}</b><span className={'ie-clock' + (s.t0 && left < 300 ? ' warn' : '')}>⏱ {s.t0 ? clock : `${MIN[k]} phút · chưa bắt đầu`}</span></div>
       {extra}
-      <div className="row gap wrap"><button className="btn sm" onClick={() => askConfirm({ icon: '📤', title: `Nộp phần ${NAME[k]}?`, msg: 'Sau khi nộp không quay lại sửa được (như thi thật).', ok: 'Nộp' }).then((y) => y && next(k))}>📤 Nộp {NAME[k]} → {s.sel[s.sel.indexOf(k) + 1] ? NAME[s.sel[s.sel.indexOf(k) + 1]] : 'xem điểm'}</button>
+      <div className="row gap wrap"><button className="btn sm" disabled={k === 'L' && !au.ready} onClick={() => askConfirm({ icon: '📤', title: `Nộp phần ${NAME[k]}?`, msg: 'Sau khi nộp không quay lại sửa được (như thi thật).', ok: 'Nộp' }).then((y) => y && next(k))}>📤 Nộp {NAME[k]} → {s.sel[s.sel.indexOf(k) + 1] ? NAME[s.sel[s.sel.indexOf(k) + 1]] : 'xem điểm'}</button>
         <button className="btn ghost sm" onClick={() => askConfirm({ icon: '✖', title: 'Bỏ bài thi thử này?', msg: 'Đề và đáp án đang làm sẽ bị xoá.', ok: 'Bỏ bài', danger: true }).then((y) => { if (y) { stopSpeaking(); setS0(NEW); } })}>✖ Bỏ bài</button></div>
     </section>
   );
@@ -124,7 +129,7 @@ export default function FullMock() {
   if (s.stage === 'grading') return <Section><h3 className="m-0">🧑‍🏫 Đang chấm bài…</h3><LoadBar label="AI chấm Writing Task 1 & 2 theo 4 tiêu chí" est={40} /></Section>;
 
   // Đề đã soạn xong nhưng chưa bắt đầu tính giờ
-  if ((s.stage === 'L' || s.stage === 'R' || s.stage === 'W') && !s.t0) return (
+  if ((s.stage === 'R' || s.stage === 'W') && !s.t0) return (
     <Section>
       <h2 className="m-0">✅ Đề thi thử đã sẵn sàng</h2>
       <p className="muted small m-0">Gồm: {s.sel.map((k) => `${NAME[k]} (${MIN[k]} phút)`).join(' → ')}. Khi bấm Bắt đầu, đồng hồ chạy như phòng thi thật.</p>
@@ -134,7 +139,7 @@ export default function FullMock() {
   // ---- 🎧 Listening: 4 phần nối tiếp, mỗi phần nghe 1 lần ----
   if (s.stage === 'L') {
     const run = async () => {
-      set({ played: true }); alive.current = true;
+      set({ played: true, t0: s.t0 || Date.now() }); alive.current = true;
       for (let i = 0; i < 4 && alive.current; i++) {
         setCur(i);
         for (let g = GAP_S; g > 0 && alive.current; g--) { setGap(g); await new Promise((r) => setTimeout(r, 1000)); }
@@ -148,17 +153,20 @@ export default function FullMock() {
       <>
         {head('L', <>
           <p className="ie-instr m-0">You will hear four recordings. You will hear each recording ONCE only. Before each part you have some time to look at the questions.</p>
-          <div className="row gap wrap">
+          {!au.ready ? <AudioLoading s={au} /> : <div className="row gap wrap">
             <button className="btn glow" disabled={s.played} onClick={run}>{!s.played ? '▶ Bắt đầu băng (không dừng được)' : playing ? (gap ? `⏳ Đọc câu hỏi Part ${cur + 1}: ${gap}s` : `🔊 Đang phát Part ${cur + 1}…`) : '🔒 Đã nghe xong (thi thật chỉ 1 lần)'}</button>
             {s.played && cur < 0 && <span className="muted small">Kiểm tra lại đáp án rồi bấm Nộp.</span>}
-          </div>
+            {!au.ai && <span className="note small">⚠️ Giọng AI bận — dùng giọng máy</span>}
+          </div>}
         </>)}
+        <fieldset className="ie-lock" disabled={!au.ready}>
         {KEYS.L.map((k, i) => (
           <div key={k} className={playing && cur === i ? 'ie-now' : ''}>
             <h3 className="m-0 mt-2">PART {i + 1}{playing && cur === i ? ' · 🔊 đang phát' : ''}</h3>
             <QGroups T={s.tests[k]!} ans={s.ans[k] || {}} setAns={(a) => setS0((o) => ({ ...o, ans: { ...o.ans, [k]: a } }))} done={false} />
           </div>
         ))}
+        </fieldset>
       </>
     );
   }
@@ -199,6 +207,7 @@ export default function FullMock() {
     const h = JSON.parse(localStorage.getItem(HIST) || '[]');
     h.unshift({ d: new Date().toLocaleDateString('vi-VN'), L: band('L') ?? undefined, R: band('R') ?? undefined, W: band('W') ?? undefined, o: overall });
     localStorage.setItem(HIST, JSON.stringify(h.slice(0, 30)));
+    if (overall > (app.P.best || 0)) { app.P.best = overall; save(); }
     addXP(20 + Math.round(overall * 5)); if (overall >= 5) celebrate(`🏆 Overall ${overall}`, { big: true });
     setS0(NEW);
   };

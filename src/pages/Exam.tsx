@@ -2,7 +2,7 @@
 // Làm hết rồi NỘP một lần → chấm trắc nghiệm theo đáp án, AI chấm Viết + Nói và viết lại trọn bài đã sửa.
 import { Dictate } from '../components/Dictate';
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AudioButton } from '../components/AudioButton';
 import { StepProgress } from '../components/Progress';
 import { Bar } from '../components/ui';
@@ -12,6 +12,7 @@ import { aiExam, bankDone, bankIdsAll, curExam, staticIds, isRight, openBankExam
 import { startQuickTest } from '../state/session';
 import { Cast } from '../components/Cast';
 import { hasAIVoice, speakScriptAI } from '../lib/voiceAI';
+import { AudioLoading, useAudioReady } from '../components/IeltsParts';
 import { SpeechAnalysis } from '../components/SpeechAnalysis';
 import { askConfirm, emit, go, goWeek, useApp } from '../state/store';
 
@@ -137,6 +138,10 @@ const strip = stripSpeaker;
 function Listening({ E, X }: { E: ExamState; X: ExamT }) {
   const [playing, setPlaying] = useState(false), [aiNote, setAiNote] = useState('');
   const left = MAX_PLAYS - E.ans.plays;
+  // Tải trước toàn bộ âm thanh, xong mới bật nút nghe + cho làm bài
+  const pre = useMemo(() => { const r = scriptRoles(X.listening.script.map((l) => l.en), X.listening.accent);
+    return { title: X.listening.title, accent: X.listening.accent, script: X.listening.script.map((l, i) => ({ who: '', g: r[i].g, text: strip(l.en) })) }; }, [X]);
+  const au = useAudioReady([pre]);
   const play = async () => {
     if (playing) { stopSpeaking(); setPlaying(false); return; }
     if (left <= 0) return;
@@ -158,10 +163,10 @@ function Listening({ E, X }: { E: ExamState; X: ExamT }) {
       <Cast lines={X.listening.script.map((l) => l.en)} accent={X.listening.accent} />
       {aiNote && <p className="small okc m-0">{aiNote}</p>}
       <p className="muted small">Giọng: {X.listening.accent}. Đọc câu hỏi trước, rồi bấm nghe. Bạn được nghe <b>tối đa {MAX_PLAYS} lần</b>; lời thoại chỉ hiện sau khi nộp bài.</p>
-      <div className="row gap wrap">
+      {!au.ready ? <AudioLoading s={au} /> : <div className="row gap wrap">
         <button className={'btn ' + (playing ? 'ghost' : '')} disabled={!playing && left <= 0} onClick={play} {...(playing ? { 'data-listen-on': 1 } : {})}>{playing ? '⏹ Dừng' : left > 0 ? `▶ Nghe (còn ${left}/${MAX_PLAYS} lượt)` : '🔒 Hết lượt nghe'}</button>
-      </div>
-      <Qs E={E} sec="listening" qs={X.listening.questions} />
+      </div>}
+      <fieldset className="ie-lock" disabled={!au.ready}><Qs E={E} sec="listening" qs={X.listening.questions} /></fieldset>
     </section>
   );
 }

@@ -42,6 +42,8 @@ export interface Progress {
   resetAt?: number;
   /** tên hiển thị trên bảng xếp hạng, số lần đã đặt/đổi tên, điểm đã tiêu (đổi tên…) */
   nick?: string; nickN?: number; spent?: number;
+  /** thẻ profile: hiệu ứng đã mua + đang dùng; best = band Overall thi thử cao nhất */
+  card?: { own: string[]; on: string }; best?: number;
   /** 🎧 Nghe theo cụm tăng dần: bậc hiện tại (chỉ số trong STEPS) + bậc cao nhất từng đạt */
   ladder?: { step: number; best: number };
   /** 📘 Cẩm nang Task 2: checklist đã nắm + ý brainstorm đã gõ */
@@ -194,6 +196,8 @@ export function mergeProgress(P: Progress, r: Progress | null | undefined): Prog
   // Tên: lấy bên đã đổi nhiều lần hơn; điểm đã tiêu không bao giờ giảm khi đồng bộ
   m.nickN = Math.max(P.nickN || 0, r.nickN || 0); m.nick = ((P.nickN || 0) >= (r.nickN || 0) ? P.nick : r.nick) || P.nick || r.nick;
   m.spent = Math.max(P.spent || 0, r.spent || 0);
+  if (P.card || r.card) m.card = { own: [...new Set([...(P.card?.own || []), ...(r.card?.own || [])])], on: P.card?.on || r.card?.on || 'none' };
+  if (P.best || r.best) m.best = Math.max(P.best || 0, r.best || 0);
   { const a = P.habits, b = r.habits; if (a || b) { const newer2 = (a?.at || 0) >= (b?.at || 0) ? a : b; const done: Record<string, string[]> = {};
     for (const src of [a?.done || {}, b?.done || {}]) for (const [k, v] of Object.entries(src)) done[k] = [...new Set([...(done[k] || []), ...v])];
     m.habits = { list: newer2?.list || [], done, at: Math.max(a?.at || 0, b?.at || 0) }; } }

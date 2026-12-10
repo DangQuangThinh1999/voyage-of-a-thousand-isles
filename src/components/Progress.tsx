@@ -23,10 +23,11 @@ export function StepProgress({ steps, step, note }: { steps: string[]; step: num
 
 /** Thanh chờ dùng chung cho MỌI chỗ đang tải: % chạy dần (chậm lại khi gần xong) + ước tính số giây còn lại.
  *  est = thời gian ước tính (giây). Không biết chính xác thời gian nên dừng ở ~95% tới khi xong thật. */
-export function LoadBar({ label = 'Đang tải', est = 5, className = '' }: { label?: string; est?: number; className?: string }) {
+/** pct = tiến độ thật (0–100) nếu biết; không có thì ước lượng theo thời gian est giây */
+export function LoadBar({ label = 'Đang tải', est = 5, className = '', pct: real }: { label?: string; est?: number; className?: string; pct?: number }) {
   const [t, setT] = useState(0);
   useEffect(() => { const s = Date.now(), id = setInterval(() => setT((Date.now() - s) / 1000), 200); return () => clearInterval(id); }, []);
-  const pct = Math.min(95, 95 * (1 - Math.exp(-t / (est * 0.55)))), left = Math.ceil(est - t);
+  const pct = real ?? Math.min(95, 95 * (1 - Math.exp(-t / (est * 0.55)))), left = Math.ceil(est - t);
   return (
     <div className={'loadbar ' + className} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
       <div className="lb-top"><span><span className="spin" /> {label}</span><b>{Math.round(pct)}%</b></div>

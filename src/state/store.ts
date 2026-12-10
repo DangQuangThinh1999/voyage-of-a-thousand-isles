@@ -68,10 +68,10 @@ export const SLUG: Partial<Record<Screen, string>> = {
 /** Tên tầng 2 (tab con) cho từng trang */
 export const SUB: Partial<Record<Screen, Record<string, [slug: string, label: string]>>> = {
   words: { learn: ['hoc-tu', '📗 Học từ'], chunk: ['hoc-theo-cum', '🧩 Học theo cụm'], mile: ['moc-100-tu', '🏁 Mốc 100 từ'] },
-  speak: { talk: ['noi-theo-chu-de', '🎤 Nói theo chủ đề'], phrases: ['mau-cau', '💬 Mẫu câu'], ielts: ['hoi-dap-giam-khao', '🧑‍🏫 Hỏi đáp giám khảo'] },
+  speak: { talk: ['noi-theo-chu-de', '🎤 Nói theo chủ đề'], phrases: ['mau-cau', '💬 Mẫu câu'], ielts: ['hoi-dap-giam-khao', '🧑‍🏫 Hỏi đáp giám khảo'], exam: ['de-speaking', '📝 Speaking đề thật'] },
   grammar: { lib: ['thu-vien', '📚 Thư viện'], analyze: ['phan-tich-cau', '🔍 Phân tích câu'], mist: ['so-loi-sai', '📒 Sổ lỗi sai'], pos: ['tu-loai', '🧩 Từ loại'] },
   ipa: { chart: ['bang-ipa', '🔤 Bảng IPA'], pairs: ['cap-am-de-nham', '👂 Cặp âm dễ nhầm'], read: ['doc-phien-am', '📖 Đọc phiên âm'], stress: ['trong-am', '🎯 Trọng âm'], homo: ['tu-dong-am', '🔁 Từ đồng âm'], clusters: ['cum-phu-am', '🧩 Cụm phụ âm'], link: ['noi-am', '🔗 Nối âm'], speech: ['phan-tich-cau-noi', '🔍 Phân tích câu nói'] },
-  journal: { write: ['viet-bai', '✍️ Viết & chấm'], guide: ['cam-nang-task-2', '📘 Cẩm nang Task 2'] },
+  journal: { write: ['viet-bai', '✍️ Viết & chấm'], guide: ['cam-nang-task-2', '📘 Cẩm nang Task 2'], exam: ['de-writing', '📝 Task 1 & 2 đề thật'] },
   skills: { ladder: ['nghe-theo-cum', '🎧 Nghe theo cụm'], lib: ['hoc-lieu', '📚 Học liệu'], news: ['doc-bao', '📰 Đọc báo mỗi ngày'], weak: ['ky-nang-yeu', '📊 Kỹ năng yếu'], read: ['doc-hieu', '📖 Đọc hiểu'], listen: ['nghe-hieu', '🎧 Nghe hiểu'] },
 };
 /** Tab con mặc định của từng trang */

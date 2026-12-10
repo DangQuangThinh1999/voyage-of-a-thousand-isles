@@ -46,7 +46,7 @@ const right = (q: Q, v?: string) => {
   if (q.type === 'tfng' || q.type === 'ynng') return v === q.answer.trim().toLowerCase();
   return v.trim().toLowerCase() === letter(q.answer).toLowerCase();
 };
-const KEY = 'ht.ielts.test.v1';
+const KEY0 = 'ht.ielts.test.v1';
 
 function Chart({ c }: { c: NonNullable<Test['chart']> }) {
   const W = 340, H = 200, P = 34, max = Math.max(1, ...c.series.flatMap((s) => s.values)) * 1.1, COL = ['#22d3ee', '#a78bfa', '#fbbf24', '#f472b6'];
@@ -76,7 +76,9 @@ function Answer({ q, g, v, set, done }: { q: Q; g?: Group; v?: string; set: (x: 
   return <select className="ans ie-sel" disabled={done} value={v || ''} onChange={(e) => set(e.target.value)}><option value="">— chọn —</option>{opts.map((o) => <option key={o} value={letter(o).toLowerCase()}>{letter(o)}</option>)}</select>;
 }
 
-export default function IeltsTest() {
+/** only = chỉ hiện các phần của 1 kỹ năng (dùng trong Luyện tập → Đọc / Nghe / Viết / Nói) */
+export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {}) {
+  const KEY = KEY0 + (only || '');
   const { P } = useApp();
   const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }, []);
   const [part, setPart] = useState<PartKey | null>(saved?.part || null), [T, setT] = useState<Test | null>(saved?.T || null), [ans, setAns] = useState<Record<number, string>>(saved?.ans || {});
@@ -105,10 +107,10 @@ export default function IeltsTest() {
   if (!part || (!T && !busy && !err)) return (
     <>
       <Section>
-        <h2 className="m-0">📝 Đề IELTS · luyện từng phần đúng format thi thật</h2>
+        <h2 className="m-0">📝 {only ? 'Luyện theo format đề IELTS thật' : 'Đề IELTS · luyện từng phần đúng format thi thật'}</h2>
         <p className="muted small m-0">Chọn 1 phần để làm. AI soạn đề mới theo đúng cấu trúc, cách đánh số câu và lời hướng dẫn của đề IELTS Academic (mỗi đề 1 lượt AI). Có đồng hồ, chấm điểm, quy đổi band, giải thích từng câu.</p>
       </Section>
-      {['🎧 Listening', '📖 Reading', '✍️ Writing', '🗣️ Speaking'].map((sk) => (
+      {['🎧 Listening', '📖 Reading', '✍️ Writing', '🗣️ Speaking'].filter((sk) => !only || PARTS.some((p) => p.sk === sk && p.k[0] === only)).map((sk) => (
         <section key={sk} className="card"><h3 className="m-0 mb-2">{sk}</h3>
           <div className="ie-parts">{PARTS.filter((p) => p.sk === sk).map((p) => <button key={p.k} className="ie-part" onClick={() => gen(p.k)}><b>{p.name}</b><small>{p.info}</small><small className="muted">⏱ {p.min} phút</small></button>)}</div>
         </section>

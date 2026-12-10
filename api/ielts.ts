@@ -53,6 +53,21 @@ export async function POST(req: Request): Promise<Response> {
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const spec = SPEC[String(b.part)]; if (!spec) return json({ error: 'bad_part' }, 400);
   const avoid = (b.avoid || []).slice(0, 8).map((x) => String(x).slice(0, 80));
-  const user = `${spec}\nĐộ khó: IELTS band mục tiêu ${String(b.band || '6.0').slice(0, 4)} (đề thật luôn có câu dễ → khó).${avoid.length ? `\nTránh chủ đề đã làm: ${avoid.join('; ')}` : ''}\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+  const vs = VAR[String(b.part)] || [''], v = vs[Math.floor(Math.random() * vs.length)];
+  const user = `${spec}${v ? `\nBIẾN THỂ DẠNG CÂU (đề thật hay đổi dạng): ${v}` : ''}\nĐộ khó: IELTS band mục tiêu ${String(b.band || '6.0').slice(0, 4)} (đề thật luôn có câu dễ → khó).${avoid.length ? `\nTránh chủ đề đã làm: ${avoid.join('; ')}` : ''}\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
   return gemini(SYS, user, SCHEMA, 0.8, false, 60_000, 120_000);
 }
+
+/** Các dạng câu hỏi chính thức khác — chọn ngẫu nhiên để luyện đủ dạng như đề Cambridge. */
+const VAR: Record<string, string[]> = {
+  L1: ['', 'Thay "Complete the form" bằng "Complete the notes below. Write ONE WORD AND/OR A NUMBER for each answer." (heading là tiêu đề ghi chú).',
+    'Thay bằng "Complete the table below. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer." (q dạng "Cột – hàng: ____").'],
+  L4: ['', 'Thay bằng 2 nhóm: "31–35" "Choose the correct letter, A, B or C." (mcq) và "36–40" "Complete the notes below. Write ONE WORD ONLY for each answer." (gap).'],
+  R1: ['', 'Thay nhóm True/False/Not Given bằng nhóm "Which paragraph contains the following information? Write the correct letter, A–[x]. NB You may use any letter more than once." (type match; options của nhóm chỉ là chữ cái các đoạn ["A","B",...]; q = thông tin cần tìm, diễn đạt lại).',
+    'Thay nhóm gap bằng "Complete the table below. Choose ONE WORD ONLY from the passage for each answer." (gap).'],
+  R2: ['', 'Thay nhóm heading bằng "Which paragraph contains the following information? Write the correct letter, A–[x]. NB You may use any letter more than once." (type match; options nhóm = chữ cái đoạn).',
+    'Thay nhóm mcq bằng "Look at the following statements and the list of researchers below. Match each statement with the correct researcher, A–E. NB You may use any letter more than once." (type match; options nhóm "A Dr ...", tên nhà nghiên cứu xuất hiện trong bài).',
+    'Thay nhóm mcq bằng "Choose TWO letters, A–E." viết thành 2 câu mcq riêng, mỗi câu 5 lựa chọn A–E giống nhau, mỗi câu 1 đáp án khác nhau.'],
+  R3: ['', 'Thay nhóm 37–40 bằng "Complete the summary using the list of words/phrases, A–I, below." (type match; options nhóm A–I; q là câu tóm tắt có ____).',
+    'Thay nhóm YES/NO/NOT GIVEN bằng "Look at the following statements and the list of people below. Match each statement with the correct person, A–D." (type match).'],
+};

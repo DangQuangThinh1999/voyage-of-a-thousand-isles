@@ -27,6 +27,9 @@ export async function guard(req: Request, perHour = 120, cost = 1): Promise<Resp
 /** model → thời điểm được thử lại (sau khi báo hết lượt / không tồn tại) */
 const COOL = new Map<string, number>();
 
+/** Luật chung cho MỌI nội dung AI tạo: người học muốn tất cả đúng chuẩn IELTS chính thức. */
+export const IELTS_RULE = `\n\nGLOBAL RULE (applies to every English sentence, example, passage, script, question and answer you produce): it must be authentic, official-standard IELTS material — the topics, register, vocabulary, question formats and wording found in Cambridge IELTS Academic tests and the official IELTS band descriptors. Use natural, idiomatic, correct British English (British spelling) as a real IELTS test or examiner would. Never invent non-IELTS question types, never use unnatural textbook sentences, and never contradict official IELTS rules (word limits, timings, instructions, band criteria).`;
+
 export async function gemini(system: string, user: string, schema: unknown, temperature = 0.2, fast = false, perModelMs = 32_000, budgetMs = 100_000): Promise<Response> {
   const key = process.env.GEMINI_API_KEY!;
   // Gói miễn phí: Flash 20 lượt/ngày/model, Flash Lite 500 lượt/ngày/model → việc thường dùng Lite trước, việc cần chất lượng (fast = false) thử Flash trước
@@ -43,7 +46,7 @@ export async function gemini(system: string, user: string, schema: unknown, temp
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
+          systemInstruction: { parts: [{ text: system + IELTS_RULE }] },
           contents: [{ role: 'user', parts: [{ text: user }] }],
           generationConfig: { temperature, responseMimeType: 'application/json', responseSchema: schema },
         }),

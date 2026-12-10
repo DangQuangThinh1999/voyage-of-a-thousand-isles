@@ -18,6 +18,10 @@ import { Library } from '../components/Library';
 import { hasAIVoice, speakScriptAI } from '../lib/voiceAI';
 import { ListenLadder } from '../components/ListenLadder';
 import { SpeechAnalysis } from '../components/SpeechAnalysis';
+import { lazy, Suspense } from 'react';
+import { LoadBar } from '../components/Progress';
+import { Pills } from '../components/ui';
+const IeltsTest = lazy(() => import('./IeltsTest'));
 import { addXP, app, go, save, tab as goTab, useApp } from '../state/store';
 
 export const SKILLS: [key: string, icon: string, name: string, color: string][] = [
@@ -190,7 +194,7 @@ export function Skills() {
   const { P } = useApp();
   const [tab, setTab] = useRouteParam<'ladder' | 'lib' | 'news' | 'weak' | 'read' | 'listen'>('t', 'weak');
   const sets = SETS();
-  const [ai, setAi] = useState<GenItem | null>(null), [{ src }] = useGenPref();
+  const [ai, setAi] = useState<GenItem | null>(null), [{ src }] = useGenPref(), [fmt, setFmt] = useState<'exam' | 'drill'>('exam');
   const [si, setSi] = useRouteNum('s', 0);
   const st = skillStats(P), tried = st.filter((s) => s.n >= 5).sort((a, b) => a.acc - b.acc), weak = tried[0];
   const ACTION: Record<string, [string, () => void]> = {
@@ -232,7 +236,9 @@ export function Skills() {
       {tab === 'news' && <DailyReading />}
       {tab === 'lib' && <Library />}
       {tab === 'ladder' && <ListenLadder />}
-      {(tab === 'read' || tab === 'listen') && (
+      {(tab === 'read' || tab === 'listen') && <Pills id="sk-fmt" value={fmt} onChange={setFmt} items={[['exam', '📝 Theo format đề IELTS thật'], ['drill', '🎧 Luyện từng câu (chậm, lặp lại)']]} />}
+      {(tab === 'read' || tab === 'listen') && fmt === 'exam' && <Suspense fallback={<LoadBar label="Đang mở" est={1} />}><IeltsTest only={tab === 'read' ? 'R' : 'L'} /></Suspense>}
+      {(tab === 'read' || tab === 'listen') && fmt === 'drill' && (
         <>
           {src === 'ai' && <GenBar kind={tab === 'read' ? 'reading' : 'listening'} onItem={setAi} />}
           {src === 'lib' && <Section>

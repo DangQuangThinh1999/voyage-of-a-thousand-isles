@@ -186,13 +186,29 @@ function TypeHint({ q }: { q: ExamQ }) {
   return <div className="muted small">🔢 {words.map((w) => w.length).join(' + ')} chữ cái{words.length > 1 ? ` (${words.length} từ)` : ''} · <span className="mono">{words.map((w) => '_ '.repeat(w.length).trim()).join('   ')}</span>{edge && <> · 🔊 âm đầu/cuối: <b>{edge}</b></>}</div>;
 }
 
+/** Dòng "Questions x–y" + lời dặn đúng nguyên văn đề IELTS cho từng nhóm câu cùng dạng */
+function officialHead(sec: SecKey, qs: ExamQ[], i: number): [string, string] {
+  let j = i; while (j + 1 < qs.length && qs[j + 1].type === qs[i].type) j++;
+  const q = qs[i], rng = i === j ? `Question ${i + 1}` : `Questions ${i + 1}–${j + 1}`;
+  if (q.type === 'type') {
+    const max = Math.max(1, ...qs.slice(i, j + 1).map((x) => x.answer_text.split('|')[0].trim().split(/\s+/).length));
+    const lim = max === 1 ? 'ONE WORD ONLY' : max === 2 ? 'NO MORE THAN TWO WORDS' : 'NO MORE THAN THREE WORDS';
+    return [rng, sec === 'listening' ? `Complete the notes below. Write ${lim} AND/OR A NUMBER for each answer.` : `Complete the sentences below. Choose ${lim} from the passage for each answer.`];
+  }
+  if (q.type === 'tfng') return [rng, 'Do the following statements agree with the information given in the passage? Write TRUE if the statement agrees with the information, FALSE if the statement contradicts the information, NOT GIVEN if there is no information on this.'];
+  const L = 'ABCDEFG'.slice(0, Math.max(2, q.options.length)).split('');
+  return [rng, `Choose the correct letter, ${L.slice(0, -1).join(', ')} or ${L[L.length - 1]}.`];
+}
+
 function Qs({ E, sec, qs, review }: { E: ExamState; sec: SecKey; qs: ExamQ[]; review?: boolean }) {
   return (
     <ol className="exam-qs">
       {qs.map((q, i) => {
         const k = qid(sec, i), v = E.ans.q[k], ok = review && isRight(q, v);
+        const head = sec !== 'vocab' && (i === 0 || qs[i - 1].type !== q.type) ? officialHead(sec, qs, i) : null;
         return (
           <li key={k} className={review ? (ok ? 'ok' : 'no') : ''}>
+            {head && <div className="ie-instr"><b>{head[0]}</b><br /><i>{head[1]}</i></div>}
             <div className="q">{q.q}</div>
             {review && q.q_vi && <details className="qvi"><summary>🇻🇳 Xem dịch câu hỏi</summary>{q.q_vi}</details>}
             {q.type === 'type' ? (
@@ -229,11 +245,13 @@ function Writing({ E, X }: { E: ExamState; X: ExamT }) {
   return (
     <section className="card">
       <h3 className="m-0">✍️ Viết</h3>
+      <p className="ie-instr"><i>You should spend about {X.writing.minWords >= 250 ? 40 : X.writing.minWords >= 150 ? 20 : 15} minutes on this task.</i></p>
       <p className="exam-task">{X.writing.task}</p>
       <p className="muted small">{X.writing.vi}</p>
       <details><summary className="muted small">💡 Gợi ý ý tưởng</summary><ul className="small">{X.writing.ideas.map((x, i) => <li key={i}>{x}</li>)}</ul></details>
       <textarea className="inp exam-text" rows={10} value={E.ans.writing} placeholder="Viết bài của bạn ở đây…" spellCheck={false}
         onChange={(e) => { E.ans.writing = e.target.value; saveAns(); emit(); }} />
+      {!/write at least/i.test(X.writing.task) && <p className="ie-instr"><i>Write at least {X.writing.minWords} words.</i></p>}
       <Dictate value={E.ans.writing} onChange={(v) => { E.ans.writing = v; saveAns(); emit(); }} />
       <div className="row between small"><span className={n >= X.writing.minWords ? 'okc' : 'muted'}>{n}/{X.writing.minWords} từ</span><span className="muted">Bài mẫu + bài sửa hoàn chỉnh hiện sau khi nộp</span></div>
       <Bar pct={Math.min(100, (n / X.writing.minWords) * 100)} h={6} />
@@ -272,7 +290,8 @@ function SpeakQ({ E, i, part, q, vi, points, long }: { E: ExamState; i: number; 
     <div className="speakq">
       <div className="row gap"><span className="chip2">{part}</span><b className="flex-1">{q}</b><AudioButton text={q} className="icon xs" /></div>
       <div className="muted small">{vi}</div>
-      {points && <ul className="small m-0">{points.map((p, j) => <li key={j}>{p}</li>)}</ul>}
+      {points && <p className="ie-instr small">You will have to talk about the topic for one to two minutes. You have one minute to think about what you are going to say. You can make some notes to help you if you wish.</p>}
+      {points && <><b className="small">You should say:</b><ul className="small m-0">{points.filter((p) => !/^you should say/i.test(p)).map((p, j) => <li key={j}>{p}</li>)}</ul></>}
       <div className="row gap wrap mt-1">
         {SR && <button className={'btn sm ' + (busy ? 'rec' : '')} disabled={!busy && left <= 0} onClick={rec}>{busy ? '⏹ Dừng' : left > 0 ? `🎤 Ghi âm câu trả lời (còn ${left}/${MAX_TRIES} lần)` : '🔒 Hết lượt ghi âm'}</button>}
         {busy && <span className="muted small">🔴 {live || 'Đang nghe…'}</span>}

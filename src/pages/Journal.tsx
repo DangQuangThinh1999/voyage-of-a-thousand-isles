@@ -1,5 +1,7 @@
 import { Dictate } from '../components/Dictate';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { LoadBar } from '../components/Progress';
+const IeltsTest = lazy(() => import('./IeltsTest'));
 import { Dropdown } from '../components/Dropdown';
 import { JOURNAL_PROMPTS, LEVELS, UNITS } from '../data';
 import { AudioButton } from '../components/AudioButton';
@@ -21,8 +23,9 @@ import { addXP, app, useApp } from '../state/store';
 
 /** Viết: nhật ký hằng ngày hoặc đề IELTS, máy chấm 4 tiêu chí + sửa lỗi, lưu bài, chép để nhờ sửa */
 export function Journal() {
-  const [t] = useRouteParam<'write' | 'guide'>('t', 'write');
+  const [t] = useRouteParam<'write' | 'guide' | 'exam'>('t', 'write');
   if (t === 'guide') return <><PracticeBar /><Task2Guide /></>;
+  if (t === 'exam') return <><PracticeBar /><Suspense fallback={<LoadBar label="Đang mở" est={1} />}><IeltsTest only="W" /></Suspense></>;
   return <JournalWrite />;
 }
 function JournalWrite() {

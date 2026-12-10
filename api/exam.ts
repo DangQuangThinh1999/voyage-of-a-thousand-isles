@@ -37,9 +37,9 @@ const SPEC: Record<string, { rule: string; schema: unknown }> = {
   lr: {
     rule: `Soạn 2 phần:
 1) listening: bài NGHE kiểu IELTS (hội thoại 2 người hoặc độc thoại), accent ghi quốc gia giọng nói (vd "British", "Australian"). script: mảng câu, mỗi câu bắt đầu bằng tên người nói "Tên: ..." nếu là hội thoại, kèm dịch vi. Độ dài: A1 8–10 câu; A2 10–12; B1 12–16; B2+ 16–22.
-   questions: 6 câu trộn: 2–3 "type" (điền từ nghe được: số, giờ, giá tiền, ngày tháng, từ khoá thông dụng — KHÔNG phải tên người; q có ____), còn lại "mcq"/"tfng". evidence là câu trong script. KHÔNG hỏi về giới tính người nói (vd "the woman / the man"); gọi người nói bằng TÊN.
+   questions: 6 câu trộn: 2–3 "type" (điền từ nghe được: số, giờ, giá tiền, ngày tháng, từ khoá thông dụng — KHÔNG phải tên người; q có ____), còn lại "mcq" (Listening IELTS thật KHÔNG có True/False/Not Given — không dùng "tfng" ở phần nghe). Xếp các câu CÙNG DẠNG liền nhau (vd 3 câu type rồi 3 câu mcq) và theo thứ tự xuất hiện trong script, như đề thật. Đáp án "type" tối đa 2 từ và/hoặc 1 số. evidence là câu trong script. KHÔNG hỏi về giới tính người nói (vd "the woman / the man"); gọi người nói bằng TÊN.
 2) reading: bài ĐỌC kiểu IELTS (bài báo, quảng cáo, email, bài khoa học phổ thông tuỳ trình độ), source mô tả nguồn/kiểu bài và quốc gia. passage: mảng câu kèm dịch. Độ dài: A1 7–9 câu; A2 9–12; B1 12–16; B2+ 16–24.
-   questions: 7 câu trộn "mcq", "tfng" (có ít nhất 1 Not Given) và 1–2 "type" (điền từ trong bài, q có ____). evidence là câu nguyên văn trong bài.
+   questions: 7 câu trộn "mcq", "tfng" (có ít nhất 1 Not Given) và 1–2 "type" (điền từ trong bài, q có ____, đáp án tối đa 2 từ lấy nguyên văn từ bài). Xếp các câu CÙNG DẠNG liền nhau (nhóm mcq, nhóm tfng, nhóm type) như đề thật; tfng có options đúng ["TRUE","FALSE","NOT GIVEN"]. evidence là câu nguyên văn trong bài.
 ${QRULE}`,
     schema: { type: 'OBJECT', properties: {
       listening: { type: 'OBJECT', properties: { title: { type: 'STRING' }, accent: { type: 'STRING' }, script: SENT, questions: { type: 'ARRAY', items: Q } }, required: ['title', 'accent', 'script', 'questions'] },
@@ -58,7 +58,7 @@ ${QRULE}`,
   },
   ws: {
     rule: `Soạn phần VIẾT và NÓI, kèm bài mẫu (bài mẫu sẽ chỉ hiện sau khi nộp bài):
-1) writing: đề viết đúng trình độ (A1–A2: đoạn/email ngắn đời thường 50–100 từ; B1: thư hoặc đoạn 120–150 từ; B2+: IELTS Task 2 250 từ). task (tiếng Anh), vi (dịch), minWords, ideas (4 gợi ý ý tưởng tiếng Việt, ngắn), model (bài mẫu đúng trình độ mục tiêu, đủ số từ, dùng nhiều từ đã học), model_vi (dịch bài mẫu).
+1) writing: đề viết theo đúng format đề IELTS chính thức, độ dài theo trình độ (A1–A2: đề kiểu IELTS General Task 1 — thư ngắn 80–100 từ, có 3 gạch đầu dòng; B1: IELTS Task 1 — 150 từ; B2+: IELTS Task 2 — 250 từ, kết bằng "Give reasons for your answer and include any relevant examples from your own knowledge or experience."). task (tiếng Anh), vi (dịch), minWords, ideas (4 gợi ý ý tưởng tiếng Việt, ngắn), model (bài mẫu đúng trình độ mục tiêu, đủ số từ, dùng nhiều từ đã học), model_vi (dịch bài mẫu).
 2) speaking: part1 3 câu hỏi ngắn về bản thân; part2: cue "Describe ..." + 3–4 points "You should say"; part3 2 câu thảo luận (A1–A2: câu hỏi đơn giản hơn). Mỗi câu có vi. model: câu trả lời mẫu cho part2 đúng trình độ mục tiêu (A1–A2: 5–7 câu; B1+: 1–2 phút nói).`,
     schema: { type: 'OBJECT', properties: {
       writing: { type: 'OBJECT', properties: { task: { type: 'STRING' }, vi: { type: 'STRING' }, minWords: { type: 'INTEGER' }, ideas: { type: 'ARRAY', items: { type: 'STRING' } }, model: { type: 'STRING' }, model_vi: { type: 'STRING' } }, required: ['task', 'vi', 'minWords', 'ideas', 'model', 'model_vi'] },

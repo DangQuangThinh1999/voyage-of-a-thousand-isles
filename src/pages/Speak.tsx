@@ -1,5 +1,7 @@
 import { aiFetch } from '../lib/ai';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { LoadBar } from '../components/Progress';
+const IeltsTest = lazy(() => import('./IeltsTest'));
 import { useRouteNum, useRouteParam } from '../lib/route';
 import { Dropdown } from '../components/Dropdown';
 import { AudioButton, SayBoth } from '../components/AudioButton';
@@ -173,15 +175,15 @@ function IeltsSpeaking() {
 
 /** Tab Giao tiếp: mẫu câu theo tình huống + luyện nói IELTS có chấm */
 export function Speak() {
-  const [tab, setTab] = useRouteParam<'talk' | 'phrases' | 'ielts'>('t', 'talk');
+  const [tab, setTab] = useRouteParam<'talk' | 'phrases' | 'ielts' | 'exam'>('t', 'talk');
   return (
     <>
       <PracticeBar />
       <div className="pagehead">
         <h2>🗣️ Giao tiếp & Speaking</h2>
-        <Pills id="speak" value={tab} onChange={setTab} items={[['talk', '🎤 Nói theo chủ đề'], ['phrases', '💬 Mẫu câu giao tiếp'], ['ielts', '🧑‍🏫 Hỏi đáp với giám khảo']]} />
+        <Pills id="speak" value={tab} onChange={setTab} items={[['talk', '🎤 Nói theo chủ đề'], ['phrases', '💬 Mẫu câu giao tiếp'], ['ielts', '🧑‍🏫 Hỏi đáp với giám khảo'], ['exam', '📝 Speaking đề thật (Part 1-2-3)']]} />
       </div>
-      {tab === 'talk' ? <TopicTalk /> : tab === 'phrases' ? <Phrases /> : <IeltsSpeaking />}
+      {tab === 'talk' ? <TopicTalk /> : tab === 'phrases' ? <Phrases /> : tab === 'exam' ? <Suspense fallback={<LoadBar label="Đang mở" est={1} />}><IeltsTest only="S" /></Suspense> : <IeltsSpeaking />}
     </>
   );
 }

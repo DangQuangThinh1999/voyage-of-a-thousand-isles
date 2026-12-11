@@ -43,21 +43,37 @@ export async function hasAIVoice(lines: Line[], accent = ''): Promise<boolean> {
 let lastErr = '';
 /** Lý do lần gần nhất giọng AI lỗi (để hiện cho người dùng / báo lỗi) */
 export const voiceErr = () => lastErr;
-/** Lấy file giọng của 1 đoạn (có trong Cache thì lấy luôn, không thì gọi AI rồi lưu) */
-async function fetchVoice(lines: Line[], accent: string, my: number, warn: boolean): Promise<Blob | null> {
+// Đã tải 1 lần là giữ luôn: bộ nhớ RAM (phát lại tức thì) → Cache API (còn sau khi tải lại trang) → mới gọi AI.
+// Đang tải dở mà bấm lại → dùng chung lượt tải đó. AI lỗi → nhớ lỗi, không gọi lại ngay (dùng giọng máy luôn, khỏi chờ).
+const mem = new Map<string, Blob>(), inflight = new Map<string, Promise<Blob | null>>(), failed = new Map<string, number>();
+let coolUntil = 0; // AI quá tải / hết lượt → tạm nghỉ gọi AI một lúc
+const keep = (k: string, b: Blob) => { mem.delete(k); mem.set(k, b); if (mem.size > 80) mem.delete(mem.keys().next().value!); };
+/** Lấy file giọng của 1 đoạn (có sẵn thì lấy luôn, chưa có thì gọi AI 1 lần rồi lưu) */
+function fetchVoice(lines: Line[], accent: string, my: number, warn: boolean): Promise<Blob | null> {
   const key = `/voice-cache/${hash(JSON.stringify([lines, accent]))}`;
+  const m = mem.get(key); if (m) return Promise.resolve(m);
+  const run = inflight.get(key); if (run) return run;
+  const p = fetchVoice0(key, lines, accent, my, warn).then((b) => { inflight.delete(key); if (b) keep(key, b); return b; });
+  inflight.set(key, p); return p;
+}
+async function fetchVoice0(key: string, lines: Line[], accent: string, my: number, warn: boolean): Promise<Blob | null> {
   try {
     const c = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
     const hit = c && (await c.match(key));
     if (hit) return await hit.blob();
+    const now = Date.now();
+    if (now < coolUntil || now - (failed.get(key) || 0) < 10 * 60e3) return null; // vừa lỗi → khỏi gọi lại, dùng giọng máy ngay
     const t = warn ? setTimeout(() => { if (my === seq) dispatchEvent(new CustomEvent('ai-voice-wait')); }, 1200) : 0;
-    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: lines.map((l) => ({ ...l, text: ieltsSay(l.text) })), accent }) });
-    clearTimeout(t);
-    if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) { const d = await r.json().catch(() => ({})); lastErr = `${r.status} ${d.error || ''}${d.detail ? ' · ' + d.detail : ''}`.trim(); return null; }
+    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: lines.map((l) => ({ ...l, text: ieltsSay(l.text) })), accent }) }).finally(() => clearTimeout(t));
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) {
+      const d = await r.json().catch(() => ({})); lastErr = `${r.status} ${d.error || ''}${d.detail ? ' · ' + d.detail : ''}`.trim();
+      failed.set(key, Date.now()); if ([401, 403, 429].includes(r.status) || r.status >= 500) coolUntil = Date.now() + 2 * 60e3;
+      return null;
+    }
     const blob = await r.blob();
     if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
     return blob;
-  } catch { return null; }
+  } catch { failed.set(key, Date.now()); return null; }
 }
 
 /** Phát 1 file; trả true khi phát hết (hoặc bị bấm dừng), false nếu lỗi */

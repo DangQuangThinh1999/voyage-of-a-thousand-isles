@@ -70,6 +70,7 @@ export function Admin() {
         <Bar pct={(d.usedAll / d.totalFree) * 100} h={8} color={d.usedAll / d.totalFree > 0.8 ? 'var(--bad)' : 'var(--pri)'} />
         <p className="muted small m-0">Tổng miễn phí ≈ {d.totalFree} lượt/ngày (Flash 2×20 + Flash Lite 2×500). Ngày {d.day} theo giờ Google (đặt lại lúc 15 giờ VN). Admin hôm nay đã dùng {d.used} lượt. Người {d.idleDays} ngày không dùng tự bị xoá, lượt dồn về admin.</p>
       </section>
+      <VoiceCheck />
       <ExamStock />
       <section className="card">
         <h3 className="m-0">👥 Người học</h3>
@@ -120,6 +121,32 @@ function ExamStock() {
           <b>{g.label}</b><span>{t} đề</span>
           <button className="btn ghost sm" disabled={!!busy} onClick={() => one(g).then(() => setBusy(''))}>+1</button>
         </div>); })}</div>
+    </section>
+  );
+}
+
+/** 🎙️ Kiểm tra giọng đọc chuẩn IELTS: đã cấu hình Gemini / Azure chưa, bấm thử từng giọng (hiện lỗi nếu có) */
+function VoiceCheck() {
+  const [st, setSt] = useState<{ gemini: boolean; azure: boolean; region: string; geminiResting: boolean } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState('');
+  useEffect(() => { fetch('/api/voice').then((r) => r.json()).then(setSt).catch(() => setMsg('⚠️ Không gọi được /api/voice')); }, []);
+  const test = async (engine: 'gemini' | 'azure') => {
+    setBusy(engine); setMsg('');
+    const t0 = Date.now();
+    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine, accent: 'British', lines: [{ g: 'f', text: 'Good morning. Could I book a double room for three nights, please?' }, { g: 'm', text: "Certainly. That's fifty-five pounds per night, including breakfast." }] }) });
+    if (r.ok && (r.headers.get('content-type') || '').includes('audio')) {
+      setMsg(`✅ ${engine === 'azure' ? 'Azure' : 'Gemini'} chạy tốt (${((Date.now() - t0) / 1000).toFixed(1)} giây) — đang phát thử`);
+      const a = new Audio(URL.createObjectURL(await r.blob())); await a.play().catch(() => {});
+    } else { const d = await r.json().catch(() => ({})); setMsg(`❌ ${engine === 'azure' ? 'Azure' : 'Gemini'} lỗi: ${r.status} ${d.error || ''} ${d.detail || ''}`); }
+    setBusy('');
+  };
+  const yes = (b?: boolean) => (b ? '✅ đã cấu hình' : '❌ chưa cấu hình');
+  return (
+    <section className="card">
+      <h3 className="m-0">🎙️ Giọng đọc chuẩn IELTS</h3>
+      {!st ? <p className="muted small">Đang kiểm tra…</p> : <p className="small m-0">Azure Speech (giọng chính): {yes(st.azure)}{st.region ? ` · vùng ${st.region}` : ''}<br />Gemini TTS (dự phòng): {yes(st.gemini)}{st.geminiResting ? ' · ⏸ đang tạm nghỉ (vừa hết lượt)' : ''}</p>}
+      <p className="muted small">Thứ tự: Azure trước (đọc đúng từng chữ, giọng vùng chuẩn như băng IELTS) → lỗi / hết lượt tháng thì Gemini → cả hai lỗi mới dùng giọng máy.</p>
+      <div className="row gap wrap"><button className="btn sm" disabled={!!busy} onClick={() => test('gemini')}>{busy === 'gemini' ? '⏳ Đang thử…' : '▶ Thử Gemini'}</button><button className="btn sm" disabled={!!busy} onClick={() => test('azure')}>{busy === 'azure' ? '⏳ Đang thử…' : '▶ Thử Azure'}</button></div>
+      {msg && <p className="small mt-1 m-0">{msg}</p>}
     </section>
   );
 }

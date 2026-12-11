@@ -71,7 +71,7 @@ async function fetchVoice0(key: string, lines: Line[], accent: string, my: numbe
       return null;
     }
     const blob = await r.blob();
-    if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
+    if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/wav' } })).catch(() => {});
     return blob;
   } catch { failed.set(key, Date.now()); return null; }
 }

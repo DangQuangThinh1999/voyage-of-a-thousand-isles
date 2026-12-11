@@ -129,29 +129,26 @@ function ExamStock() {
 const ENG: Record<string, string> = { elevenlabs: 'ElevenLabs', deepgram: 'Deepgram Aura', cartesia: 'Cartesia Sonic', gemini: 'Gemini TTS', kokoro: 'Kokoro (chạy trên máy)' };
 const SAMPLE = [{ g: 'f' as const, text: 'Good morning. Could I book a double room for three nights, please? My surname is Lasttiel, L-A-S-T-T-I-E-L.' }, { g: 'm' as const, text: "Certainly. That's fifty-five pounds per night, including breakfast. Your reference number is 07946 382 115." }];
 function VoiceCheck() {
-  const [st, setSt] = useState<{ engines: { id: string; on: boolean; resting: boolean }[] } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState('');
+  const [st, setSt] = useState<{ engines: { id: string; on: boolean; resting: boolean }[] } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { fetch('/api/voice').then((r) => r.json()).then(setSt).catch(() => setMsg('⚠️ Không gọi được /api/voice')); }, []);
-  const play = (b: Blob) => new Audio(URL.createObjectURL(b)).play().catch(() => {});
-  const test = async (engine: string) => {
-    setBusy(engine); setMsg(''); const t0 = Date.now(), name = ENG[engine];
+  // Nghe thử đúng như người học: app tự chọn giọng chuẩn IELTS nhất còn lượt, hết thì tự chuyển giọng sau
+  const test = async () => {
+    setBusy(true); setMsg(''); const t0 = Date.now();
     const { ieltsSay } = await import('../lib/speech');
     const lines = SAMPLE.map((l) => ({ ...l, text: ieltsSay(l.text) }));
-    if (engine === 'kokoro') {
-      const { kokoroSay, kokoroErr } = await import('../lib/kokoro'); const b = await kokoroSay(lines, 'British');
-      setMsg(b ? `✅ ${name} chạy tốt (${((Date.now() - t0) / 1000).toFixed(1)} giây) — đang phát thử` : `❌ ${name} lỗi: ${kokoroErr}`); if (b) play(b);
-    } else {
-      const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine, accent: 'British', lines }) });
-      if (r.ok && (r.headers.get('content-type') || '').includes('audio')) { setMsg(`✅ ${name} chạy tốt (${((Date.now() - t0) / 1000).toFixed(1)} giây) — đang phát thử`); play(await r.blob()); }
-      else { const d = await r.json().catch(() => ({})); setMsg(`❌ ${name} lỗi: ${r.status} ${d.error || ''} ${d.detail || ''}`); }
-    }
-    setBusy('');
+    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accent: 'British', lines }) });
+    if (r.ok && (r.headers.get('content-type') || '').includes('audio')) {
+      setMsg(`✅ Đang dùng: ${ENG[r.headers.get('x-voice-engine') || ''] || 'giọng AI'} (${((Date.now() - t0) / 1000).toFixed(1)} giây) — đang phát thử`);
+      new Audio(URL.createObjectURL(await r.blob())).play().catch(() => {});
+    } else { const d = await r.json().catch(() => ({})); setMsg(`❌ Các giọng trên server đều lỗi (người học sẽ nghe Kokoro trên máy): ${r.status} ${d.detail || d.error || ''}`); }
+    setBusy(false);
   };
   return (
     <section className="card">
       <h3 className="m-0">🎙️ Giọng đọc chuẩn IELTS</h3>
-      {!st ? <p className="muted small">Đang kiểm tra…</p> : <ol className="small m-0">{st.engines.map((e) => <li key={e.id}><b>{ENG[e.id]}</b>: {e.on ? '✅ đã cấu hình' : '❌ chưa có khoá'}{e.resting ? ' · ⏸ đang nghỉ (vừa hết lượt / lỗi)' : ''}</li>)}</ol>}
-      <p className="muted small">Mọi bài nghe: thử lần lượt theo thứ tự trên (giống băng IELTS nhất trước), giọng nào hết lượt / lỗi thì tự chuyển giọng sau → Kokoro (trên máy) → giọng máy. Câu mẫu có đánh vần "double T" và số điện thoại để nghe thử độ chuẩn.</p>
-      <div className="row gap wrap">{[...(st?.engines.map((e) => e.id) || []), 'kokoro'].map((e) => <button key={e} className="btn sm" disabled={!!busy} onClick={() => test(e)}>{busy === e ? '⏳ Đang thử…' : `▶ ${ENG[e]}`}</button>)}</div>
+      <p className="muted small">Người học không phải chọn gì: app tự dùng giọng chuẩn IELTS nhất còn lượt theo thứ tự dưới, hết lượt / lỗi thì tự chuyển giọng sau (rồi Kokoro trên máy → giọng máy). Bài nào đã tải thì lưu lại, nghe lại không tải nữa.</p>
+      {!st ? <p className="muted small">Đang kiểm tra…</p> : <ol className="small m-0">{st.engines.map((e) => <li key={e.id}><b>{ENG[e.id]}</b>: {e.on ? (e.resting ? '⏸ tạm nghỉ (vừa hết lượt / lỗi)' : '✅ sẵn sàng') : '— chưa có khoá'}</li>)}</ol>}
+      <div className="row gap wrap mt-1"><button className="btn sm" disabled={busy} onClick={test}>{busy ? '⏳ Đang thử…' : '▶ Nghe thử (như người học)'}</button></div>
       {msg && <p className="small mt-1 m-0">{msg}</p>}
     </section>
   );

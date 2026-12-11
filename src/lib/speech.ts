@@ -138,14 +138,23 @@ function speak0(text: string, slow = false, role?: Role, rate?: number): Promise
   unlock();
   // Mọi câu, cụm và cả từ đơn: giọng chuẩn IELTS (chuỗi ElevenLabs → Deepgram → … → Kokoro, lưu lại trên máy); tất cả lỗi mới dùng giọng máy
   const t = text.trim();
-  if (getOpts().ai && t.length <= 1200 && /[a-z]{2}/i.test(t)) {
+  if (getOpts().ai && /[a-z]{2}/i.test(t)) {
     const my = ++aiSeq, accent = role?.lang === 'en-AU' ? 'Australian' : role?.lang === 'en-US' ? 'American' : 'British';
-    return import('./voiceAI').then((m) => m.speakScriptAI([{ text: t, g: role?.g || 'f' }], accent, undefined, slow ? 0.7 : rate || getOpts().rate / 0.85 || 1))
+    // đoạn văn dài → cắt theo câu (≤ ~400 ký tự / đoạn) để giọng chuẩn đọc đủ, không rơi về giọng máy
+    const g = role?.g || 'f', parts = t.length <= 400 ? [t] : sentencesOf(t);
+    return import('./voiceAI').then((m) => m.speakScriptAI(parts.map((x) => ({ text: x, g })), accent, undefined, slow ? 0.7 : rate || getOpts().rate / 0.85 || 1))
       .then((ok) => { if (!ok && my === aiSeq) return deviceSpeak(text, slow, role, rate); }).catch(() => deviceSpeak(text, slow, role, rate));
   }
   return deviceSpeak(text, slow, role, rate);
 }
 let aiSeq = 0;
+/** Cắt đoạn dài theo câu, gộp câu ngắn để mỗi phần ≤ ~400 ký tự */
+function sentencesOf(t: string): string[] {
+  const out: string[] = []; let cur = '';
+  for (const s of t.split(/(?<=[.!?])\s+/)) { if (cur && (cur + ' ' + s).length > 400) { out.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s; }
+  if (cur) out.push(cur);
+  return out.flatMap((s) => (s.length <= 500 ? [s] : s.split(/(?<=[,;:])\s+/)));
+}
 /** Đọc bằng giọng có sẵn của máy (hoặc mp3 dự phòng) */
 /** Giọng máy (không qua AI) — dùng khi giọng AI lỗi giữa bài */
 export function speakDevice(text: string, g: 'f' | 'm' = 'f'): Promise<void> { return deviceSpeak(text, false, { g, lang: 'en-GB' }); }

@@ -1,7 +1,7 @@
 // 🔒 Khi đang phát âm thanh: nút vừa bấm đổi thành "🔊 Đang nghe…" và khoá (1 câu) hoặc "⏸ Pause / ▶ Play" (bài dài), các nút nghe khác tạm khoá; phát xong tự mở lại.
 // Chạy toàn trang, không cần sửa từng nút: nhận diện nút nghe theo data-act="say", class "play" hoặc nhãn (🔊 ▶ 🐢 🔁 Nghe…).
 import { isAudioBusy, isLongMode, onAudioBusy, stopSpeaking } from './speech';
-import { canResume, isHeld, pauseAI, resumeAI } from './voiceAI';
+import { canResume, isHeld, isVoiceLoading, onVoiceLoading, pauseAI, resumeAI } from './voiceAI';
 
 const PLAY_RE = /^\s*(🔊|▶|🐢|🔁\s*Nghe|🔎\s*Nghe|🤖\s*Giọng|🎧\s*Nghe|Nghe\b)/u;
 // Bỏ qua nút điều hướng (tab, thanh chọn, menu thả xuống, đóng/dừng)
@@ -14,9 +14,13 @@ function lockAll() {
   // Nút nguồn: bài dài → bật để Pause/Play; 1 câu → khoá luôn (không có Pause), nghe xong mới bấm lại được
   if (src) {
     const ic = src.classList.contains('icon');
-    if (canResume()) { src.disabled = false; if (!src.classList.contains('long')) { src.classList.add('long'); src.setAttribute('data-stop', ic ? '⏸' : '⏸ Pause'); } }
+    if (isVoiceLoading()) { src.disabled = true; if (!src.classList.contains('is-loading')) { src.classList.add('is-loading'); src.classList.remove('long', 'stopper'); src.setAttribute('data-stop', ic ? '⏳' : '⏳ Đang tải giọng…'); } }
+    else {
+    if (src.classList.contains('is-loading')) { src.classList.remove('is-loading'); src.setAttribute('data-stop', ic ? '🔊' : '🔊 Đang nghe…'); }
+    if (canResume()) { src.disabled = false; if (!src.classList.contains('long')) { src.classList.add('long'); src.setAttribute('data-stop', isHeld() ? (ic ? '▶' : '▶ Play') : (ic ? '⏸' : '⏸ Pause')); } }
     else if (isLongMode()) { src.disabled = false; if (!src.classList.contains('stopper')) { src.classList.add('stopper'); src.classList.remove('long'); src.setAttribute('data-stop', ic ? '⏹' : '⏹ Stop'); } }
     else if (!src.classList.contains('long')) src.disabled = true;
+    }
   }
   document.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     if (b === src || locked.has(b) || b.disabled || !isPlayBtn(b)) return;
@@ -25,7 +29,7 @@ function lockAll() {
 }
 function unlockAll() {
   locked.forEach((b) => { b.disabled = false; b.classList.remove('audio-off'); }); locked.clear();
-  if (src) { src.disabled = false; src.classList.remove('is-playing', 'is-held', 'long', 'stopper'); src.removeAttribute('data-stop'); src = null; }
+  if (src) { src.disabled = false; src.classList.remove('is-playing', 'is-held', 'is-loading', 'long', 'stopper'); src.removeAttribute('data-stop'); src = null; }
   document.body.classList.remove('audio-busy');
 }
 
@@ -46,6 +50,7 @@ export function installAudioLock() {
     lastClick = { b, t: Date.now() };
   }, true);
   let timer = 0;
+  onVoiceLoading(() => { if (isAudioBusy()) lockAll(); });
   onAudioBusy((on) => {
     if (on) {
       // Nút vừa bấm trong 1,5 giây trước khi bắt đầu phát = nút nguồn → đổi icon ⏹

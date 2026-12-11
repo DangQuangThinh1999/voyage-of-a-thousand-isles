@@ -14,6 +14,13 @@ export function pauseAI() { held = true; if (cur && !cur.paused) cur.pause(); }
 export function resumeAI() { if (!held) return; held = false; if (cur) cur.play().catch(() => {}); }
 onStopSpeaking(() => { seq++; held = false; if (cur) { const a = cur; cur = null; a.pause(); a.dispatchEvent(new Event('ended')); } });
 
+/** Đang chờ tải giọng AI (chưa có trong máy) → nút nghe hiện "⏳ Đang tải giọng…" và khoá */
+let loading = false; const loadSubs = new Set<(on: boolean) => void>();
+export const isVoiceLoading = () => loading;
+export function onVoiceLoading(cb: (on: boolean) => void) { loadSubs.add(cb); return () => { loadSubs.delete(cb); }; }
+const setLoading = (on: boolean) => { if (loading === on) return; loading = on; loadSubs.forEach((f) => f(on)); };
+onStopSpeaking(() => setLoading(false));
+
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); };
 
 /** Chia bài dài thành đoạn (≤ 22 lượt thoại, ≤ 2400 ký tự ~ 3 phút) để giọng AI đọc ĐỦ từng chữ, không bị cắt cuối bài */
@@ -76,11 +83,15 @@ export function speakScriptAI(lines: Line[], accent = '', onReady?: () => void, 
 /** Đọc cả bài: đoạn 1 tải xong là phát, đồng thời tải trước đoạn sau → nghe liền mạch, đủ 100% lời thoại */
 async function speakScriptAI0(lines: Line[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> {
   if (!isLongMode()) held = false;
-  const my = ++seq, parts = split(lines), got: Promise<Blob | null>[] = [];
+  const my = ++seq, parts = split(lines), got: Promise<Blob | null>[] = [], have: boolean[] = [];
   long = lines.length > 1 || lines.reduce((n, l) => n + l.text.length, 0) > 160;
-  const get = (i: number) => (got[i] ??= fetchVoice(parts[i], accent, my, i === 0));
+  const get = (i: number) => (got[i] ??= fetchVoice(parts[i], accent, my, i === 0).then((b) => { have[i] = true; return b; }));
   for (let i = 0; i < parts.length; i++) {
-    const blob = await get(i);
+    const p = get(i);
+    // file có sẵn trong máy thì xong ngay; quá 150ms chưa có mới báo "đang tải" (tránh nháy nút)
+    const t = have[i] ? 0 : setTimeout(() => { if (my === seq && !have[i]) setLoading(true); }, 150);
+    const blob = await p; clearTimeout(t);
+    if (my === seq) setLoading(false);
     if (i + 1 < parts.length) get(i + 1); // tải trước đoạn kế tiếp
     if (my !== seq) return true; // đã bấm dừng
     if (!blob) {

@@ -1392,3 +1392,8 @@ button.is-playing:disabled { opacity: 1; cursor: default; } button.is-playing:di
 /* khoá bài khi chưa tải xong âm thanh */
 .ie-lock { border: 0; padding: 0; margin: 0; min-width: 0; display: contents; }
 .ie-lock:disabled .ie-qs, .ie-lock:disabled > * { opacity: .45; pointer-events: none; }
+
+/* Nghe theo cụm: câu ngữ cảnh mờ, chạm mới hiện */
+.ld-frame { transition: filter .35s ease, opacity .35s ease; }
+.ld-frame.ld-hide { filter: blur(7px); opacity: .75; cursor: pointer; user-select: none; }
+.ld-frame.ld-hide:hover { filter: blur(5px); }

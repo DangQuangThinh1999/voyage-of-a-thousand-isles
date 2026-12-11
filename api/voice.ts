@@ -29,18 +29,19 @@ export async function POST(req: Request): Promise<Response> {
   const speechConfig = genders.length > 1
     ? { multiSpeakerVoiceConfig: { speakerVoiceConfigs: genders.map((g) => ({ speaker: LABEL[g], voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE[g] } } })) } }
     : { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE[genders[0]] } } };
+  let last = '';
   for (const model of MODELS) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY! },
         body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig } }),
       });
-      if (!r.ok) { if (r.status === 404 || r.status === 429 || r.status >= 500) continue; return json({ error: 'tts_' + r.status }, 502); }
+      if (!r.ok) { last = `${model}: ${r.status}`; if (r.status === 404 || r.status === 429 || r.status >= 500) continue; return json({ error: 'tts_' + r.status, detail: (await r.text()).slice(0, 160) }, 502); }
       const d = await r.json(), part = d?.candidates?.[0]?.content?.parts?.find((p: { inlineData?: { data: string } }) => p.inlineData);
-      if (!part) continue;
+      if (!part) { last = `${model}: no audio`; continue; }
       const rate = +((part.inlineData.mimeType || '').match(/rate=(\d+)/)?.[1] || 24000);
       return new Response(wav(Uint8Array.from(atob(part.inlineData.data), (c) => c.charCodeAt(0)), rate).buffer as ArrayBuffer, { headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, max-age=604800' } });
-    } catch { /* thử model khác */ }
+    } catch (e) { last = `${model}: ${(e as Error).message}`; /* thử model khác */ }
   }
-  return json({ error: 'tts_busy', msg: 'Giọng AI đang bận, dùng giọng máy tạm thời.' }, 503);
+  return json({ error: 'tts_busy', detail: last, msg: 'Giọng AI đang bận, dùng giọng máy tạm thời.' }, 503);
 }

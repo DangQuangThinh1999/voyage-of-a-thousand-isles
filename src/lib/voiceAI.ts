@@ -2,15 +2,16 @@
 // trọng âm, nối âm. File âm thanh lưu trong Cache API của trình duyệt → nghe lại không tốn lượt AI.
 // Lỗi / hết lượt / không có mạng → trả false để nơi gọi dùng giọng máy như cũ.
 import { aiFetch } from './ai';
-import { onStopSpeaking, track } from './speech';
+import { ieltsSay, isLongMode, onStopSpeaking, track } from './speech';
 
 const CACHE = 'ht-voice-v1';
 let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 /** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
-export const canResume = () => !!cur && long;
+export const canResume = () => !!cur && (long || isLongMode());
 export const isHeld = () => held;
-export function pauseAI() { if (cur && !cur.paused) { held = true; cur.pause(); } }
-export function resumeAI() { if (cur && held) { held = false; cur.play().catch(() => {}); } }
+/** Pause: đang phát thì dừng giữ chỗ; đang chuyển đoạn (chưa có âm thanh) thì đoạn sau mở ra ở trạng thái dừng */
+export function pauseAI() { held = true; if (cur && !cur.paused) cur.pause(); }
+export function resumeAI() { if (!held) return; held = false; if (cur) cur.play().catch(() => {}); }
 onStopSpeaking(() => { seq++; held = false; if (cur) { const a = cur; cur = null; a.pause(); a.dispatchEvent(new Event('ended')); } });
 
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); };
@@ -32,6 +33,9 @@ export async function hasAIVoice(lines: Line[], accent = ''): Promise<boolean> {
   try { const c = await caches.open(CACHE); for (const p of split(lines)) if (!(await c.match(`/voice-cache/${hash(JSON.stringify([p, accent]))}`))) return false; return true; } catch { return false; }
 }
 
+let lastErr = '';
+/** Lý do lần gần nhất giọng AI lỗi (để hiện cho người dùng / báo lỗi) */
+export const voiceErr = () => lastErr;
 /** Lấy file giọng của 1 đoạn (có trong Cache thì lấy luôn, không thì gọi AI rồi lưu) */
 async function fetchVoice(lines: Line[], accent: string, my: number, warn: boolean): Promise<Blob | null> {
   const key = `/voice-cache/${hash(JSON.stringify([lines, accent]))}`;
@@ -40,9 +44,9 @@ async function fetchVoice(lines: Line[], accent: string, my: number, warn: boole
     const hit = c && (await c.match(key));
     if (hit) return await hit.blob();
     const t = warn ? setTimeout(() => { if (my === seq) dispatchEvent(new CustomEvent('ai-voice-wait')); }, 1200) : 0;
-    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines, accent }) });
+    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: lines.map((l) => ({ ...l, text: ieltsSay(l.text) })), accent }) });
     clearTimeout(t);
-    if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) return null;
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) { const d = await r.json().catch(() => ({})); lastErr = `${r.status} ${d.error || ''}${d.detail ? ' · ' + d.detail : ''}`.trim(); return null; }
     const blob = await r.blob();
     if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
     return blob;
@@ -51,10 +55,11 @@ async function fetchVoice(lines: Line[], accent: string, my: number, warn: boole
 
 /** Phát 1 file; trả true khi phát hết (hoặc bị bấm dừng), false nếu lỗi */
 function playBlob(blob: Blob, rate: number, onReady?: () => void): Promise<boolean> {
-  const url = URL.createObjectURL(blob), a = new Audio(url); cur = a; a.playbackRate = rate; held = false;
+  const url = URL.createObjectURL(blob), a = new Audio(url); cur = a; a.playbackRate = rate;
   return new Promise((res) => {
     const end = (ok: boolean) => { URL.revokeObjectURL(url); if (cur === a) cur = null; res(ok); };
     a.onended = () => end(true); a.onerror = () => end(false); a.onpause = () => { if (!a.ended && !held) end(true); };
+    if (held) return; // đang Pause từ trước → chờ bấm Play (resumeAI)
     a.play().then(() => onReady?.()).catch(() => end(false));
   });
 }
@@ -70,6 +75,7 @@ export async function preloadVoice(lines: Line[], accent = '', onProg?: (done: n
 export function speakScriptAI(lines: Line[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> { return track(speakScriptAI0(lines, accent, onReady, rate)); }
 /** Đọc cả bài: đoạn 1 tải xong là phát, đồng thời tải trước đoạn sau → nghe liền mạch, đủ 100% lời thoại */
 async function speakScriptAI0(lines: Line[], accent = '', onReady?: () => void, rate = 1): Promise<boolean> {
+  if (!isLongMode()) held = false;
   const my = ++seq, parts = split(lines), got: Promise<Blob | null>[] = [];
   long = lines.length > 1 || lines.reduce((n, l) => n + l.text.length, 0) > 160;
   const get = (i: number) => (got[i] ??= fetchVoice(parts[i], accent, my, i === 0));

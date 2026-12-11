@@ -2,7 +2,7 @@
 import { SpeechAnalysis } from './SpeechAnalysis';
 import { aiFetch } from '../lib/ai';
 import { onStopSpeaking, setLongMode, speak, track } from '../lib/speech';
-import { preloadVoice, speakScriptAI } from '../lib/voiceAI';
+import { preloadVoice, speakScriptAI, voiceErr } from '../lib/voiceAI';
 import { useEffect, useState } from 'react';
 import { LoadBar } from './Progress';
 
@@ -119,6 +119,7 @@ export function Transcript({ T, title = '📜 Transcript · chạm để phân t
 
 /** Phát băng 1 phần (giọng AI chuẩn IELTS, lỗi thì dùng giọng máy) */
 /** Cả bài là 1 lần phát (khoá nút suốt bài); bấm Dừng thì dừng hẳn, không đọc tiếp câu sau. */
+/** Người học tự đọc câu hỏi trên màn hình, sẵn sàng thì bấm play → phát hội thoại ngay */
 export function playPart(T: Test): Promise<void> {
   const my = ++playSeq; setLongMode(true);
   return track((async () => {
@@ -133,20 +134,20 @@ onStopSpeaking(() => { playSeq++; setLongMode(false); });
 
 /** Tải trước âm thanh của các phần nghe; chưa xong thì chưa cho làm bài. ai = false nếu giọng AI lỗi (dùng giọng máy) */
 export function useAudioReady(tests: (Test | undefined)[]) {
-  const [st, setSt] = useState({ ready: false, done: 0, total: 0, ai: true });
+  const [st, setSt] = useState({ ready: false, done: 0, total: 0, ai: true, err: '' });
   const key = tests.map((t) => t?.title || '').join('|');
   useEffect(() => {
     let live = true; const list = tests.filter((t): t is Test => !!t?.script?.length);
-    if (!list.length) { setSt({ ready: true, done: 0, total: 0, ai: true }); return; }
-    setSt({ ready: false, done: 0, total: 0, ai: true });
+    if (!list.length) { setSt({ ready: true, done: 0, total: 0, ai: true, err: '' }); return; }
+    setSt({ ready: false, done: 0, total: 0, ai: true, err: '' });
     (async () => {
       let base = 0, total = 0, ai = true;
       for (const t of list) {
-        const ok = await preloadVoice(t.script!.map((l) => ({ text: l.text, g: l.g })), t.accent || 'British', (d, n) => { if (!live) return; if (d === 0) total += n; setSt({ ready: false, done: base + d, total, ai }); });
+        const ok = await preloadVoice(t.script!.map((l) => ({ text: l.text, g: l.g })), t.accent || 'British', (d, n) => { if (!live) return; if (d === 0) total += n; setSt({ ready: false, done: base + d, total, ai, err: '' }); });
         if (!ok) { ai = false; break; }
         base = total;
       }
-      if (live) setSt({ ready: true, done: total, total, ai });
+      if (live) setSt({ ready: true, done: total, total, ai, err: ai ? '' : voiceErr() });
     })();
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps

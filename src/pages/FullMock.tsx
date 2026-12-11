@@ -16,10 +16,9 @@ type Stage = 'pick' | 'gen' | Sk | 'grading' | 'result';
 const KEYS: Record<Sk, PartKey[]> = { L: ['L1', 'L2', 'L3', 'L4'], R: ['R1', 'R2', 'R3'], W: ['W1', 'W2'] };
 const MIN: Record<Sk, number> = { L: 32, R: 60, W: 60 };
 const NAME: Record<Sk, string> = { L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' };
-const GAP_S = 20; // giây đọc câu hỏi trước mỗi phần (đề thật ~30 giây)
 const KEY = 'ht.ielts.mock.v1', HIST = 'ht.ielts.mock.hist';
 type Ans = Partial<Record<PartKey, Record<number, string>>>;
-interface S { stage: Stage; sel: Sk[]; tests: Partial<Record<PartKey, Test>>; ans: Ans; essay: Partial<Record<PartKey, string>>; t0: number; played: boolean; wb?: Partial<Record<PartKey, CoachResult>> }
+interface S { stage: Stage; sel: Sk[]; tests: Partial<Record<PartKey, Test>>; ans: Ans; essay: Partial<Record<PartKey, string>>; t0: number; played: boolean; heard?: number; wb?: Partial<Record<PartKey, CoachResult>> }
 const NEW: S = { stage: 'pick', sel: ['L', 'R', 'W'], tests: {}, ans: {}, essay: {}, t0: 0, played: false };
 const round5 = (x: number) => Math.round(x * 2) / 2; // IELTS: .25 → .5, .75 → lên 1
 const wc = (s = '') => (s.match(/\S+/g) || []).length;
@@ -29,7 +28,7 @@ export default function FullMock() {
   const [s, setS0] = useState<S>(() => { try { return { ...NEW, ...JSON.parse(localStorage.getItem(KEY) || 'null') }; } catch { return NEW; } });
   const set = (x: Partial<S>) => setS0((o) => ({ ...o, ...x }));
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* bỏ qua */ } }, [s]);
-  const [now, setNow] = useState(Date.now()), [cur, setCur] = useState(0), [gap, setGap] = useState(0), [pi, setPi] = useState(0), [err, setErr] = useState(''), [view, setView] = useState<Sk>('L');
+  const [now, setNow] = useState(Date.now()), [cur, setCur] = useState(-1), [pi, setPi] = useState(0), [err, setErr] = useState(''), [view, setView] = useState<Sk>('L');
   const alive = useRef(true);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(t); alive.current = false; stopSpeaking(); }; }, []);
   const need = useMemo(() => s.sel.flatMap((k) => KEYS[k]), [s.sel]);
@@ -52,7 +51,7 @@ export default function FullMock() {
       // Tải trước âm thanh 4 phần nghe → vào thi là nghe liền mạch, không phải chờ
       const { preloadVoice } = await import('../lib/voiceAI');
       for (const k of KEYS.L) { const t = o.tests[k]; if (sel.includes('L') && t?.script) await preloadVoice(t.script.map((l) => ({ text: l.text, g: l.g })), t.accent || 'British').catch(() => false); }
-      localStorage.setItem(KEY, JSON.stringify({ ...o, stage: sel[0], t0: 0, played: false })); // t0 = 0: chờ người học bấm Bắt đầu
+      localStorage.setItem(KEY, JSON.stringify({ ...o, stage: sel[0], t0: 0, played: false, heard: 0 })); // t0 = 0: chờ người học bấm Bắt đầu
       return 'mock';
     });
   };
@@ -76,9 +75,9 @@ export default function FullMock() {
     setS0((o) => ({ ...o, wb, stage: 'result' }));
   };
   // Đồng hồ chỉ chạy khi bấm: Listening → bấm ▶ Bắt đầu băng; Reading/Writing → bấm Bắt đầu
-  const left = s.stage === 'L' || s.stage === 'R' || s.stage === 'W' ? (!s.t0 ? MIN[s.stage] * 60 : Math.max(0, MIN[s.stage] * 60 - Math.floor((now - s.t0) / 1000))) : 0;
+  const left = s.stage === 'L' || s.stage === 'R' || s.stage === 'W' ? (!s.t0 ? MIN[s.stage] * 60 : Math.max(0, MIN[s.stage] * 60 - Math.floor(Math.max(0, now - s.t0) / 1000))) : 0;
   // Hết giờ → tự nộp phần đó (như thi thật)
-  useEffect(() => { if ((s.stage === 'R' || s.stage === 'W' || (s.stage === 'L' && s.played && gap === 0 && cur === -1)) && s.t0 && left === 0) next(s.stage); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((s.stage === 'R' || s.stage === 'W' || (s.stage === 'L' && cur === -1)) && s.t0 && left === 0) next(s.stage); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
 
   // ---- điểm ----
@@ -105,7 +104,7 @@ export default function FullMock() {
       <>
         <Section>
           <h2 className="m-0">🏁 Thi thử IELTS đầy đủ · như phòng thi thật</h2>
-          <p className="muted small m-0">Làm liền mạch theo đúng thứ tự thi: <b>Listening → Reading → Writing</b>. Listening: 4 phần, 40 câu, <b>mỗi phần chỉ nghe 1 lần</b>, có {GAP_S} giây đọc câu hỏi trước mỗi phần. Reading: 3 bài, 40 câu, 60 phút. Writing: Task 1 + Task 2 trong 60 phút. Hết giờ tự nộp. Ra band từng kỹ năng + Overall.</p>
+          <p className="muted small m-0">Làm liền mạch theo đúng thứ tự thi: <b>Listening → Reading → Writing</b>. Listening: 4 phần, 40 câu, <b>mỗi phần chỉ nghe 1 lần</b>, tự đọc câu hỏi rồi bấm nghe từng phần. Reading: 3 bài, 40 câu, 60 phút. Writing: Task 1 + Task 2 trong 60 phút. Hết giờ tự nộp. Ra band từng kỹ năng + Overall.</p>
           <p className="muted small m-0">💡 Muốn nghe lại nhiều lần, làm từng phần → tab <b>📝 Đề IELTS</b>.</p>
         </Section>
         <section className="card">
@@ -138,24 +137,24 @@ export default function FullMock() {
   );
   // ---- 🎧 Listening: 4 phần nối tiếp, mỗi phần nghe 1 lần ----
   if (s.stage === 'L') {
+    // Mỗi phần: đọc câu hỏi xong thì tự bấm nghe; mỗi phần chỉ nghe 1 lần, không dừng được
+    const heard = s.heard || 0;
     const run = async () => {
-      set({ played: true, t0: s.t0 || Date.now() }); alive.current = true;
-      for (let i = 0; i < 4 && alive.current; i++) {
-        setCur(i);
-        for (let g = GAP_S; g > 0 && alive.current; g--) { setGap(g); await new Promise((r) => setTimeout(r, 1000)); }
-        setGap(0); if (!alive.current) break;
-        await playPart(s.tests[KEYS.L[i]]!);
-      }
-      setCur(-1);
+      const i = heard; if (i >= 4 || cur >= 0) return;
+      set({ played: true, heard: i + 1, t0: s.t0 || Date.now() }); alive.current = true;
+      setCur(i);
+      await playPart(s.tests[KEYS.L[i]]!);
+      if (alive.current) setCur(-1);
     };
-    const playing = s.played && cur >= 0;
+    const playing = cur >= 0;
     return (
       <>
         {head('L', <>
-          <p className="ie-instr m-0">You will hear four recordings. You will hear each recording ONCE only. Before each part you have some time to look at the questions.</p>
+          <p className="ie-instr m-0">You will hear four recordings. You will hear each recording ONCE only. Read the questions for each part, then press Play.</p>
           {!au.ready ? <AudioLoading s={au} /> : <div className="row gap wrap">
-            <button className="btn glow" disabled={s.played} onClick={run}>{!s.played ? '▶ Bắt đầu băng (không dừng được)' : playing ? (gap ? `⏳ Đọc câu hỏi Part ${cur + 1}: ${gap}s` : `🔊 Đang phát Part ${cur + 1}…`) : '🔒 Đã nghe xong (thi thật chỉ 1 lần)'}</button>
-            {s.played && cur < 0 && <span className="muted small">Kiểm tra lại đáp án rồi bấm Nộp.</span>}
+            <button className="btn glow" data-nostop disabled={playing || heard >= 4} onClick={run}>{playing ? `🔊 Đang phát Part ${cur + 1}…` : heard >= 4 ? '🔒 Đã nghe xong 4 phần (thi thật chỉ 1 lần)' : `▶ Play Part ${heard + 1} (chỉ nghe 1 lần)`}</button>
+            {!playing && heard < 4 && <span className="muted small">Đọc trước câu hỏi Part {heard + 1} bên dưới, sẵn sàng thì bấm Play.</span>}
+            {!playing && heard >= 4 && <span className="muted small">Kiểm tra lại đáp án rồi bấm Nộp.</span>}
             {!au.ai && <span className="note small">⚠️ Giọng AI bận — dùng giọng máy</span>}
           </div>}
         </>)}

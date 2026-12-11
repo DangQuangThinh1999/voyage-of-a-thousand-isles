@@ -69,6 +69,8 @@ export function ListenLadder() {
     return { s, chunk, frame, opts: shuffle([chunk, ...others]) };
   }, [pool, k, n]);
   const role = useMemo(() => roleFor(String(k) + cefr + n), [k, cefr, n]);
+  const [showTxt, setShowTxt] = useState(false);
+  useEffect(() => setShowTxt(false), [item]); // câu mới → làm mờ lại
   const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed); };
   useEffect(() => { if (item) { const t = setTimeout(() => speak(item.s.full, false, role, speed), 350); return () => { clearTimeout(t); stopSpeaking(); }; } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 🤖 AI soạn 20 câu IELTS mới: kiểm tra đáp án có trong câu, độ dài 8–22 từ, không trùng → lưu thêm vào kho */
@@ -135,7 +137,10 @@ export function ListenLadder() {
         <div className="row between wrap"><b>Bậc {n === 99 ? 'cả câu' : `${n} từ`} · cụm {Math.min(inStep + (checked ? 0 : 1), ROUND)}/{ROUND}</b><span className="muted small">{role.g === 'f' ? '👩' : '👨'} {LANG_NAME[role.lang]}</span></div>
         <div className="ld-ctx">
           <div className="small"><b>📍 Ngữ cảnh:</b> {item.s.sec ? SEC_NAME[item.s.sec] : 'Câu ví dụ thật chứa một từ mới — nghe cụm còn thiếu'}</div>
-          <p className="ld-frame m-0">{checked ? item.s.full : item.frame}</p>
+          {/* Câu bị làm mờ: tập nghe cả câu trước, chạm vào mới hiện chữ (kiểm tra xong thì tự hiện) */}
+          <p className={'ld-frame m-0' + (checked || showTxt ? '' : ' ld-hide')} role="button" tabIndex={0} title={checked || showTxt ? '' : 'Chạm để hiện câu'}
+            onClick={() => setShowTxt(true)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setShowTxt(true)}>{checked ? item.s.full : item.frame}</p>
+          {!checked && !showTxt && <small className="muted">👂 Nghe cả câu trước — chạm vào câu mờ để xem chữ</small>}
           {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
         </div>
         <div className="row gap wrap"><button className="btn ghost" onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe lại cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>

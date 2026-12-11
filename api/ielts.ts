@@ -5,6 +5,7 @@ import { gemini, guard, json } from './_gemini.js';
 const SYS = `Bạn là người ra đề IELTS (Cambridge IELTS Academic) nhiều năm kinh nghiệm. Bám theo format của CÁC ĐỀ GẦN ĐÂY NHẤT (Cambridge IELTS 17, 18, 19, 20 và đề thi thật 2022–2026, cả bản thi trên máy tính): chủ đề, độ khó, dạng câu, cách ra bẫy như đề mới nhất, không dùng kiểu đề cũ đã bỏ. Soạn đề GIỐNG HỆT format, độ dài, văn phong, cách đánh số câu,
 lời hướng dẫn (instructions) của đề thi thật. Tiếng Anh-Anh tự nhiên, nội dung thực tế, hiện đại; tên người/địa điểm có thể hư cấu.
 Mọi đáp án phải có căn cứ trong bài/băng; answer cho câu điền là đáp án chuẩn (có thể nhiều cách viết ngăn bằng |, vd "15|fifteen").
+Quy ước băng IELTS: khi người nói ĐÁNH VẦN tên/địa chỉ thì viết trong script dạng chữ cái nối gạch, đúng từng chữ, vd "That's H-E-N-N-E-S-S-E-Y" (máy đọc sẽ đọc 2 chữ giống nhau liền nhau là "double N" như băng thật); số điện thoại viết bằng chữ số, vd "07946 382 115" (đọc "oh… double…"); đáp án điền phải viết đúng chính tả từ đầy đủ (vd "Hennessey"). Có thể có 1 lần người nói sửa lại chữ cái/số để làm bẫy như đề thật.
 evidence = câu nguyên văn trong script/passage chứa đáp án. why_vi = giải thích ngắn bằng tiếng Việt (đủ dấu), nêu bẫy nếu có.`;
 
 const Q = { type: 'OBJECT', properties: {

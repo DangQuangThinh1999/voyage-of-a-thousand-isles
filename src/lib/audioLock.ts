@@ -40,7 +40,7 @@ export function installAudioLock() {
       e.preventDefault(); e.stopPropagation();
       const ic = b.classList.contains('icon');
       // Bài dài: Pause giữ chỗ, Play nghe tiếp. 1 câu: dừng hẳn, bấm lại thì nghe từ đầu.
-      if (canResume() && b.classList.contains('long')) { if (isHeld()) { resumeAI(); b.setAttribute('data-stop', ic ? '⏸' : '⏸ Pause'); b.classList.remove('is-held'); } else { pauseAI(); b.setAttribute('data-stop', ic ? '▶' : '▶ Play'); b.classList.add('is-held'); } return; }
+      if (b.classList.contains('long') && (canResume() || isLongMode())) { if (isHeld()) { resumeAI(); b.setAttribute('data-stop', ic ? '⏸' : '⏸ Pause'); b.classList.remove('is-held'); } else { pauseAI(); b.setAttribute('data-stop', ic ? '▶' : '▶ Play'); b.classList.add('is-held'); } return; }
       stopSpeaking(); unlockAll(); return;
     }
     lastClick = { b, t: Date.now() };
@@ -49,7 +49,8 @@ export function installAudioLock() {
   onAudioBusy((on) => {
     if (on) {
       // Nút vừa bấm trong 1,5 giây trước khi bắt đầu phát = nút nguồn → đổi icon ⏹
-      if (lastClick && Date.now() - lastClick.t < 1500 && isPlayBtn(lastClick.b)) { src = lastClick.b; src.classList.add('is-playing'); src.setAttribute('data-stop', src.classList.contains('icon') ? '🔊' : '🔊 Đang nghe…'); lockAll(); }
+      // nút có data-nostop (băng thi thật) hoặc đã bị khoá → không biến thành nút Dừng/Pause
+      if (lastClick && Date.now() - lastClick.t < 1500 && isPlayBtn(lastClick.b) && !lastClick.b.disabled && !lastClick.b.hasAttribute('data-nostop')) { src = lastClick.b; src.classList.add('is-playing'); src.setAttribute('data-stop', src.classList.contains('icon') ? '🔊' : '🔊 Đang nghe…'); lockAll(); }
       document.body.classList.add('audio-busy');
       lockAll(); clearInterval(timer); timer = window.setInterval(lockAll, 400); // nút mới hiện ra lúc đang phát cũng khoá
     } else { clearInterval(timer); unlockAll(); }

@@ -99,13 +99,14 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
       <>
         {header}
         {!au.ready ? <AudioLoading s={au} /> : <section className="card">
-          {!au.ai && <p className="note small m-0">⚠️ Giọng AI chuẩn IELTS đang bận — tạm dùng giọng của máy.</p>}
+          {!au.ai && <p className="note small m-0">⚠️ Giọng AI chuẩn IELTS đang bận — tạm dùng giọng của máy.{au.err && <span className="muted"> (mã lỗi: {au.err})</span>}</p>}
           <p className="ie-instr">Practice mode: you can play the recording as many times as you like.</p>
           <p className="muted small m-0">🔁 Luyện tập: nghe lại không giới hạn. Muốn thi như thật (mỗi phần chỉ nghe 1 lần, tính band) → tab <b>🏁 Thi IELTS</b>.</p>
           <div className="row gap wrap">
             <button className="btn glow" onClick={() => { setPlayed(true); if (!start) setStart(Date.now()); playPart(T); }}>{played ? '🔁 Nghe lại' : '▶ Nghe băng'}</button>
-            <button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button>
+            <button className="btn ghost sm" onClick={stopSpeaking}>⏹ Dừng</button>
           </div>
+          <p className="muted small m-0">Băng mở đầu như đề thật: “Part {part.slice(1)}… First, you have some time to look at questions…” → thời gian đọc câu hỏi → “Now listen carefully…” → hội thoại.</p>
         </section>}
         <fieldset className="ie-lock" disabled={!au.ready && !done}>
         {questions}</fieldset>

@@ -3,6 +3,7 @@ import { startChunkQueue } from './lib/chunkQueue';
 import { installAudioLock } from './lib/audioLock';
 import { purgeJobs } from './lib/jobs';
 import { JobBell } from './components/JobBell';
+import { VoicePackBar } from './components/VoicePackBar';
 import { startAutoStock } from './state/exam';
 import { checkResume } from './state/resume';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -66,6 +67,7 @@ export default function App() {
       <Tabs />
       <Toast />
       <JobBell />
+      <VoicePackBar />
       <SearchModal />
       <ConfirmDialog />
       <Celebrate />

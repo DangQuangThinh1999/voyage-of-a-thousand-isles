@@ -136,9 +136,9 @@ async function speakAudio0(text: string, slow: boolean, role?: Role, rate?: numb
 export function speak(text: string, slow = false, role?: Role, rate?: number): Promise<void> { return track(speak0(text, slow, role, rate)); }
 function speak0(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
   unlock();
-  // Câu / cụm (≥ 2 từ): giọng AI chuẩn IELTS (Gemini TTS, lưu lại trên máy); từ đơn & khi AI lỗi/hết lượt: giọng máy
+  // Mọi câu, cụm và cả từ đơn: giọng chuẩn IELTS (chuỗi ElevenLabs → Deepgram → … → Kokoro, lưu lại trên máy); tất cả lỗi mới dùng giọng máy
   const t = text.trim();
-  if (getOpts().ai && /\s/.test(t) && t.length <= 1200 && /[a-z]/i.test(t)) {
+  if (getOpts().ai && t.length <= 1200 && /[a-z]{2}/i.test(t)) {
     const my = ++aiSeq, accent = role?.lang === 'en-AU' ? 'Australian' : role?.lang === 'en-US' ? 'American' : 'British';
     return import('./voiceAI').then((m) => m.speakScriptAI([{ text: t, g: role?.g || 'f' }], accent, undefined, slow ? 0.7 : rate || getOpts().rate / 0.85 || 1))
       .then((ok) => { if (!ok && my === aiSeq) return deviceSpeak(text, slow, role, rate); }).catch(() => deviceSpeak(text, slow, role, rate));

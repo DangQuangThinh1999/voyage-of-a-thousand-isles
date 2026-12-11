@@ -125,27 +125,33 @@ function ExamStock() {
   );
 }
 
-/** 🎙️ Kiểm tra giọng đọc chuẩn IELTS: đã cấu hình Gemini / Azure chưa, bấm thử từng giọng (hiện lỗi nếu có) */
+/** 🎙️ Kiểm tra giọng đọc chuẩn IELTS: giọng nào đã cấu hình, bấm thử từng giọng (hiện lỗi nếu có) */
+const ENG: Record<string, string> = { elevenlabs: 'ElevenLabs', deepgram: 'Deepgram Aura', cartesia: 'Cartesia Sonic', azure: 'Azure Speech', gemini: 'Gemini TTS', kokoro: 'Kokoro (chạy trên máy)' };
+const SAMPLE = [{ g: 'f' as const, text: 'Good morning. Could I book a double room for three nights, please? My surname is Lasttiel, L-A-S-T-T-I-E-L.' }, { g: 'm' as const, text: "Certainly. That's fifty-five pounds per night, including breakfast. Your reference number is 07946 382 115." }];
 function VoiceCheck() {
-  const [st, setSt] = useState<{ gemini: boolean; azure: boolean; region: string; geminiResting: boolean } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState('');
+  const [st, setSt] = useState<{ engines: { id: string; on: boolean; resting: boolean }[] } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState('');
   useEffect(() => { fetch('/api/voice').then((r) => r.json()).then(setSt).catch(() => setMsg('⚠️ Không gọi được /api/voice')); }, []);
-  const test = async (engine: 'gemini' | 'azure') => {
-    setBusy(engine); setMsg('');
-    const t0 = Date.now();
-    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine, accent: 'British', lines: [{ g: 'f', text: 'Good morning. Could I book a double room for three nights, please?' }, { g: 'm', text: "Certainly. That's fifty-five pounds per night, including breakfast." }] }) });
-    if (r.ok && (r.headers.get('content-type') || '').includes('audio')) {
-      setMsg(`✅ ${engine === 'azure' ? 'Azure' : 'Gemini'} chạy tốt (${((Date.now() - t0) / 1000).toFixed(1)} giây) — đang phát thử`);
-      const a = new Audio(URL.createObjectURL(await r.blob())); await a.play().catch(() => {});
-    } else { const d = await r.json().catch(() => ({})); setMsg(`❌ ${engine === 'azure' ? 'Azure' : 'Gemini'} lỗi: ${r.status} ${d.error || ''} ${d.detail || ''}`); }
+  const play = (b: Blob) => new Audio(URL.createObjectURL(b)).play().catch(() => {});
+  const test = async (engine: string) => {
+    setBusy(engine); setMsg(''); const t0 = Date.now(), name = ENG[engine];
+    const { ieltsSay } = await import('../lib/speech');
+    const lines = SAMPLE.map((l) => ({ ...l, text: ieltsSay(l.text) }));
+    if (engine === 'kokoro') {
+      const { kokoroSay, kokoroErr } = await import('../lib/kokoro'); const b = await kokoroSay(lines, 'British');
+      setMsg(b ? `✅ ${name} chạy tốt (${((Date.now() - t0) / 1000).toFixed(1)} giây) — đang phát thử` : `❌ ${name} lỗi: ${kokoroErr}`); if (b) play(b);
+    } else {
+      const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine, accent: 'British', lines }) });
+      if (r.ok && (r.headers.get('content-type') || '').includes('audio')) { setMsg(`✅ ${name} chạy tốt (${((Date.now() - t0) / 1000).toFixed(1)} giây) — đang phát thử`); play(await r.blob()); }
+      else { const d = await r.json().catch(() => ({})); setMsg(`❌ ${name} lỗi: ${r.status} ${d.error || ''} ${d.detail || ''}`); }
+    }
     setBusy('');
   };
-  const yes = (b?: boolean) => (b ? '✅ đã cấu hình' : '❌ chưa cấu hình');
   return (
     <section className="card">
       <h3 className="m-0">🎙️ Giọng đọc chuẩn IELTS</h3>
-      {!st ? <p className="muted small">Đang kiểm tra…</p> : <p className="small m-0">Azure Speech (giọng chính): {yes(st.azure)}{st.region ? ` · vùng ${st.region}` : ''}<br />Gemini TTS (dự phòng): {yes(st.gemini)}{st.geminiResting ? ' · ⏸ đang tạm nghỉ (vừa hết lượt)' : ''}</p>}
-      <p className="muted small">Thứ tự: Azure trước (đọc đúng từng chữ, giọng vùng chuẩn như băng IELTS) → lỗi / hết lượt tháng thì Gemini → cả hai lỗi mới dùng giọng máy.</p>
-      <div className="row gap wrap"><button className="btn sm" disabled={!!busy} onClick={() => test('gemini')}>{busy === 'gemini' ? '⏳ Đang thử…' : '▶ Thử Gemini'}</button><button className="btn sm" disabled={!!busy} onClick={() => test('azure')}>{busy === 'azure' ? '⏳ Đang thử…' : '▶ Thử Azure'}</button></div>
+      {!st ? <p className="muted small">Đang kiểm tra…</p> : <ol className="small m-0">{st.engines.map((e) => <li key={e.id}><b>{ENG[e.id]}</b>: {e.on ? '✅ đã cấu hình' : '❌ chưa có khoá'}{e.resting ? ' · ⏸ đang nghỉ (vừa hết lượt / lỗi)' : ''}</li>)}</ol>}
+      <p className="muted small">Mọi bài nghe: thử lần lượt theo thứ tự trên (giống băng IELTS nhất trước), giọng nào hết lượt / lỗi thì tự chuyển giọng sau → Kokoro (trên máy) → giọng máy. Câu mẫu có đánh vần "double T" và số điện thoại để nghe thử độ chuẩn.</p>
+      <div className="row gap wrap">{[...(st?.engines.map((e) => e.id) || []), 'kokoro'].map((e) => <button key={e} className="btn sm" disabled={!!busy} onClick={() => test(e)}>{busy === e ? '⏳ Đang thử…' : `▶ ${ENG[e]}`}</button>)}</div>
       {msg && <p className="small mt-1 m-0">{msg}</p>}
     </section>
   );

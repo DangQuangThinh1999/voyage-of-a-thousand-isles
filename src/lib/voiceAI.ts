@@ -2,6 +2,7 @@
 // trọng âm, nối âm. File âm thanh lưu trong Cache API của trình duyệt → nghe lại không tốn lượt AI.
 // Lỗi / hết lượt / không có mạng → trả false để nơi gọi dùng giọng máy như cũ.
 import { aiFetch } from './ai';
+import { kokoroSay } from './kokoro';
 import { ieltsSay, isLongMode, onStopSpeaking, track } from './speech';
 
 const CACHE = 'ht-voice-v1';
@@ -61,6 +62,18 @@ async function fetchVoice0(key: string, lines: Line[], accent: string, my: numbe
     const c = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
     const hit = c && (await c.match(key));
     if (hit) return await hit.blob();
+    // Giống băng IELTS nhất trước: server (ElevenLabs → Deepgram → Cartesia → Azure → Gemini, cái nào hết lượt tự chuyển cái sau)
+    // → tất cả lỗi thì Kokoro (chạy trên máy, Anh-Anh, đúng từng chữ) → cuối cùng mới là giọng máy
+    const sv = await server(key, lines, accent, my, warn);
+    if (sv) return sv;
+    const kb = await kokoroSay(lines.map((l) => ({ ...l, text: ieltsSay(l.text) })), accent).catch(() => null);
+    if (kb && c) await c.put(key, new Response(kb, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
+    return kb;
+  } catch { failed.set(key, Date.now()); return null; }
+}
+async function server(key: string, lines: Line[], accent: string, my: number, warn: boolean): Promise<Blob | null> {
+  const c = typeof caches !== 'undefined' ? await caches.open(CACHE).catch(() => null) : null;
+  try {
     const now = Date.now();
     if (now < coolUntil || now - (failed.get(key) || 0) < 10 * 60e3) return null; // vừa lỗi → khỏi gọi lại, dùng giọng máy ngay
     const t = warn ? setTimeout(() => { if (my === seq) dispatchEvent(new CustomEvent('ai-voice-wait')); }, 1200) : 0;

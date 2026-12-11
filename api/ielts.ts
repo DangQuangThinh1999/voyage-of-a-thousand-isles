@@ -59,15 +59,53 @@ export async function POST(req: Request): Promise<Response> {
   // Bắt buộc đủ phần theo từng kỹ năng (trước đây chỉ bắt buộc title → có lúc AI trả đề rỗng: không lời thoại, không câu hỏi)
   const k = String(b.part)[0], need = NEED[k === 'W' ? String(b.part) : k] || [];
   const schema = { ...SCHEMA, properties: { ...SCHEMA.properties, questions: { type: 'ARRAY', items: Q, minItems: k === 'L' ? 10 : k === 'R' ? 12 : 0 } }, required: ['title', ...need] };
-  const t0 = Date.now();
+  const t0 = Date.now(); let last: Response | null = null, fix = '';
   for (let i = 0; i < 2 && Date.now() - t0 < 150_000; i++) {
-    const r = await gemini(SYS, user, schema, 0.8, false, 110_000, 270_000 - (Date.now() - t0));
+    const r = await gemini(SYS, user + fix, schema, 0.8, false, 110_000, 270_000 - (Date.now() - t0));
     if (!r.ok) return r;
     const d = await r.clone().json().catch(() => null) as Record<string, unknown[] | string> | null;
     const bad = !d || need.some((f) => !d[f] || (Array.isArray(d[f]) && !(d[f] as unknown[]).length)) || (k === 'L' || k === 'R') && (d.questions as unknown[]).length < 5;
-    if (!bad) return r;
+    if (bad) continue;
+    // Đáp án câu điền PHẢI có thật trong băng / bài đọc (đúng như người nói đọc) và đúng giới hạn số từ → không lệch giữa nghe và đáp án
+    const miss = k === 'L' || k === 'R' ? mismatch(d as unknown as Doc) : [];
+    if (!miss.length) return r;
+    last = r; fix = `\nLẦN TRƯỚC SAI (phải sửa): ${miss.join('; ')}. Mỗi đáp án câu điền phải xuất hiện NGUYÊN VĂN trong ${k === 'L' ? 'script (đúng từ người nói đọc ra)' : 'passage'} và đúng giới hạn số từ của hướng dẫn.`;
   }
+  if (last) return last; // vẫn lệch sau khi soạn lại: trả bản gần nhất (hiếm)
   return json({ error: 'incomplete', msg: 'AI trả đề thiếu phần, bấm tạo lại nhé' }, 502);
+}
+
+type Doc = { script?: { text?: string }[]; passage?: { text?: string }[]; questions?: { n?: number; type?: string; answer?: string }[]; groups?: { range?: string; instructions?: string }[] };
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+/** 55 → "fifty five", 480 → "four hundred and eighty" (để so số viết bằng số với số đọc bằng chữ trong băng) */
+function words(n: number): string {
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '');
+  if (n < 1000) return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' and ' + words(n % 100) : '');
+  if (n < 1e6) return words(Math.floor(n / 1000)) + ' thousand' + (n % 1000 ? (n % 1000 < 100 ? ' and ' : ' ') + words(n % 1000) : '');
+  return String(n);
+}
+/** chuẩn hoá để so: chữ thường, nối chữ cái đánh vần "H-E-N" → "hen", bỏ dấu câu, £/$ */
+const norm = (t: string) => ' ' + t.toLowerCase().replace(/\b([a-z])(?:[-–.]([a-z]))+\b/g, (m) => m.replace(/[-–.]/g, '')).replace(/(\d)[ ,](?=\d{3}\b)/g, '$1').replace(/[£$€%]/g, ' ').replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+/** Danh sách câu điền lệch (đáp án không có trong băng / bài, hoặc quá số từ cho phép) */
+function mismatch(d: Doc): string[] {
+  const src = norm([...(d.script || []), ...(d.passage || [])].map((x) => x.text || '').join(' ')), digits = src.replace(/ (?=\d)/g, '');
+  const limit = (n?: number) => { const g = (d.groups || []).find((x) => { const [a, b] = String(x.range || '').split(/[–-]/).map(Number); return n != null && n >= a && n <= (b || a); }); const t = (g?.instructions || '').toUpperCase(); return /ONE WORD ONLY/.test(t) ? 1 : /ONE WORD AND\/OR A NUMBER/.test(t) ? 2 : /THREE WORDS/.test(t) ? 4 : /TWO WORDS/.test(t) ? 3 : 9; };
+  const out: string[] = [];
+  for (const q of d.questions || []) {
+    if (q.type !== 'gap' || !q.answer) continue;
+    const alts = q.answer.split('|').map((a) => a.trim()).filter(Boolean);
+    const found = alts.some((a) => {
+      const x = norm(a).trim(); if (!x) return false;
+      if (src.includes(' ' + x + ' ')) return true;
+      const num = x.replace(/ /g, ''); if (/^\d+$/.test(num) && (digits.includes(num) || (+num < 1e6 && src.includes(' ' + words(+num) + ' ')))) return true;
+      return false;
+    });
+    if (!found) out.push(`câu ${q.n}: đáp án "${q.answer}" không có trong ${d.script ? 'script' : 'passage'}`);
+    else if (alts[0].split(/\s+/).length > limit(q.n)) out.push(`câu ${q.n}: đáp án "${alts[0]}" quá số từ cho phép`);
+  }
+  return out;
 }
 
 const NEED: Record<string, string[]> = { L: ['groups', 'script', 'questions'], R: ['groups', 'passage', 'questions'], W1: ['task', 'chart', 'model'], W2: ['task', 'model'], S: ['part1', 'cue', 'part3'] };

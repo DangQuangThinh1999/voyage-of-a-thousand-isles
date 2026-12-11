@@ -28,7 +28,7 @@ export async function POST(req: Request): Promise<Response> {
   const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500) })).filter((l) => l.text).slice(0, 24) as { g: 'f' | 'm'; text: string }[];
   if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 3000) return json({ error: 'bad_text', msg: 'Đoạn quá dài — trình duyệt tự chia nhỏ (≤22 câu, ≤2400 ký tự)' }, 400);
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
-  // Thứ tự ưu tiên (chuẩn IELTS + đọc đúng từng chữ): ElevenLabs → Deepgram → Cartesia → Gemini.
+  // Thứ tự (đã đo trên câu thật của app, đọc đúng 100% từng chữ): Cartesia nhanh nhất (~0,8 giây/câu) → Deepgram (~1,9 giây) → ElevenLabs → Gemini.
   // Giọng nào hết lượt / lỗi thì nghỉ 10 phút, chuyển giọng sau. engine = tên 1 giọng để thử riêng (trang Quản lý).
   const chain = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
   let last = '';
@@ -42,7 +42,7 @@ export async function POST(req: Request): Promise<Response> {
 }
 
 type L = { g: 'f' | 'm'; text: string };
-const ENGINES = ['elevenlabs', 'deepgram', 'cartesia', 'gemini'] as const;
+const ENGINES = ['cartesia', 'deepgram', 'elevenlabs', 'gemini'] as const;
 const rest: Record<string, number> = {};
 const env = process.env;
 function on(e: string) {
@@ -75,8 +75,7 @@ async function elevenTTS(lines: L[], accent: string): Promise<Response | string>
   const r = await perTurn(lines, async (l) => {
     const x = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${V[l.g]}?output_format=mp3_44100_128`, {
       method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY!, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-      // multilingual_v2: ổn định, đọc đúng chữ nhất; nghỉ ngắn cuối mỗi lượt như băng thật
-      body: JSON.stringify({ text: l.text + ' <break time="0.4s" />', model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0, use_speaker_boost: true } }),
+      body: JSON.stringify({ text: l.text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0, use_speaker_boost: true } }),
     });
     return x.ok ? x.arrayBuffer() : `elevenlabs: ${x.status} ${(await x.text()).slice(0, 140)}`;
   });

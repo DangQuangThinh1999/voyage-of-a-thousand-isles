@@ -18,7 +18,7 @@ export function SpeechAnalysis({ text, role = GB, compact = false }: { text: str
   return (
     <div className={'sa' + (compact ? ' compact' : '')}>
       <p className="cs-sent">{A.words.map((x, i) => <span key={i} className={kindAt(i) ? 'k-' + kindAt(i) : ''}>{x.w} </span>)}</p>
-      <div className="row gap wrap"><button className="btn sm" onClick={() => speak(text, false, role, 1.1)}>▶ Tốc độ thật</button><button className="btn ghost sm" onClick={() => speak(text, true, role)}>🐢 Chậm</button>
+      <div className="row gap wrap"><button className="btn sm" onClick={() => speak(text, false, role, 1)}>▶ Tốc độ thật</button><button className="btn ghost sm" onClick={() => speak(text, true, role)}>🐢 Chậm</button>
         {compact && <button className="btn ghost sm" onClick={() => setOpen(!open)}>🔍 {open ? 'Ẩn phân tích' : `Phân tích câu nói (${A.marks.length})`}</button>}</div>
       <p className="cs-spoken" title="IPA cả câu khi nói tự nhiên">{A.spoken}</p>
       {open && <>

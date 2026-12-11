@@ -3,9 +3,12 @@
 // Lỗi / hết lượt / không có mạng → trả false để nơi gọi dùng giọng máy như cũ.
 import { aiFetch } from './ai';
 import { kokoroSay } from './kokoro';
-import { ieltsSay, isLongMode, onStopSpeaking, track } from './speech';
+import { isLongMode, onStopSpeaking, track } from './speech';
+import { ieltsSay } from './ieltsSay';
 
-const CACHE = 'ht-voice-v1';
+// v2: bỏ hết file cũ (đọc sai số/mã, giọng Gemini/Kokoro cũ) → tạo lại bằng giọng đã kiểm tra
+const CACHE = 'ht-voice-v2';
+if (typeof caches !== 'undefined') caches.delete('ht-voice-v1').catch(() => {});
 let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 /** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
 export const canResume = () => !!cur && (long || isLongMode());
@@ -62,7 +65,7 @@ async function fetchVoice0(key: string, lines: Line[], accent: string, my: numbe
     const c = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
     const hit = c && (await c.match(key));
     if (hit) return await hit.blob();
-    // Giống băng IELTS nhất trước: server (ElevenLabs → Deepgram → Cartesia → Gemini, cái nào hết lượt tự chuyển cái sau)
+    // Giọng chuẩn nhanh nhất trước: server (Cartesia → Deepgram → ElevenLabs → Gemini, cái nào hết lượt tự chuyển cái sau)
     // → tất cả lỗi thì Kokoro (chạy trên máy, Anh-Anh, đúng từng chữ) → cuối cùng mới là giọng máy
     const sv = await server(key, lines, accent, my, warn);
     if (sv) return sv;

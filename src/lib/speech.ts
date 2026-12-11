@@ -136,7 +136,7 @@ async function speakAudio0(text: string, slow: boolean, role?: Role, rate?: numb
 export function speak(text: string, slow = false, role?: Role, rate?: number): Promise<void> { return track(speak0(text, slow, role, rate)); }
 function speak0(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
   unlock();
-  // Mọi câu, cụm và cả từ đơn: giọng chuẩn IELTS (chuỗi ElevenLabs → Deepgram → … → Kokoro, lưu lại trên máy); tất cả lỗi mới dùng giọng máy
+  // Mọi câu, cụm và cả từ đơn: giọng chuẩn IELTS (chuỗi Cartesia → Deepgram → ElevenLabs → Gemini → Kokoro, lưu lại trên máy); tất cả lỗi mới dùng giọng máy
   const t = text.trim();
   if (getOpts().ai && /[a-z]{2}/i.test(t)) {
     const my = ++aiSeq, accent = role?.lang === 'en-AU' ? 'Australian' : role?.lang === 'en-US' ? 'American' : 'British';
@@ -215,27 +215,9 @@ export function track<T>(p: Promise<T>): Promise<T> {
 }
 export const isAudioBusy = () => busy > 0;
 
-/** Đọc theo quy ước băng IELTS (Cambridge):
- *  - đánh vần: "L-A-S-T-T-I-E-L" → "L, A, S, double T, I, E, L" (2 chữ giống nhau liền nhau đọc "double …")
- *  - số điện thoại / mã số dài: đọc từng số, số 0 đọc "oh", 2 số giống nhau liền nhau đọc "double …" */
-export function ieltsSay(text: string): string {
-  const spell = (seq: string) => {
-    const L = seq.split(/[-–.\s]+/).filter(Boolean).map((c) => c.toUpperCase()), out: string[] = [];
-    for (let i = 0; i < L.length; i++) { if (L[i] === L[i + 1] && L[i] !== L[i + 2]) { out.push('double ' + L[i]); i++; } else out.push(L[i]); }
-    return out.join(', ');
-  };
-  const W = ['oh', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-  const digits = (g: string) => {
-    const d = g.replace(/\D/g, '').split(''), out: string[] = [];
-    for (let i = 0; i < d.length; i++) { if (d[i] === d[i + 1] && d[i] !== d[i + 2]) { out.push('double ' + W[+d[i]]); i++; } else out.push(W[+d[i]]); }
-    return out.join(' ');
-  };
-  return text
-    // chuỗi đánh vần: ≥ 3 chữ cái đơn nối bằng gạch / chấm (H-E-N-N-E-S-S-E-Y, L.A.S.T)
-    .replace(/\b[A-Za-z](?:\s?[-–.]\s?[A-Za-z]\b){2,}/g, (m) => spell(m))
-    // số điện thoại: bắt đầu bằng 0, ≥ 7 chữ số (có thể có dấu cách / gạch)
-    .replace(/\b0\d(?:[\s-]?\d){5,}\b/g, (m) => digits(m));
-}
+/** Chữ → lời đọc chuẩn băng IELTS (số điện thoại, đánh vần, giờ, mã…) — xem ieltsSay.ts */
+export { ieltsSay, sayTokens } from './ieltsSay';
+import { ieltsSay } from './ieltsSay';
 /** Đang phát cả 1 bài dài (nhiều câu) → nút nguồn là nút Dừng/Pause, không khoá */
 let longMode = false;
 export const setLongMode = (b: boolean) => { longMode = b; };

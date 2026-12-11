@@ -99,7 +99,6 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
       <>
         {header}
         {!au.ready ? <AudioLoading s={au} /> : <section className="card">
-          {!au.ai && <p className="note small m-0">⚠️ Giọng AI chuẩn IELTS đang bận — tạm dùng giọng của máy.</p>}
           <p className="ie-instr">Practice mode: you can play the recording as many times as you like.</p>
           <p className="muted small m-0">🔁 Luyện tập: nghe lại không giới hạn. Muốn thi như thật (mỗi phần chỉ nghe 1 lần, tính band) → tab <b>🏁 Thi IELTS</b>.</p>
           <div className="row gap wrap">

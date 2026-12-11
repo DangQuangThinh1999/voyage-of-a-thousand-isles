@@ -26,7 +26,6 @@ export function Settings() {
       <AiQuotaCard />
       <Card><h3>Micro</h3><p className="muted small">Kiểm tra micro, xem máy nghe được bao nhiêu từ và nghe lại giọng mình.</p><button className="btn" data-act="tab" data-tab="mic" onClick={() => go('mic')}>🎤 Test micro</button></Card>
       <Card><h3>Giọng đọc</h3>
-        <p className="small m-0"><b>🎙️ Giọng chuẩn IELTS luôn bật</b><br /><span className="muted">Mọi câu, cụm, từ và bài nghe đều đọc bằng giọng chuẩn IELTS (Anh-Anh, Úc, Mỹ theo đề). App tự chọn giọng tốt nhất còn lượt; bài đã nghe được lưu lại, nghe lại không tải nữa. Giọng máy bên dưới chỉ dùng khi tất cả giọng chuẩn đều lỗi.</span></p>
         <label className="lbl">Giọng máy dự phòng</label>
         {vs.length ? <Dropdown className="w-full" label="Giọng" value={cur ? cur.name : ''} onChange={setVoice} options={vs.map((v) => ({ value: v.name, icon: /GB|UK/i.test(v.lang + v.name) ? '🇬🇧' : /US/i.test(v.lang) ? '🇺🇸' : '🗣️', label: v.name, sub: v.lang }))} />
           : <p className="muted">Không tìm thấy giọng đọc tiếng Anh. Hãy dùng Chrome hoặc Edge.</p>}

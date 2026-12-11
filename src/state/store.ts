@@ -247,5 +247,4 @@ export function initApp() {
     if (readHash()) { app.S = null; emit(); }
   });
   addEventListener('pagehide', () => { persist(app.P); Cloud.push(); });
-  addEventListener('ai-voice-wait', () => toast('⏳ Đang tạo giọng AI chuẩn IELTS… (lần đầu vài giây, nghe lại sẽ phát ngay)'));
 }

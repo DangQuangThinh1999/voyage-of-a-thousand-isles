@@ -155,7 +155,6 @@ export default function FullMock() {
             <button className="btn glow" data-nostop disabled={playing || heard >= 4} onClick={run}>{playing ? `🔊 Đang phát Part ${cur + 1}…` : heard >= 4 ? '🔒 Đã nghe xong 4 phần (thi thật chỉ 1 lần)' : `▶ Play Part ${heard + 1} (chỉ nghe 1 lần)`}</button>
             {!playing && heard < 4 && <span className="muted small">Đọc trước câu hỏi Part {heard + 1} bên dưới, sẵn sàng thì bấm Play.</span>}
             {!playing && heard >= 4 && <span className="muted small">Kiểm tra lại đáp án rồi bấm Nộp.</span>}
-            {!au.ai && <span className="note small">⚠️ Giọng AI bận — dùng giọng máy</span>}
           </div>}
         </>)}
         <fieldset className="ie-lock" disabled={!au.ready}>

@@ -8,7 +8,7 @@ export function VoicePackBar() {
   if (p < 0 || p >= 100) return null;
   return (
     <div className="vpack" role="status">
-      <span>🎙️ Đang tải bộ giọng chuẩn IELTS (lần đầu, ~90 MB): <b>{p}%</b></span>
+      <span>⏳ Đang tải giọng đọc: <b>{p}%</b></span>
       <div className="vpack-bar"><i style={{ width: p + '%' }} /></div>
     </div>
   );

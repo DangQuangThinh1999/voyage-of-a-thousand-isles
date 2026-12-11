@@ -11,7 +11,7 @@ import { hear, micErr, speak, SR, stopListening, stopSpeaking, scriptRoles, stri
 import { aiExam, bankDone, bankIdsAll, curExam, staticIds, isRight, openBankExam, MAX_PLAYS, MAX_TRIES, qid, retakeExam, saveAns, SPEAK_QS, submitExam, type Exam as ExamT, type ExamQ, type ExamState, type SecKey } from '../state/exam';
 import { startQuickTest } from '../state/session';
 import { Cast } from '../components/Cast';
-import { hasAIVoice, speakScriptAI } from '../lib/voiceAI';
+import { speakScriptAI } from '../lib/voiceAI';
 import { AudioLoading, useAudioReady } from '../components/IeltsParts';
 import { SpeechAnalysis } from '../components/SpeechAnalysis';
 import { askConfirm, emit, go, goWeek, useApp } from '../state/store';
@@ -136,7 +136,7 @@ function Runner({ E }: { E: ExamState }) {
 
 const strip = stripSpeaker;
 function Listening({ E, X }: { E: ExamState; X: ExamT }) {
-  const [playing, setPlaying] = useState(false), [aiNote, setAiNote] = useState('');
+  const [playing, setPlaying] = useState(false);
   const left = MAX_PLAYS - E.ans.plays;
   // Tải trước toàn bộ âm thanh, xong mới bật nút nghe + cho làm bài
   const pre = useMemo(() => { const r = scriptRoles(X.listening.script.map((l) => l.en), X.listening.accent);
@@ -151,9 +151,7 @@ function Listening({ E, X }: { E: ExamState; X: ExamT }) {
     const roles = scriptRoles(X.listening.script.map((l) => l.en), X.listening.accent);
     // giọng AI chuẩn IELTS (2 giọng, giọng vùng của đề); không được thì đọc từng câu bằng giọng máy như cũ
     const aiLines = X.listening.script.map((l, i) => ({ text: strip(l.en), g: roles[i].g }));
-    setAiNote(await hasAIVoice(aiLines, X.listening.accent) ? '' : '⏳ Đang tạo giọng đọc chuẩn IELTS (lần đầu ~10–30 giây)…');
-    const ok = await speakScriptAI(aiLines, X.listening.accent, () => setAiNote('🎧 Giọng đọc AI chuẩn IELTS'));
-    if (!ok) setAiNote('');
+    const ok = await speakScriptAI(aiLines, X.listening.accent);
     if (!ok) for (const [i, l] of X.listening.script.entries()) { if (stopped) break; await speak(strip(l.en), false, roles[i]); await new Promise((r) => setTimeout(r, 350)); if (!document.querySelector('[data-listen-on]')) break; }
     clearInterval(id); setPlaying(false);
   };
@@ -161,7 +159,6 @@ function Listening({ E, X }: { E: ExamState; X: ExamT }) {
     <section className="card">
       <h3 className="m-0">🎧 {X.listening.title}</h3>
       <Cast lines={X.listening.script.map((l) => l.en)} accent={X.listening.accent} />
-      {aiNote && <p className="small okc m-0">{aiNote}</p>}
       <p className="muted small">Giọng: {X.listening.accent}. Đọc câu hỏi trước, rồi bấm nghe. Bạn được nghe <b>tối đa {MAX_PLAYS} lần</b>; lời thoại chỉ hiện sau khi nộp bài.</p>
       {!au.ready ? <AudioLoading s={au} /> : <div className="row gap wrap">
         <button className={'btn ' + (playing ? 'ghost' : '')} disabled={!playing && left <= 0} onClick={play} {...(playing ? { 'data-listen-on': 1 } : {})}>{playing ? '⏹ Dừng' : left > 0 ? `▶ Nghe (còn ${left}/${MAX_PLAYS} lượt)` : '🔒 Hết lượt nghe'}</button>

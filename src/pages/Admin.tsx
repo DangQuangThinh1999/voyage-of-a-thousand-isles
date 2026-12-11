@@ -126,7 +126,7 @@ function ExamStock() {
 }
 
 /** 🎙️ Kiểm tra giọng đọc chuẩn IELTS: giọng nào đã cấu hình, bấm thử từng giọng (hiện lỗi nếu có) */
-const ENG: Record<string, string> = { elevenlabs: 'ElevenLabs', deepgram: 'Deepgram Aura', cartesia: 'Cartesia Sonic', azure: 'Azure Speech', gemini: 'Gemini TTS', kokoro: 'Kokoro (chạy trên máy)' };
+const ENG: Record<string, string> = { elevenlabs: 'ElevenLabs', deepgram: 'Deepgram Aura', cartesia: 'Cartesia Sonic', gemini: 'Gemini TTS', kokoro: 'Kokoro (chạy trên máy)' };
 const SAMPLE = [{ g: 'f' as const, text: 'Good morning. Could I book a double room for three nights, please? My surname is Lasttiel, L-A-S-T-T-I-E-L.' }, { g: 'm' as const, text: "Certainly. That's fifty-five pounds per night, including breakfast. Your reference number is 07946 382 115." }];
 function VoiceCheck() {
   const [st, setSt] = useState<{ engines: { id: string; on: boolean; resting: boolean }[] } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState('');

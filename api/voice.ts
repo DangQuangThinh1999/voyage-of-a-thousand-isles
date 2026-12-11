@@ -5,38 +5,10 @@ import { guard, json } from './_gemini.js';
 
 const MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'];
 const VOICE = { f: 'Kore', m: 'Charon' } as const;
-// 🎙️ Giọng chính: Azure Speech (giọng thần kinh Microsoft, gói miễn phí F0 500k ký tự/tháng) — giọng chuẩn IELTS theo vùng
-const AZ: Record<string, [string, string]> = {
-  British: ['en-GB-SoniaNeural', 'en-GB-RyanNeural'], Australian: ['en-AU-NatashaNeural', 'en-AU-WilliamNeural'],
-  'North American': ['en-US-JennyNeural', 'en-US-GuyNeural'], Canadian: ['en-CA-ClaraNeural', 'en-CA-LiamNeural'],
-  Indian: ['en-IN-NeerjaNeural', 'en-IN-PrabhatNeural'], 'New Zealand': ['en-NZ-MollyNeural', 'en-NZ-MitchellNeural'],
-  Irish: ['en-IE-EmilyNeural', 'en-IE-ConnorNeural'], Scottish: ['en-GB-SoniaNeural', 'en-GB-RyanNeural'],
-};
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-
-async function azureTTS(lines: { g: 'f' | 'm'; text: string }[], accent: string): Promise<Response | string> {
-  const key = process.env.AZURE_SPEECH_KEY, region = process.env.AZURE_SPEECH_REGION;
-  if (!key || !region) return 'azure: chưa cấu hình';
-  const k = Object.keys(AZ).find((a) => accent.startsWith(a)) || 'British', [vf, vm] = AZ[k];
-  const lang = vf.slice(0, 5);
-  // mỗi lượt thoại 1 thẻ <voice> (nam/nữ thay phiên như băng thật), nghỉ ngắn giữa các lượt
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}">${lines.map((l) => `<voice name="${l.g === 'm' ? vm : vf}">${esc(l.text)}<break time="350ms"/></voice>`).join('')}</speak>`;
-  try {
-    const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-      method: 'POST', body: ssml,
-      headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3', 'User-Agent': 'hai-trinh' },
-    });
-    if (!r.ok) return `azure: ${r.status} ${(await r.text()).slice(0, 120)}`;
-    const buf = await r.arrayBuffer();
-    if (buf.byteLength < 500) return 'azure: empty audio';
-    return new Response(buf, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, max-age=604800', 'X-Voice-Engine': 'azure' } });
-  } catch (e) { return `azure: ${(e as Error).message}`; }
-}
-
 /** GET /api/voice → cho biết đang cấu hình giọng nào (để kiểm tra, không lộ khoá) */
 export async function GET(): Promise<Response> {
   const now = Date.now();
-  return json({ order: ENGINES, engines: ENGINES.map((e) => ({ id: e, on: on(e), resting: (rest[e] || 0) > now })), region: process.env.AZURE_SPEECH_REGION || '' });
+  return json({ order: ENGINES, engines: ENGINES.map((e) => ({ id: e, on: on(e), resting: (rest[e] || 0) > now })) });
 }
 const ACCENT: [RegExp, string][] = [[/austral/i, 'Australian'], [/americ|\bus\b|usa|canad/i, 'North American'], [/india/i, 'Indian'], [/zealand/i, 'New Zealand'], [/irish|ireland/i, 'Irish'], [/scot/i, 'Scottish']];
 
@@ -56,7 +28,7 @@ export async function POST(req: Request): Promise<Response> {
   const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500) })).filter((l) => l.text).slice(0, 24) as { g: 'f' | 'm'; text: string }[];
   if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 3000) return json({ error: 'bad_text', msg: 'Đoạn quá dài — trình duyệt tự chia nhỏ (≤22 câu, ≤2400 ký tự)' }, 400);
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
-  // Thứ tự ưu tiên (chuẩn IELTS + đọc đúng từng chữ): ElevenLabs → Deepgram → Cartesia → Azure → Gemini.
+  // Thứ tự ưu tiên (chuẩn IELTS + đọc đúng từng chữ): ElevenLabs → Deepgram → Cartesia → Gemini.
   // Giọng nào hết lượt / lỗi thì nghỉ 10 phút, chuyển giọng sau. engine = tên 1 giọng để thử riêng (trang Quản lý).
   const chain = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
   let last = '';
@@ -70,11 +42,11 @@ export async function POST(req: Request): Promise<Response> {
 }
 
 type L = { g: 'f' | 'm'; text: string };
-const ENGINES = ['elevenlabs', 'deepgram', 'cartesia', 'azure', 'gemini'] as const;
+const ENGINES = ['elevenlabs', 'deepgram', 'cartesia', 'gemini'] as const;
 const rest: Record<string, number> = {};
 const env = process.env;
 function on(e: string) {
-  return e === 'elevenlabs' ? !!env.ELEVENLABS_API_KEY : e === 'deepgram' ? !!env.DEEPGRAM_API_KEY : e === 'cartesia' ? !!env.CARTESIA_API_KEY : e === 'azure' ? !!(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION) : !!env.GEMINI_API_KEY;
+  return e === 'elevenlabs' ? !!env.ELEVENLABS_API_KEY : e === 'deepgram' ? !!env.DEEPGRAM_API_KEY : e === 'cartesia' ? !!env.CARTESIA_API_KEY : !!env.GEMINI_API_KEY;
 }
 const audio = (buf: ArrayBuffer, type: string, engine: string) => new Response(buf, { headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=604800', 'X-Voice-Engine': engine } });
 const isUS = (a: string) => /north american|canad/i.test(a), isAU = (a: string) => /austral|zealand/i.test(a);
@@ -179,4 +151,4 @@ async function deepgramTTS(lines: L[], accent: string): Promise<Response | strin
   });
   return typeof r === 'string' ? r : audio(r, 'audio/mpeg', 'deepgram');
 }
-const RUN: Record<string, (l: L[], a: string) => Promise<Response | string>> = { elevenlabs: elevenTTS, deepgram: deepgramTTS, cartesia: cartesiaTTS, azure: azureTTS, gemini: geminiTTS };
+const RUN: Record<string, (l: L[], a: string) => Promise<Response | string>> = { elevenlabs: elevenTTS, deepgram: deepgramTTS, cartesia: cartesiaTTS, gemini: geminiTTS };

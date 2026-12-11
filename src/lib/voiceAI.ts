@@ -62,7 +62,7 @@ async function fetchVoice0(key: string, lines: Line[], accent: string, my: numbe
     const c = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
     const hit = c && (await c.match(key));
     if (hit) return await hit.blob();
-    // Giống băng IELTS nhất trước: server (ElevenLabs → Deepgram → Cartesia → Azure → Gemini, cái nào hết lượt tự chuyển cái sau)
+    // Giống băng IELTS nhất trước: server (ElevenLabs → Deepgram → Cartesia → Gemini, cái nào hết lượt tự chuyển cái sau)
     // → tất cả lỗi thì Kokoro (chạy trên máy, Anh-Anh, đúng từng chữ) → cuối cùng mới là giọng máy
     const sv = await server(key, lines, accent, my, warn);
     if (sv) return sv;

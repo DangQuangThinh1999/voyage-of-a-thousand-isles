@@ -1406,3 +1406,27 @@ button.is-playing:disabled { opacity: 1; cursor: default; } button.is-playing:di
 @keyframes tapBlink { 0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 50% { opacity: .55; transform: translate(-50%, -50%) scale(1.06); } }
 @keyframes tapGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(34,211,238,0); } 50% { box-shadow: 0 0 0 2px rgba(34,211,238,.35); } }
 @media (prefers-reduced-motion: reduce) { .ld-tap, .ld-blurbox.hid { animation: none; } }
+
+/* 🖼️ Tranh minh hoạ nội dung câu */
+.scene { position: relative; overflow: hidden; border-radius: 14px; padding: 14px 12px 10px; margin: 8px 0 4px; isolation: isolate; border: 1px solid rgba(255,255,255,.08); }
+.scene-sky { position: absolute; inset: 0; z-index: -1; }
+.scene-sky::after { content: ''; position: absolute; left: -10%; right: -10%; bottom: -30px; height: 70px; border-radius: 50% 50% 0 0; opacity: .9; }
+.s-sea .scene-sky { background: linear-gradient(#0c4a6e, #0e7490 60%, #155e75); } .s-sea .scene-sky::after { background: repeating-linear-gradient(90deg, #0891b2 0 40px, #0e7490 40px 80px); animation: sceneWave 5s linear infinite; }
+.s-city .scene-sky { background: linear-gradient(#1e293b, #334155); } .s-city .scene-sky::after { background: #475569; }
+.s-school .scene-sky { background: linear-gradient(#312e81, #4c1d95); } .s-school .scene-sky::after { background: #5b21b6; }
+.s-nature .scene-sky { background: linear-gradient(#0f3d2e, #14532d 60%, #166534); } .s-nature .scene-sky::after { background: #15803d; }
+.s-home .scene-sky { background: linear-gradient(#422006, #78350f); } .s-home .scene-sky::after { background: #92400e; }
+.s-travel .scene-sky { background: linear-gradient(#0b1e3a, #1e40af); } .s-travel .scene-sky::after { background: #1d4ed8; }
+.s-work .scene-sky { background: linear-gradient(#1f2937, #374151); } .s-work .scene-sky::after { background: #4b5563; }
+.s-plain .scene-sky { background: linear-gradient(#0f172a, #1e293b); } .s-plain .scene-sky::after { background: #334155; }
+.scene-pics { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+.scene-pic { margin: 0; display: grid; justify-items: center; gap: 2px; min-width: 56px; animation: sceneBob 3s ease-in-out infinite; }
+.scene-e { font-size: 2.3rem; line-height: 1.1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+.scene-pic figcaption { display: grid; justify-items: center; line-height: 1.15; text-align: center; max-width: 110px; }
+.scene-pic figcaption b { font-size: .8rem; color: #fff; } .scene-pic figcaption small { font-size: .72rem; color: #cffafe; }
+.scene-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+.scene-fact { background: rgba(2,6,23,.55); color: #e0f2fe; border-radius: 999px; padding: 3px 10px; font-size: .8rem; }
+.scene-fact small { color: #94a3b8; }
+@keyframes sceneBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes sceneWave { from { background-position: 0 0; } to { background-position: 80px 0; } }
+@media (prefers-reduced-motion: reduce) { .scene-pic, .s-sea .scene-sky::after { animation: none; } }

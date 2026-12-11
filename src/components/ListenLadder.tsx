@@ -20,6 +20,7 @@ import { SpeechAnalysis } from './SpeechAnalysis';
 import { speakScriptAI } from '../lib/voiceAI';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { WordsHit } from './WordsHit';
+import { SceneCard } from './SceneCard';
 
 const STEPS = [3, 4, 5, 6, 8, 10, 12, 99]; // 99 = cả câu
 const ROUND = 5, SPEEDS = [0.75, 1, 1.25, 1.5];
@@ -144,6 +145,8 @@ export function ListenLadder() {
             {!checked && !showTxt && <span className="ld-tap">👆 Chạm để hiện chữ</span>}
           </div>
           {!checked && !showTxt && <small className="muted">👂 Nghe cả câu trước — chạm vào câu mờ để xem chữ</small>}
+          {/* Tranh minh hoạ nội dung câu: trước khi làm chỉ có hình (không lộ chữ), làm xong / xem nghĩa thì hiện chữ */}
+          <SceneCard text={item.s.full} words={checked} vi={showVi || checked} />
           {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
         </div>
         <div className="row gap wrap"><button className="btn ghost" data-auto onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe lại cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>

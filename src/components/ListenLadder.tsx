@@ -138,12 +138,15 @@ export function ListenLadder() {
         <div className="ld-ctx">
           <div className="small"><b>📍 Ngữ cảnh:</b> {item.s.sec ? SEC_NAME[item.s.sec] : 'Câu ví dụ thật chứa một từ mới — nghe cụm còn thiếu'}</div>
           {/* Câu bị làm mờ: tập nghe cả câu trước, chạm vào mới hiện chữ (kiểm tra xong thì tự hiện) */}
-          <p className={'ld-frame m-0' + (checked || showTxt ? '' : ' ld-hide')} role="button" tabIndex={0} title={checked || showTxt ? '' : 'Chạm để hiện câu'}
-            onClick={() => setShowTxt(true)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setShowTxt(true)}>{checked ? item.s.full : item.frame}</p>
+          <div className={'ld-blurbox' + (checked || showTxt ? '' : ' hid')} role="button" tabIndex={0} title={checked || showTxt ? '' : 'Chạm để hiện câu'}
+            onClick={() => setShowTxt(true)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setShowTxt(true)}>
+            <p className={'ld-frame m-0' + (checked || showTxt ? '' : ' ld-hide')}>{checked ? item.s.full : item.frame}</p>
+            {!checked && !showTxt && <span className="ld-tap">👆 Chạm để hiện chữ</span>}
+          </div>
           {!checked && !showTxt && <small className="muted">👂 Nghe cả câu trước — chạm vào câu mờ để xem chữ</small>}
           {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
         </div>
-        <div className="row gap wrap"><button className="btn ghost" onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe lại cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
+        <div className="row gap wrap"><button className="btn ghost" data-auto onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe lại cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
           <button className="btn ghost sm" title="Giọng AI thần kinh, phát âm chuẩn từng âm (lần đầu 1 lượt AI, nghe lại miễn phí)" disabled={aiV} onClick={async () => { setAiV(true); const ok = await speakScriptAI([{ text: item.chunk, g: role.g }], role.lang === 'en-AU' ? 'Australian' : role.lang === 'en-US' ? 'American' : 'British'); setAiV(false); if (!ok) speak(item.chunk, false, role, speed); }}>{aiV ? '⏳ Đang tạo giọng…' : '🤖 Giọng AI chuẩn'}</button>
           {!checked && <button className="btn ghost sm" onClick={() => setHint(true)}>💡 Gợi ý</button>}</div>
         {hint && !checked && <p className="muted small m-0">{toks(item.chunk).length} từ · bắt đầu: {toks(item.chunk).map((t) => t[0] + '…').join(' ')}</p>}

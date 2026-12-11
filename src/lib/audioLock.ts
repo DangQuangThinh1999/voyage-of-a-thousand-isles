@@ -55,6 +55,9 @@ export function installAudioLock() {
     if (on) {
       // Nút vừa bấm trong 1,5 giây trước khi bắt đầu phát = nút nguồn → đổi icon ⏹
       // nút có data-nostop (băng thi thật) hoặc đã bị khoá → không biến thành nút Dừng/Pause
+      // Tự phát (không ai bấm) → nút có data-auto (vd "▶ Nghe lại cả câu") làm nút hiển thị trạng thái tải/đang nghe
+      const auto = !(lastClick && Date.now() - lastClick.t < 1500) ? document.querySelector<HTMLButtonElement>('button[data-auto]:not(:disabled)') : null;
+      if (auto) lastClick = { b: auto, t: Date.now() };
       if (lastClick && Date.now() - lastClick.t < 1500 && isPlayBtn(lastClick.b) && !lastClick.b.disabled && !lastClick.b.hasAttribute('data-nostop')) { src = lastClick.b; src.classList.add('is-playing'); src.setAttribute('data-stop', src.classList.contains('icon') ? '🔊' : '🔊 Đang nghe…'); lockAll(); }
       document.body.classList.add('audio-busy');
       lockAll(); clearInterval(timer); timer = window.setInterval(lockAll, 400); // nút mới hiện ra lúc đang phát cũng khoá

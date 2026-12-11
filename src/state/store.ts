@@ -212,7 +212,7 @@ let started = false;
 export function initApp() {
   if (started) return; started = true;
   document.documentElement.dataset.theme = app.P.settings.theme || 'dark';
-  configureSpeech(() => ({ rate: app.P.settings.rate, voice: app.P.settings.voice, fast: inTest(), ai: app.P.settings.aiVoice !== false }));
+  configureSpeech(() => ({ rate: app.P.settings.rate, voice: app.P.settings.voice, fast: inTest(), ai: true })); // giọng chuẩn IELTS luôn bật (người học yêu cầu)
   onVoicesChanged(() => { if (app.scr === 'settings') emit(); });
   let lastAct = Date.now();
   (['click', 'keydown', 'touchstart'] as const).forEach((ev) => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));

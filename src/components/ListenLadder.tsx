@@ -17,7 +17,6 @@ import { Pills, Section } from './ui';
 import { IELTS_CHUNKS, type IeltsChunk } from '../data/ieltsChunks';
 import { aiFetch } from '../lib/ai';
 import { SpeechAnalysis } from './SpeechAnalysis';
-import { speakScriptAI } from '../lib/voiceAI';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { WordsHit } from './WordsHit';
 
@@ -51,7 +50,7 @@ export function ListenLadder() {
   const n = STEPS[L.step], [mode, setMode] = useState<'type' | 'pick'>('type'), [speed, setSpeed] = useState(1);
   const [more, setMore] = useState(0), [aiMsg, setAiMsg] = useState('');
   const [src, setSrc] = useState<'ielts' | 'words'>('ielts'), [pool, setPool] = useState<Src[] | null>(null), [k, setK] = useState(0), [round, setRound] = useState<number[]>([]);
-  const [typed, setTyped] = useState(''), [picked, setPicked] = useState<number | null>(null), [checked, setChecked] = useState(false), [plays, setPlays] = useState(0), [hint, setHint] = useState(false), [showVi, setShowVi] = useState(false), [aiV, setAiV] = useState(false);
+  const [typed, setTyped] = useState(''), [picked, setPicked] = useState<number | null>(null), [checked, setChecked] = useState(false), [plays, setPlays] = useState(0), [hint, setHint] = useState(false), [showVi, setShowVi] = useState(false);
   const [, setLex] = useState(0);
   useEffect(() => { loadLex().then(() => setLex(1)); }, []); // từ điển phiên âm cho từng từ trong cụm
   // từ mới theo mức độ, có câu ví dụ đủ dài, chưa học
@@ -147,7 +146,6 @@ export function ListenLadder() {
           {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
         </div>
         <div className="row gap wrap"><button className="btn ghost" data-auto onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe lại cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
-          <button className="btn ghost sm" title="Giọng AI thần kinh, phát âm chuẩn từng âm (lần đầu 1 lượt AI, nghe lại miễn phí)" disabled={aiV} onClick={async () => { setAiV(true); const ok = await speakScriptAI([{ text: item.chunk, g: role.g }], role.lang === 'en-AU' ? 'Australian' : role.lang === 'en-US' ? 'American' : 'British'); setAiV(false); if (!ok) speak(item.chunk, false, role, speed); }}>{aiV ? '⏳ Đang tạo giọng…' : '🤖 Giọng AI chuẩn'}</button>
           {!checked && <button className="btn ghost sm" onClick={() => setHint(true)}>💡 Gợi ý</button>}</div>
         {hint && !checked && <p className="muted small m-0">{toks(item.chunk).length} từ · bắt đầu: {toks(item.chunk).map((t) => t[0] + '…').join(' ')}</p>}
         {mode === 'type'

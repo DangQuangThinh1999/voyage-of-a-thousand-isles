@@ -57,8 +57,10 @@ async function perTurn(lines: L[], say: (l: L) => Promise<ArrayBuffer | string>)
   let i = 0;
   await Promise.all([0, 1].map(async () => { while (i < lines.length) { const k = i++; out[k] = await say(lines[k]); } }));
   const bad = out.find((x) => typeof x === 'string'); if (bad) return bad as string;
-  const bufs = out as ArrayBuffer[], n = bufs.reduce((s, x) => s + x.byteLength, 0), u = new Uint8Array(n);
-  let o = 0; for (const x of bufs) { u.set(new Uint8Array(x), o); o += x.byteLength; }
+  // bỏ thẻ ID3 đầu mỗi đoạn (trừ đoạn đầu) để nối MP3 liền mạch, không bị tiếng lạ giữa các lượt
+  const bufs = (out as ArrayBuffer[]).map((b, k) => { const a = new Uint8Array(b); if (k && a[0] === 0x49 && a[1] === 0x44 && a[2] === 0x33) { const sz = ((a[6] & 127) << 21) | ((a[7] & 127) << 14) | ((a[8] & 127) << 7) | (a[9] & 127); return a.subarray(10 + sz); } return a; });
+  const n = bufs.reduce((s, x) => s + x.byteLength, 0), u = new Uint8Array(n);
+  let o = 0; for (const x of bufs) { u.set(x, o); o += x.byteLength; }
   return u.buffer;
 }
 
@@ -81,24 +83,24 @@ async function elevenTTS(lines: L[], accent: string): Promise<Response | string>
   return typeof r === 'string' ? r : audio(r, 'audio/mpeg', 'elevenlabs');
 }
 
-// 🎙️ Cartesia Sonic (free 20.000 ký tự/tháng, không cần thẻ). Tự chọn giọng Anh-Anh nam/nữ từ thư viện giọng (hoặc đặt CARTESIA_VOICE_F/M).
+// 🎙️ Cartesia Sonic-3 (free 20.000 ký tự/tháng, không cần thẻ; sonic-2 đã ngừng). Giọng Anh-Anh Cora/Clive, đề Úc/Mỹ tự chọn giọng bản xứ (hoặc đặt CARTESIA_VOICE_F/M).
 let cvoices: Promise<Record<string, string>> | null = null;
+// Giọng Anh-Anh rõ ràng, mạch lạc nhất (đã nghe thử): Cora (nữ, articulate), Clive (nam, measured, giọng nội dung giáo dục)
+const CART_DEF: Record<string, string> = { gbf: 'c46cf1f6-49a1-4d67-9a57-ff859a4046d3', gbm: 'b24f41fd-00a3-4cd8-992a-a0c9f13f3ef1' };
 function cartesiaVoices(): Promise<Record<string, string>> {
-  return (cvoices ??= fetch('https://api.cartesia.ai/voices?limit=100', { headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16' } })
-    .then((r) => r.json()).then((d) => {
-      const list: { id: string; name?: string; description?: string; gender?: string; language?: string }[] = Array.isArray(d) ? d : d.data || [];
-      const pick = (re: RegExp, g: 'f' | 'm') => list.find((v) => (v.language || 'en').startsWith('en') && re.test(`${v.name} ${v.description}`) && (v.gender ? (g === 'f' ? /fem|woman/i : /^male|^masc|man\b/i).test(v.gender) : (g === 'f' ? /\b(woman|female|lady|girl)\b/i : /\b(man|male|guy|gentleman)\b/i).test(`${v.description}`)))?.id || '';
-      return { gbf: pick(/brit|\buk\b|english accent|london/i, 'f'), gbm: pick(/brit|\buk\b|english accent|london/i, 'm'), usf: pick(/americ/i, 'f'), usm: pick(/americ/i, 'm'), auf: pick(/austral/i, 'f'), aum: pick(/austral/i, 'm') };
-    }).catch(() => { cvoices = null; return {}; }));
+  const get = (g: string) => fetch(`https://api.cartesia.ai/voices?limit=100&gender=${g}`, { headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16' } }).then((r) => r.json()).then((d) => (Array.isArray(d) ? d : d.data || []) as { id: string; country?: string; accents?: { locale?: string; is_native?: boolean }[] }[]);
+  return (cvoices ??= Promise.all([get('feminine'), get('masculine')]).then(([F, M]) => {
+    const pick = (L: typeof F, cc: string) => L.find((v) => v.country === cc && (v.accents || []).some((x) => x.is_native && x.locale?.startsWith('en')))?.id || '';
+    return { ...CART_DEF, auf: pick(F, 'AU'), aum: pick(M, 'AU'), usf: pick(F, 'US'), usm: pick(M, 'US') };
+  }).catch(() => { cvoices = null; return CART_DEF; }));
 }
 async function cartesiaTTS(lines: L[], accent: string): Promise<Response | string> {
   const vs = await cartesiaVoices(), reg = isUS(accent) ? 'us' : isAU(accent) ? 'au' : 'gb';
   const id = (g: 'f' | 'm') => (g === 'f' ? env.CARTESIA_VOICE_F : env.CARTESIA_VOICE_M) || vs[reg + g] || vs['gb' + g];
-  if (!id('f') || !id('m')) return 'cartesia: không tìm được giọng Anh (đặt CARTESIA_VOICE_F / CARTESIA_VOICE_M)';
-  const r = await perTurn(lines, async (l) => {
+    const r = await perTurn(lines, async (l) => {
     const x = await fetch('https://api.cartesia.ai/tts/bytes', {
       method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-2', transcript: l.text, voice: { mode: 'id', id: id(l.g) }, language: 'en', output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 } }),
+      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: l.text, voice: { mode: 'id', id: id(l.g) }, language: 'en', output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 } }),
     });
     return x.ok ? x.arrayBuffer() : `cartesia: ${x.status} ${(await x.text()).slice(0, 140)}`;
   });

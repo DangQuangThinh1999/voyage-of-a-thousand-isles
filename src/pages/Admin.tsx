@@ -143,12 +143,29 @@ function VoiceCheck() {
     } else { const d = await r.json().catch(() => ({})); setMsg(`❌ Các giọng trên server đều lỗi (người học sẽ nghe Kokoro trên máy): ${r.status} ${d.detail || d.error || ''}`); }
     setBusy(false);
   };
+  // So sánh từng giọng trên cùng 1 câu (chỉ trang Quản lý; người học không phải chọn)
+  const [txt, setTxt] = useState('My grandparents live in a small village.'), [file, setFile] = useState<{ url: string; name: string } | null>(null);
+  const one = async (engine: string) => {
+    setBusy(true); setMsg(''); const t0 = Date.now();
+    const { ieltsSay } = await import('../lib/speech');
+    const r = await aiFetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accent: 'British', engine, lines: [{ g: 'f', text: ieltsSay(txt) }] }) });
+    if (r.ok && (r.headers.get('content-type') || '').includes('audio')) {
+      const b = await r.blob(), url = URL.createObjectURL(b); setFile({ url, name: `${engine}-${txt.slice(0, 30).replace(/\W+/g, '-')}.${b.type.includes('wav') ? 'wav' : 'mp3'}` });
+      setMsg(`▶ ${ENG[engine]} · ${((Date.now() - t0) / 1000).toFixed(1)} giây · máy nghe kiểm tra: ${r.headers.get('x-voice-check') === '0' ? 'đúng từng chữ' : (r.headers.get('x-voice-check') || '?') + ' chữ lệch'}`);
+      new Audio(url).play().catch(() => {});
+    } else { const d = await r.json().catch(() => ({})); setMsg(`❌ ${ENG[engine]}: ${r.status} ${d.detail || d.error || ''}`); }
+    setBusy(false);
+  };
   return (
     <section className="card">
       <h3 className="m-0">🎙️ Giọng đọc chuẩn IELTS</h3>
       <p className="muted small">Người học không phải chọn gì: app tự dùng giọng chuẩn IELTS nhất còn lượt theo thứ tự dưới, hết lượt / lỗi thì tự chuyển giọng sau (rồi Kokoro trên máy → giọng máy). Bài nào đã tải thì lưu lại, nghe lại không tải nữa.</p>
       {!st ? <p className="muted small">Đang kiểm tra…</p> : <ol className="small m-0">{st.engines.map((e) => <li key={e.id}><b>{ENG[e.id]}</b>: {e.on ? (e.resting ? '⏸ tạm nghỉ (vừa hết lượt / lỗi)' : '✅ sẵn sàng') : '— chưa có khoá'}</li>)}</ol>}
       <div className="row gap wrap mt-1"><button className="btn sm" disabled={busy} onClick={test}>{busy ? '⏳ Đang thử…' : '▶ Nghe thử (như người học)'}</button></div>
+      <div className="mt-2"><b className="small">So sánh giọng trên 1 câu</b>
+        <input className="ans w-full" value={txt} onChange={(e) => setTxt(e.target.value)} />
+        <div className="row gap wrap mt-1">{['elevenlabs', 'deepgram', 'cartesia', 'gemini'].map((e) => <button key={e} className="btn ghost sm" disabled={busy || !txt.trim()} onClick={() => one(e)}>▶ {ENG[e]}</button>)}
+          {file && <a className="btn ghost sm" href={file.url} download={file.name}>⬇ Tải file</a>}</div></div>
       {msg && <p className="small mt-1 m-0">{msg}</p>}
     </section>
   );

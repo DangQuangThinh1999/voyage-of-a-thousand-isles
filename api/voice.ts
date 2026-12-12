@@ -28,8 +28,8 @@ export async function POST(req: Request): Promise<Response> {
   const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500) })).filter((l) => l.text).slice(0, 24) as { g: 'f' | 'm'; text: string }[];
   if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 3000) return json({ error: 'bad_text', msg: 'Đoạn quá dài — trình duyệt tự chia nhỏ (≤22 câu, ≤2400 ký tự)' }, 400);
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
-  // Thứ tự: Deepgram trước — đo theo băng Cambridge IELTS 19 thật (136–145 từ/phút): Deepgram 0.9× = 142 từ/phút (khớp),
-  // Cartesia đọc 205–238 từ/phút (quá nhanh) nên chỉ dự phòng ở 0.65×. → ElevenLabs → Gemini.
+  // Thứ tự: ElevenLabs trước (người học đánh giá nối âm, trọng âm, ngữ điệu tự nhiên nhất; giờ có máy nghe kiểm tra đúng chữ)
+  // → Deepgram (1×, tự nhiên; 0.9× làm tách rời chữ, mất nối âm) → Cartesia (dự phòng, 0.65× vì đọc rất nhanh) → Gemini.
   // Giọng nào hết lượt / lỗi thì nghỉ 10 phút, chuyển giọng sau. engine = tên 1 giọng để thử riêng (trang Quản lý).
   const chain: string[] = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
   // Đọc lại để KIỂM TRA: máy nghe (Deepgram) chép lại file vừa tạo, so từng chữ với bài. Thừa / thiếu / sai chữ → đọc lại bằng giọng sau.
@@ -87,7 +87,7 @@ async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ 
     return { err: D[n][m], times: S.map((s, t) => `${Math.round(s * 100)},${Math.round(E[t] * 100)}`).join(';') };
   } catch { return null; }
 }
-const ENGINES = ['deepgram', 'cartesia', 'elevenlabs', 'gemini'] as const;
+const ENGINES = ['elevenlabs', 'deepgram', 'cartesia', 'gemini'] as const;
 const rest: Record<string, number> = {};
 const env = process.env;
 function on(e: string) {
@@ -117,10 +117,29 @@ const EL: Record<'gb' | 'us' | 'au', { f: string; m: string }> = {
 };
 async function elevenTTS(lines: L[], accent: string): Promise<Response | string> {
   const V = EL[isUS(accent) ? 'us' : isAU(accent) ? 'au' : 'gb'];
+  const body = (t: string) => JSON.stringify({ text: t, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0, use_speaker_boost: true, speed: +(env.ELEVENLABS_SPEED || 0.95) } });
+  // 1 câu: lấy kèm mốc thời gian từng ký tự (with-timestamps) → mốc từng chữ chính xác để cắt cụm
+  if (lines.length === 1) {
+    const x = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${V[lines[0].g]}/with-timestamps?output_format=mp3_44100_128`, {
+      method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY!, 'Content-Type': 'application/json' }, body: body(lines[0].text),
+    });
+    if (!x.ok) return `elevenlabs: ${x.status} ${(await x.text()).slice(0, 140)}`;
+    const d = await x.json(), al = d.alignment as { characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[] } | undefined;
+    if (!d.audio_base64) return 'elevenlabs: no audio';
+    const res = audio(Uint8Array.from(atob(d.audio_base64), (c) => c.charCodeAt(0)).buffer as ArrayBuffer, 'audio/mpeg', 'elevenlabs');
+    if (al?.characters?.join('') === lines[0].text) {
+      // ký tự → chữ (tách theo khoảng trắng như phía trình duyệt)
+      const T: string[] = []; let st = -1, en = 0;
+      al.characters.forEach((c, i) => { if (/\s/.test(c)) { if (st >= 0) T.push(`${Math.round(st * 100)},${Math.round(en * 100)}`); st = -1; } else { if (st < 0) st = al.character_start_times_seconds[i]; en = al.character_end_times_seconds[i]; } });
+      if (st >= 0) T.push(`${Math.round(st * 100)},${Math.round(en * 100)}`);
+      if (T.length === lines[0].text.split(/\s+/).filter(Boolean).length) res.headers.set('X-Voice-Words', T.join(';'));
+    }
+    return res;
+  }
   const r = await perTurn(lines, async (l) => {
     const x = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${V[l.g]}?output_format=mp3_44100_128`, {
       method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY!, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-      body: JSON.stringify({ text: l.text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0, use_speaker_boost: true } }),
+      body: body(l.text),
     });
     return x.ok ? x.arrayBuffer() : `elevenlabs: ${x.status} ${(await x.text()).slice(0, 140)}`;
   });
@@ -207,7 +226,7 @@ async function deepgramTTS(lines: L[], accent: string): Promise<Response | strin
   const vs = await deepgramVoices(), reg = isUS(accent) ? 'us' : isAU(accent) ? 'au' : 'gb';
   const id = (g: 'f' | 'm') => (g === 'f' ? env.DEEPGRAM_VOICE_F : env.DEEPGRAM_VOICE_M) || vs[reg + g] || vs['gb' + g] || (g === 'f' ? 'aura-2-pandora-en' : 'aura-2-draco-en');
   const r = await perTurn(lines, async (l) => {
-    const x = await fetch(`https://api.deepgram.com/v1/speak?model=${id(l.g)}&encoding=mp3&speed=${env.DEEPGRAM_SPEED || 0.9}`, {
+    const x = await fetch(`https://api.deepgram.com/v1/speak?model=${id(l.g)}&encoding=mp3&speed=${env.DEEPGRAM_SPEED || 1}`, {
       method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: l.text }),
     });
     return x.ok ? x.arrayBuffer() : `deepgram: ${x.status} ${(await x.text()).slice(0, 140)}`;

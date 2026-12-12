@@ -13,7 +13,7 @@ export interface Group { range: string; instructions: string; heading?: string; 
 export interface Test {
   title: string; context?: string; accent?: string; groups?: Group[]; questions?: Q[];
   script?: { who: string; g: 'f' | 'm'; text: string }[]; passage?: { label: string; text: string }[];
-  task?: string; chart?: { kind: 'bar' | 'line'; title: string; unit?: string; labels: string[]; series: { name: string; values: number[] }[] }; model?: string;
+  task?: string; chart?: { kind: 'bar' | 'line' | 'pie' | 'table'; title: string; unit?: string; labels: string[]; series: { name: string; values: number[] }[] }; model?: string;
   part1?: string[]; cue?: { topic: string; points: string[]; follow?: string }; part3?: string[];
 }
 export const PARTS: { k: PartKey; sk: string; name: string; info: string; min: number }[] = [
@@ -45,9 +45,28 @@ export function Chart({ c }: { c: NonNullable<Test['chart']> }) {
   const W = 340, H = 200, P = 34, max = Math.max(1, ...c.series.flatMap((s) => s.values)) * 1.1, COL = ['#22d3ee', '#a78bfa', '#fbbf24', '#f472b6'];
   const x = (i: number) => P + (i + 0.5) * ((W - P - 8) / c.labels.length), y = (v: number) => H - 22 - (v / max) * (H - 40);
   const bw = (W - P - 8) / c.labels.length / (c.series.length + 1);
+  const cap = <figcaption>{c.title}{c.unit ? ` (${c.unit})` : ''}</figcaption>;
+  if (c.kind === 'table') return (
+    <figure className="ie-chart">{cap}
+      <table className="ie-table"><thead><tr><th />{c.labels.map((l) => <th key={l}>{l}</th>)}</tr></thead>
+        <tbody>{c.series.map((s) => <tr key={s.name}><th>{s.name}</th>{s.values.map((v, i) => <td key={i}>{v}</td>)}</tr>)}</tbody></table>
+    </figure>
+  );
+  if (c.kind === 'pie') {
+    const PC = [...COL, '#34d399', '#fb923c', '#94a3b8', '#f87171'];
+    const arc = (a0: number, a1: number, r = 60) => { const p = (a: number) => `${70 + r * Math.sin(a)},${70 - r * Math.cos(a)}`; return `M70,70 L${p(a0)} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)} Z`; };
+    return (
+      <figure className="ie-chart">{cap}
+        <div className="row wrap" style={{ justifyContent: 'center', gap: 12 }}>{c.series.map((s) => {
+          const tot = s.values.reduce((a, v) => a + v, 0) || 1; let a0 = 0;
+          return <div key={s.name} style={{ textAlign: 'center' }}><svg viewBox="0 0 140 140" style={{ width: 140 }}>{s.values.map((v, i) => { const a1 = a0 + (v / tot) * 2 * Math.PI, d = arc(a0, Math.min(a1, a0 + 2 * Math.PI - 1e-4)); a0 = a1; return <path key={i} d={d} fill={PC[i % PC.length]}><title>{`${c.labels[i]}: ${v}${c.unit === '%' ? '%' : ''}`}</title></path>; })}</svg><div className="small">{s.name}</div></div>;
+        })}</div>
+        <div className="ie-legend">{c.labels.map((l, i) => <span key={l}><i style={{ background: PC[i % PC.length] }} />{l}{c.series.length === 1 ? `: ${c.series[0].values[i]}${c.unit === '%' ? '%' : ''}` : ''}</span>)}</div>
+      </figure>
+    );
+  }
   return (
-    <figure className="ie-chart">
-      <figcaption>{c.title}{c.unit ? ` (${c.unit})` : ''}</figcaption>
+    <figure className="ie-chart">{cap}
       <svg viewBox={`0 0 ${W} ${H}`}>
         {[0, 0.25, 0.5, 0.75, 1].map((f) => <g key={f}><line x1={P} x2={W - 8} y1={y(max * f / 1.1)} y2={y(max * f / 1.1)} className="ie-grid" /><text x={P - 4} y={y(max * f / 1.1) + 3} className="ie-ax" textAnchor="end">{Math.round(max * f / 1.1)}</text></g>)}
         {c.labels.map((l, i) => <text key={l} x={x(i)} y={H - 6} className="ie-ax" textAnchor="middle">{l}</text>)}

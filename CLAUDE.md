@@ -319,3 +319,4 @@ User prefs: Vietnamese replies, reuse components/styles, UX clean (no layout shi
 - v1.5: mock generator enforces exact question counts (Listening 10/part, Reading 13/13/14) via schema min/maxItems + retry feedback.
 - v1.6: weekly exam GT letter = official 150 words + verbatim rubric; Speaking part1 4–5 Qs, part3 3–4 Qs.
 - v1.7: Speaking adds 4th criterion Pronunciation (estimated from Web Speech confidence, hear() returns conf; skipped when browser gives 0); TopicTalk overall = avg of 4 with IELTS rounding.
+- v1.8: more official question types (L2 short-answer + Choose TWO, L3 sentence/flow-chart, R1 short-answer/flow-chart); Writing Task 1 adds pie + table (Chart component). Map/plan labelling still TODO (needs image).

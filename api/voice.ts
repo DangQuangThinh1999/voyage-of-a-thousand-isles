@@ -144,7 +144,7 @@ async function cartesiaTTS(lines: L[], accent: string): Promise<Response | strin
   if (lines.length === 1 && lines[0].text.length <= 600) {
     const x = await fetch('https://api.cartesia.ai/tts/sse', {
       method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: lines[0].text, voice: { mode: 'id', id: id(lines[0].g) }, language: 'en', output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 24000 }, add_timestamps: true }),
+      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: lines[0].text, voice: { mode: 'id', id: id(lines[0].g) }, language: 'en', output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 44100 }, add_timestamps: true }),
     });
     if (!x.ok) return `cartesia: ${x.status} ${(await x.text()).slice(0, 140)}`;
     const ev = (await x.text()).split('\n').filter((l) => l.startsWith('data:')).map((l) => { try { return JSON.parse(l.slice(5)); } catch { return {}; } });
@@ -152,7 +152,7 @@ async function cartesiaTTS(lines: L[], accent: string): Promise<Response | strin
     const W: { w: string; s: number; e: number }[] = ev.filter((e) => e.type === 'timestamps' && e.word_timestamps).flatMap((e) => e.word_timestamps.words.map((w: string, i: number) => ({ w, s: e.word_timestamps.start[i], e: e.word_timestamps.end[i] })));
     const n = pcm.reduce((a, c) => a + c.length, 0), all = new Uint8Array(n); let o = 0; for (const c of pcm) { all.set(c, o); o += c.length; }
     if (!n) return 'cartesia: no audio';
-    const toks = lines[0].text.split(/\s+/).filter(Boolean), res = audio(wav(all, 24000).buffer as ArrayBuffer, 'audio/wav', 'cartesia');
+    const toks = lines[0].text.split(/\s+/).filter(Boolean), res = audio(wav(all, 44100).buffer as ArrayBuffer, 'audio/wav', 'cartesia');
     if (W.length === toks.length) res.headers.set('X-Voice-Words', W.map((w) => `${Math.round(w.s * 100)},${Math.round(w.e * 100)}`).join(';'));
     return res;
   }

@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { startChunkQueue } from './lib/chunkQueue';
 import { installAudioLock } from './lib/audioLock';
 import { purgeJobs } from './lib/jobs';
-import { JobBell } from './components/JobBell';
 import { VoicePackBar } from './components/VoicePackBar';
 import { startAutoStock } from './state/exam';
 import { checkResume } from './state/resume';
@@ -66,7 +65,6 @@ export default function App() {
       </AnimatePresence>
       <Tabs />
       <Toast />
-      <JobBell />
       <VoicePackBar />
       <SearchModal />
       <ConfirmDialog />

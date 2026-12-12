@@ -123,7 +123,7 @@ export function ListenLadder() {
       <Section>
         <h3 className="m-0">🎧 Nghe theo cụm, tăng dần</h3>
         <p className="muted small m-0">Bấm <b>▶ Nghe cả câu</b> trước (như nghe đề thật); muốn nghe kỹ thì bấm <b>🔎 Nghe riêng cụm</b>. Cụm tăng dần độ dài khi tai đã quen. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. 🎓 Câu kiểu đề IELTS có đáp án cần ghi và bẫy hay gặp; 📗 Từ mới thì mỗi cụm có 1 từ mới.</p>
-        {src === 'ielts' && <div className="row gap wrap mt-2">{aiBusy ? <LoadBar label="🤖 AI đang soạn 20 câu kiểu đề IELTS mới — cứ học tiếp, xong sẽ báo 🔔" est={20} /> : <button className="btn sm ghost" onClick={genMore}>🤖 Thêm 20 câu mới (AI)</button>}<span className="muted small">{aiMsg || `Kho: ${IELTS_CHUNKS.length + extras().length} câu`}</span></div>}
+        {src === 'ielts' && <div className="row gap wrap mt-2">{aiBusy ? <LoadBar label="🤖 AI đang soạn 20 câu kiểu đề IELTS mới" est={20} /> : <button className="btn sm ghost" onClick={genMore}>🤖 Thêm 20 câu mới (AI)</button>}<span className="muted small">{aiMsg || `Kho: ${IELTS_CHUNKS.length + extras().length} câu`}</span></div>}
         <div className="mt-2"><Pills id="ld-src" value={src} onChange={(v) => { setSrc(v); setK(0); setRound([]); setChecked(false); setTyped(''); setPicked(null); }} items={[['ielts', '🎓 Câu kiểu đề IELTS'], ['words', '📗 Từ mới theo mức độ']]} /></div>
         <div className="ladder">{STEPS.map((s, i) => <span key={s} className={i < L.step ? 'done' : i === L.step ? 'on' : ''}>{s === 99 ? 'Câu' : s}</span>)}</div>
         <div className="pbar-row">

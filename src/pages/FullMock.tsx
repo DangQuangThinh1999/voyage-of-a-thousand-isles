@@ -121,7 +121,7 @@ export default function FullMock() {
     <Section>
       <h3 className="m-0">🤖 AI đang soạn đề thi đầy đủ ({have}/{need.length} phần)</h3>
       {running && <><LoadBar label={`Đang soạn ${need.filter((k) => !s.tests[k]).join(', ')}`} est={90} />
-        <p className="muted small m-0">⏳ Mất khoảng 1–2 phút. <b>Bạn cứ sang phần khác học</b> — xong sẽ có thông báo 🔔 góc phải, bấm vào là quay lại đây.</p></>}
+        <p className="muted small m-0">⏳ Mất khoảng 1–2 phút — đợi ở đây, đề sẽ tự hiện.</p></>}
       {!running && err && <><p className="note">⚠️ Có phần soạn lỗi: {err}</p><div className="row gap"><button className="btn" onClick={() => gen()}>🔁 Soạn lại phần lỗi</button><button className="btn ghost" onClick={() => setS0(NEW)}>← Quay lại</button></div></>}
     </Section>
   );

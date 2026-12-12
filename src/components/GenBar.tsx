@@ -60,7 +60,7 @@ export function GenBar({ kind, onItem }: { kind: GenKind; onItem: (it: GenItem) 
       <AnimatePresence>
         {(busy || (hrBusy && !hr)) && (
           <motion.div className="gen-wait mt-2" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-            {busy ? <><LoadBar key="gen" label={`🤖 ${WAIT[step]}`} est={35} /><p className="muted small m-0">Bạn cứ sang phần khác học — xong sẽ có thông báo 🔔, hoặc đợi ở đây bài sẽ tự hiện.</p></> : <LoadBar key="hr" label="📥 Đang lấy bài của giờ này" est={5} />}
+            {busy ? <><LoadBar key="gen" label={`🤖 ${WAIT[step]}`} est={35} /><p className="muted small m-0">⏳ Đợi ở đây, bài sẽ tự hiện.</p></> : <LoadBar key="hr" label="📥 Đang lấy bài của giờ này" est={5} />}
           </motion.div>
         )}
       </AnimatePresence>

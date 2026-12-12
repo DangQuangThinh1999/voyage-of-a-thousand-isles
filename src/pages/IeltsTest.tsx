@@ -75,7 +75,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
     </>
   );
   if (busy) return <Section><h3 className="m-0">📝 {meta?.sk} {meta?.name}</h3><LoadBar label={part.startsWith('L') ? '🤖 AI đang soạn đề + tải âm thanh bài nghe' : '🤖 AI đang soạn đề đúng format IELTS'} est={part.startsWith('R') ? 70 : 60} />
-    <p className="muted small m-0">⏳ Soạn đề mất khoảng 1 phút. <b>Bạn cứ sang phần khác học</b> — xong sẽ có thông báo 🔔 góc phải, bấm vào là mở đúng đề này.</p></Section>;
+    <p className="muted small m-0">⏳ Soạn đề mất khoảng 1 phút — đợi ở đây, đề sẽ tự hiện.</p></Section>;
   if (!T) return <Section><p className="note">⚠️ {err}</p><div className="row gap"><button className="btn" onClick={() => gen(part)}>🔁 Thử lại</button><button className="btn ghost" onClick={() => setPart(null)}>← Chọn phần khác</button></div></Section>;
 
   const header = (

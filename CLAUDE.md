@@ -317,3 +317,4 @@ User prefs: Vietnamese replies, reuse components/styles, UX clean (no layout shi
 - Version label (user request 2026-12-12): bottom of the sidebar + Settings show `v 1.2 · HH:MM DD/MM` (package.json "version" → __APP_SEMVER__; commit sha only in the tooltip). Keep that spot/format; bump the minor (1.3, 1.4…) on each notable update.
 - v1.4: Speaking label "Fluency and Coherence"; Y/N/NG instruction verbatim official; mismatch() word-limit now exact (NO MORE THAN TWO WORDS = 2; AND/OR A NUMBER allows 1 extra number). Still TODO: Pronunciation criterion, mock question counts, missing question types.
 - v1.5: mock generator enforces exact question counts (Listening 10/part, Reading 13/13/14) via schema min/maxItems + retry feedback.
+- v1.6: weekly exam GT letter = official 150 words + verbatim rubric; Speaking part1 4–5 Qs, part3 3–4 Qs.

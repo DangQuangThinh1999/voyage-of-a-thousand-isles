@@ -1,4 +1,4 @@
-import { VerTag } from './AppVersion';
+import { AppVersion } from './AppVersion';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { UNITS } from '../data';
@@ -20,7 +20,6 @@ export function Sidebar() {
   return (
     <aside id="side" className="side" aria-label="Tổng quan">
       <div className="side-lv">
-        <VerTag />
         <small>Trình độ ước tính</small>
         <b>IELTS {levelNow(P)}</b>
         <TargetPicker />
@@ -60,6 +59,7 @@ export function Sidebar() {
           );
         })}
       </div>
+      <AppVersion />
     </aside>
   );
 }

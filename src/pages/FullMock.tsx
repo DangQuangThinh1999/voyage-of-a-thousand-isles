@@ -125,7 +125,7 @@ export default function FullMock() {
       {!running && err && <><p className="note">⚠️ Có phần soạn lỗi: {err}</p><div className="row gap"><button className="btn" onClick={() => gen()}>🔁 Soạn lại phần lỗi</button><button className="btn ghost" onClick={() => setS0(NEW)}>← Quay lại</button></div></>}
     </Section>
   );
-  if (s.stage === 'grading') return <Section><h3 className="m-0">🧑‍🏫 Đang chấm bài…</h3><LoadBar label="AI chấm Writing Task 1 & 2 theo 4 tiêu chí" est={40} /></Section>;
+  if (s.stage === 'grading') return <Section><h3 className="m-0">🧑‍🏫 Đang chấm bài…</h3><LoadBar label="Đang chấm Writing Task 1 & 2 theo 4 tiêu chí IELTS" est={40} /></Section>;
 
   // Đề đã soạn xong nhưng chưa bắt đầu tính giờ
   if ((s.stage === 'R' || s.stage === 'W') && !s.t0) return (

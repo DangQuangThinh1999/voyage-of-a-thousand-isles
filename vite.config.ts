@@ -10,5 +10,5 @@ const sha = (process.env.VERCEL_GIT_COMMIT_SHA || (() => { try { return execSync
 export default defineConfig({
   base: '/',
   plugins: [react(), tailwindcss()],
-  define: { __APP_VER__: JSON.stringify(sha), __APP_BUILT__: JSON.stringify(new Date().toISOString()) },
+  define: { __APP_SEMVER__: JSON.stringify(process.env.npm_package_version || '1.0.0'), __APP_VER__: JSON.stringify(sha), __APP_BUILT__: JSON.stringify(new Date().toISOString()) },
 });

@@ -12,7 +12,7 @@ import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, tab, useApp } from '../state/store';
 
-import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, KEY0, PARTS, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
+import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, instrOf, KEY0, PARTS, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
 
 /** only = chỉ hiện các phần của 1 kỹ năng (dùng trong Luyện tập → Đọc / Nghe / Viết / Nói) */
 export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {}) {
@@ -58,7 +58,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   const left = !meta ? 0 : !start ? meta.min * 60 : Math.max(0, meta.min * 60 - Math.floor((now - start) / 1000));
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   const qs = T?.questions || [];
-  const ok = qs.filter((q) => right(q, ans[q.n])).length;
+  const ok = qs.filter((q) => right(q, ans[q.n], instrOf(T || undefined, q.n))).length;
   const submit = () => { setDone(true); stopSpeaking(); addXP(ok * 2); if (qs.length && ok / qs.length >= 0.7) celebrate(`🏆 Band ~${bandOf(ok, qs.length, part || 'L')}`, { big: true }); };
 
   if (!part || (!T && !busy && !err)) return (

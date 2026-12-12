@@ -1,3 +1,4 @@
+import { gapOk } from '../lib/answer';
 import { bandOf } from '../lib/band';
 // Đề kiểm tra do AI (Gemini) soạn: bấm Kiểm tra → soạn nền (có thanh tiến trình, đi trang khác vẫn chạy) → xong hiện popup vào làm.
 // Đề chưa làm được giữ tới hết ngày. Mỗi lần làm lại là một đề MỚI. Làm hết 4 kỹ năng rồi nộp → chấm một lần (đáp án + AI sửa trọn bài).
@@ -7,7 +8,6 @@ import { bankRange } from '../data/bank';
 import { KINDS, levelNow, tallySkill, unitProg, weekNow, weekUnits } from '../lib/progress';
 import { roadmap, weekRange } from '../lib/roadmap';
 import { promoteWords } from '../lib/srs';
-import { norm } from '../lib/text';
 import { dayKey, sample } from '../lib/util';
 import { scriptRoles, stopSpeaking, stripSpeaker } from '../lib/speech';
 import { addXP, app, emit, go, save, toast } from './store';
@@ -287,8 +287,7 @@ function validate(X: Exam) {
 export const qid = (sec: SecKey, i: number) => `${sec}.${i}`;
 /** Đáp án gõ: chấp nhận mọi cách viết trong answer_text (ngăn bằng |), không phân biệt hoa thường, dấu câu */
 export function typedOk(q: ExamQ, v: unknown) {
-  const a = norm(String(v || '')).replace(/^(a|an|the) /, '');
-  return !!a && q.answer_text.split('|').some((x) => { const b = norm(x).replace(/^(a|an|the) /, ''); return a === b; }); // số ít / số nhiều sai = sai (như IELTS)
+  return gapOk(q.answer_text, String(v || '')); // cùng luật chấm với đề IELTS (số = chữ, Anh = Mỹ, số ít/nhiều sai = sai)
 }
 export const isRight = (q: ExamQ, v: unknown) => (q.type === 'type' ? typedOk(q, v) : v === q.answer);
 export const SPEAK_QS = (X: Exam) => [...X.speaking.part1.map((x) => x.en), X.speaking.part2.cue + ' You should say: ' + X.speaking.part2.points.join('; '), ...X.speaking.part3.map((x) => x.en)];

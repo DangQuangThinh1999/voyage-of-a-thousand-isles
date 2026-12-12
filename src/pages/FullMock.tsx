@@ -5,7 +5,7 @@ import { CoachReport, Pills, Section } from '../components/ui';
 import { LoadBar } from '../components/Progress';
 import { TapText } from '../components/TapText';
 import { celebrate } from '../components/Celebrate';
-import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
+import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, instrOf, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
 import { coachWriting, type CoachResult } from '../lib/coach';
 import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
@@ -81,7 +81,7 @@ export default function FullMock() {
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
 
   // ---- điểm ----
-  const score = (k: Sk) => { const qs = KEYS[k].flatMap((p) => (s.tests[p]?.questions || []).map((q) => right(q, s.ans[p]?.[q.n]))); return [qs.filter(Boolean).length, qs.length] as const; };
+  const score = (k: Sk) => { const qs = KEYS[k].flatMap((p) => (s.tests[p]?.questions || []).map((q) => right(q, s.ans[p]?.[q.n], instrOf(s.tests[p], q.n)))); return [qs.filter(Boolean).length, qs.length] as const; };
   const band = (k: Sk): number | null => {
     if (!s.sel.includes(k)) return null;
     if (k === 'W') { const tb = (t: 'W1' | 'W2') => s.wb?.[t]?.band ?? (wc(s.essay[t]) > 0 ? 1 : 0), a = tb('W1'), b = tb('W2'); /* ≤ 20 từ = band 1, để trống = 0 (chuẩn IELTS) */ return round5((a + 2 * b) / 3); } // Task 2 tính gấp đôi Task 1

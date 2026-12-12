@@ -1,3 +1,4 @@
+import { gapOk } from '../lib/answer';
 // Bộ khung câu hỏi IELTS dùng chung: 📝 Đề IELTS (luyện từng phần) và 🏁 Thi thử đầy đủ.
 import { SpeechAnalysis } from './SpeechAnalysis';
 import { aiFetch } from '../lib/ai';
@@ -29,14 +30,16 @@ export const PARTS: { k: PartKey; sk: string; name: string; info: string; min: n
 ];
 export { bandOf, BAND_L, BAND_R } from '../lib/band';
 export const letter = (opt: string) => opt.trim().match(/^([A-Za-z]{1,4})[ .)]/)?.[1] || opt.trim();
-const nz = (s: string) => s.toLowerCase().replace(/[^a-z0-9£$€% ]+/g, ' ').replace(/\b(a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
-export const right = (q: Q, v?: string) => {
+/** instr = hướng dẫn của nhóm câu (giới hạn số từ) */
+export const right = (q: Q, v?: string, instr = '') => {
   if (!v) return false;
-  if (q.type === 'gap') return q.answer.split('|').some((a) => nz(a) === nz(v));
+  if (q.type === 'gap') return gapOk(q.answer, v, instr);
   if (q.type === 'tfng' || q.type === 'ynng') return v === q.answer.trim().toLowerCase();
   return v.trim().toLowerCase() === letter(q.answer).toLowerCase();
 };
 export const KEY0 = 'ht.ielts.test.v1';
+/** Hướng dẫn của nhóm chứa câu n (để biết giới hạn số từ) */
+export const instrOf = (T: Pick<Test, 'groups'> | undefined, n: number) => (T?.groups || []).find((g) => { const [a, b] = g.range.split(/[–-]/).map((x) => +x.trim()); return n >= a && n <= (b || a); })?.instructions || '';
 
 export function Chart({ c }: { c: NonNullable<Test['chart']> }) {
   const W = 340, H = 200, P = 34, max = Math.max(1, ...c.series.flatMap((s) => s.values)) * 1.1, COL = ['#22d3ee', '#a78bfa', '#fbbf24', '#f472b6'];
@@ -93,7 +96,7 @@ export function QGroups({ T, ans, setAns, done }: { T: Test; ans: Record<number,
             {g.heading && <h4 className="ie-h">{g.heading}</h4>}
             {g.options && g.options.length > 0 && <div className="ie-box">{g.options.map((o) => <div key={o}>{o}</div>)}</div>}
             {inG.map((q) => {
-              const v = ans[q.n], ok1 = right(q, v);
+              const v = ans[q.n], ok1 = right(q, v, g.instructions);
               return (
                 <div key={q.n} className={'ie-q' + (done ? (ok1 ? ' ok' : ' bad') : '')}>
                   <div className="ie-qt"><span className="ie-n">{q.n}</span><span>{q.q}</span></div>

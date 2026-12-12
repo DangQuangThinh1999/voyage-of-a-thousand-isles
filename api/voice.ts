@@ -144,7 +144,7 @@ async function cartesiaTTS(lines: L[], accent: string): Promise<Response | strin
   if (lines.length === 1 && lines[0].text.length <= 600) {
     const x = await fetch('https://api.cartesia.ai/tts/sse', {
       method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: lines[0].text, voice: { mode: 'id', id: id(lines[0].g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.8) }, output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 44100 }, add_timestamps: true }),
+      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: lines[0].text, voice: { mode: 'id', id: id(lines[0].g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.9) }, output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 44100 }, add_timestamps: true }),
     });
     if (!x.ok) return `cartesia: ${x.status} ${(await x.text()).slice(0, 140)}`;
     const ev = (await x.text()).split('\n').filter((l) => l.startsWith('data:')).map((l) => { try { return JSON.parse(l.slice(5)); } catch { return {}; } });
@@ -159,7 +159,7 @@ async function cartesiaTTS(lines: L[], accent: string): Promise<Response | strin
     const r = await perTurn(lines, async (l) => {
     const x = await fetch('https://api.cartesia.ai/tts/bytes', {
       method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: l.text, voice: { mode: 'id', id: id(l.g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.8) }, output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 } }),
+      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: l.text, voice: { mode: 'id', id: id(l.g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.9) }, output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 } }),
     });
     return x.ok ? x.arrayBuffer() : `cartesia: ${x.status} ${(await x.text()).slice(0, 140)}`;
   });
@@ -205,7 +205,7 @@ async function deepgramTTS(lines: L[], accent: string): Promise<Response | strin
   const vs = await deepgramVoices(), reg = isUS(accent) ? 'us' : isAU(accent) ? 'au' : 'gb';
   const id = (g: 'f' | 'm') => (g === 'f' ? env.DEEPGRAM_VOICE_F : env.DEEPGRAM_VOICE_M) || vs[reg + g] || vs['gb' + g] || (g === 'f' ? 'aura-2-pandora-en' : 'aura-2-draco-en');
   const r = await perTurn(lines, async (l) => {
-    const x = await fetch(`https://api.deepgram.com/v1/speak?model=${id(l.g)}&encoding=mp3&speed=${env.DEEPGRAM_SPEED || 0.9}`, {
+    const x = await fetch(`https://api.deepgram.com/v1/speak?model=${id(l.g)}&encoding=mp3&speed=${env.DEEPGRAM_SPEED || 1}`, {
       method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: l.text }),
     });
     return x.ok ? x.arrayBuffer() : `deepgram: ${x.status} ${(await x.text()).slice(0, 140)}`;

@@ -1,3 +1,4 @@
+import { AppVersion } from '../components/AppVersion';
 import { AiQuotaCard } from './Admin';
 import { Card } from '../components/Card';
 import { startRename } from '../components/NickModal';
@@ -43,6 +44,7 @@ export function Settings() {
           options={GOALS.map((m) => ({ value: m, label: <b>{m} phút</b>, sub: m === 210 ? 'đủ cho 5.5 / 3 tháng' : `${(m / 60).toFixed(1)} giờ` }))} />
       </Card>
       <Card><h3>Xóa tiến độ</h3><p className="muted small">Xóa toàn bộ tiến độ trên máy này. Không thể hoàn tác.</p><button className="btn danger" data-act="reset" onClick={reset}>Xóa tiến độ</button></Card>
+      <p className="center muted small">Phiên bản <AppVersion className="" /> · tải lại trang để lấy bản mới nhất</p>
     </>
   );
 }

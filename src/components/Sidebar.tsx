@@ -1,3 +1,4 @@
+import { AppVersion } from './AppVersion';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { UNITS } from '../data';
@@ -58,6 +59,7 @@ export function Sidebar() {
           );
         })}
       </div>
+      <AppVersion />
     </aside>
   );
 }

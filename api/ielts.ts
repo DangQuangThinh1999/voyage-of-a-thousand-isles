@@ -58,7 +58,8 @@ export async function POST(req: Request): Promise<Response> {
   const user = `${spec}${v ? `\nBIẾN THỂ DẠNG CÂU (đề thật hay đổi dạng): ${v}` : ''}\nĐộ khó: IELTS band mục tiêu ${String(b.band || '6.0').slice(0, 4)} (đề thật luôn có câu dễ → khó).${avoid.length ? `\nTránh chủ đề đã làm: ${avoid.join('; ')}` : ''}\n(Mã chống trùng nội bộ, TUYỆT ĐỐI không đưa vào title hay nội dung: ${Math.random().toString(36).slice(2, 8)}.)`;
   // Bắt buộc đủ phần theo từng kỹ năng (trước đây chỉ bắt buộc title → có lúc AI trả đề rỗng: không lời thoại, không câu hỏi)
   const k = String(b.part)[0], need = NEED[k === 'W' ? String(b.part) : k] || [];
-  const schema = { ...SCHEMA, properties: { ...SCHEMA.properties, questions: { type: 'ARRAY', items: Q, minItems: k === 'L' ? 10 : k === 'R' ? 12 : 0 } }, required: ['title', ...need] };
+  const want = k === 'L' ? 10 : k === 'R' ? (String(b.part) === 'R3' ? 14 : 13) : 0; // đề thật: mỗi phần Nghe 10 câu; Đọc 13/13/14
+  const schema = { ...SCHEMA, properties: { ...SCHEMA.properties, questions: { type: 'ARRAY', items: Q, minItems: want, ...(want ? { maxItems: want } : {}) } }, required: ['title', ...need] };
   const t0 = Date.now(); let last: Response | null = null, fix = '';
   for (let i = 0; i < 2 && Date.now() - t0 < 150_000; i++) {
     const r = await gemini(SYS, user + fix, schema, 0.8, false, 110_000, 270_000 - (Date.now() - t0));
@@ -68,6 +69,7 @@ export async function POST(req: Request): Promise<Response> {
     if (bad) continue;
     // Đáp án câu điền PHẢI có thật trong băng / bài đọc (đúng như người nói đọc) và đúng giới hạn số từ → không lệch giữa nghe và đáp án
     const miss = k === 'L' || k === 'R' ? mismatch(d as unknown as Doc) : [];
+    if (want && (d.questions as unknown[]).length !== want) miss.push(`phải đúng ${want} câu hỏi, đang có ${(d.questions as unknown[]).length}`);
     if (!miss.length) return r;
     last = r; fix = `\nLẦN TRƯỚC SAI (phải sửa): ${miss.join('; ')}. Mỗi đáp án câu điền phải xuất hiện NGUYÊN VĂN trong ${k === 'L' ? 'script (đúng từ người nói đọc ra)' : 'passage'} và đúng giới hạn số từ của hướng dẫn.`;
   }

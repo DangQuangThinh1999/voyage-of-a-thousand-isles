@@ -98,7 +98,6 @@ function IeltsSpeaking() {
   const cefr = ai ? ai.cefr : lv === 0 ? 'A1' : LEVELS[lv - 1].cefr;
   function reset() { setSay(null); setRep(null); setErr(''); setTalk(null); }
   // Giám khảo đọc câu hỏi khi chuyển câu
-  useEffect(() => { const t = setTimeout(() => speak(q.q), 400); return () => clearTimeout(t); }, [q.q]);
   const next = () => { setQi(qi + 1); reset(); };
   async function record() {
     if (busy) { stopListening(); return; }

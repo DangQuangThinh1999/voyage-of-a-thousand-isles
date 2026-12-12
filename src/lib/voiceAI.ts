@@ -8,8 +8,8 @@ import { ieltsSay } from './ieltsSay';
 
 // v2: bỏ hết file cũ (đọc sai số/mã, giọng Gemini/Kokoro cũ) → tạo lại bằng giọng đã kiểm tra
 // v3: file mới có kèm thời điểm từng chữ (cắt cụm / câu đúng khung) và đã được máy nghe kiểm tra đúng chữ
-const CACHE = 'ht-voice-v4'; // v4: giọng 44,1 kHz (rõ như bản trước, v3 chỉ 24 kHz)
-if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3']) caches.delete(old).catch(() => {});
+const CACHE = 'ht-voice-v5'; // v5: 44,1 kHz + đọc chậm lại như băng IELTS (Cartesia 0.8×, Deepgram 0.9× ≈ tốc độ băng IELTS)
+if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4']) caches.delete(old).catch(() => {});
 let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 /** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
 export const canResume = () => !!cur && (long || isLongMode());

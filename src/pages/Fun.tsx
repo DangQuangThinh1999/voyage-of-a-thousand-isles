@@ -99,7 +99,6 @@ function Spell({ cefr, round, next, hear }: { cefr: string; round: number; next:
   const w = ws?.[i];
   const mix = useMemo(() => { if (!w) return ''; let m = w.w; for (let k = 0; k < 5 && m === w.w; k++) m = shuffle(w.w.split('')).join(''); return m; }, [w]);
   const role = useMemo(() => roleFor(String(Date.now()) + round), [round]);
-  useEffect(() => { if (hear && w) setTimeout(() => speak(w.w, false, role), 300); }, [hear, w, role]);
   if (!ws) return <Loading />;
   if (!w) return <section className="card fun center"><div className="huge">🏁</div><h3>Đúng {score}/{ws.length} từ</h3><button className="btn" onClick={next}>🎲 Ván mới</button></section>;
   const check = () => { const good = v.trim().toLowerCase() === w.w; setOk(good); if (good) { setScore(score + 1); addXP(1); celebrate('+1 ⭐'); if (i + 1 === ws.length && score + 1 >= ws.length * 0.7) setTimeout(() => celebrate(score + 1 === ws.length ? '🏆 Đúng hết!' : '👏 Làm tốt lắm!', { big: score + 1 === ws.length }), 400); } speak(w.w); };

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { bankRange, CEFR_RANGE, firstSense, type BankWord } from '../data/bank';
 import { loadLex, wordIpa } from '../lib/lex';
-import { isAudioBusy, roleFor, speak, stopSpeaking, LANG_NAME } from '../lib/speech';
+import { roleFor, speak, stopSpeaking, LANG_NAME } from '../lib/speech';
 import { scoreSpeech } from '../lib/text';
 import { addDays, dayKey, shuffle } from '../lib/util';
 import { addXP, emit, save, useApp } from '../state/store';
@@ -71,7 +71,7 @@ export function ListenLadder() {
   const [showTxt, setShowTxt] = useState(false);
   useEffect(() => setShowTxt(false), [item]); // câu mới → làm mờ lại
   const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed, { text: item.s.full, at: item.at }); };
-  useEffect(() => { if (item) { const t = setTimeout(() => { if (!isAudioBusy()) speak(item.s.full, false, role, speed); }, 350); return () => { clearTimeout(t); stopSpeaking(); }; } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopSpeaking(), [item]); // không tự phát: người học tự bấm ▶ // eslint-disable-line react-hooks/exhaustive-deps
   /** 🤖 AI soạn 20 câu IELTS mới: kiểm tra đáp án có trong câu, độ dài 8–22 từ, không trùng → lưu thêm vào kho */
   // Soạn thêm câu chạy NỀN: rời trang vẫn chạy, xong có thông báo 🔔
   const JK = 'ht.ladder.job'; useJobs(); const aiBusy = jobRunning(JK);
@@ -122,7 +122,7 @@ export function ListenLadder() {
     <>
       <Section>
         <h3 className="m-0">🎧 Nghe theo cụm, tăng dần</h3>
-        <p className="muted small m-0">Mỗi câu tự phát <b>cả câu</b> trước (như nghe đề thật); muốn nghe kỹ thì bấm <b>🔎 Nghe riêng cụm</b>. Cụm tăng dần độ dài khi tai đã quen. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. 🎓 Câu kiểu đề IELTS có đáp án cần ghi và bẫy hay gặp; 📗 Từ mới thì mỗi cụm có 1 từ mới.</p>
+        <p className="muted small m-0">Bấm <b>▶ Nghe cả câu</b> trước (như nghe đề thật); muốn nghe kỹ thì bấm <b>🔎 Nghe riêng cụm</b>. Cụm tăng dần độ dài khi tai đã quen. Đúng ≥ 80% trong {ROUND} cụm liên tiếp thì lên bậc. 🎓 Câu kiểu đề IELTS có đáp án cần ghi và bẫy hay gặp; 📗 Từ mới thì mỗi cụm có 1 từ mới.</p>
         {src === 'ielts' && <div className="row gap wrap mt-2">{aiBusy ? <LoadBar label="🤖 AI đang soạn 20 câu kiểu đề IELTS mới — cứ học tiếp, xong sẽ báo 🔔" est={20} /> : <button className="btn sm ghost" onClick={genMore}>🤖 Thêm 20 câu mới (AI)</button>}<span className="muted small">{aiMsg || `Kho: ${IELTS_CHUNKS.length + extras().length} câu`}</span></div>}
         <div className="mt-2"><Pills id="ld-src" value={src} onChange={(v) => { setSrc(v); setK(0); setRound([]); setChecked(false); setTyped(''); setPicked(null); }} items={[['ielts', '🎓 Câu kiểu đề IELTS'], ['words', '📗 Từ mới theo mức độ']]} /></div>
         <div className="ladder">{STEPS.map((s, i) => <span key={s} className={i < L.step ? 'done' : i === L.step ? 'on' : ''}>{s === 99 ? 'Câu' : s}</span>)}</div>
@@ -145,7 +145,7 @@ export function ListenLadder() {
           {!checked && !showTxt && <small className="muted">👂 Nghe cả câu trước — chạm vào câu mờ để xem chữ</small>}
           {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
         </div>
-        <div className="row gap wrap"><button className="btn ghost" data-auto onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe lại cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
+        <div className="row gap wrap"><button className="btn ghost" data-auto onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
           {!checked && <button className="btn ghost sm" onClick={() => setHint(true)}>💡 Gợi ý</button>}</div>
         {hint && !checked && <p className="muted small m-0">{toks(item.chunk).length} từ · bắt đầu: {toks(item.chunk).map((t) => t[0] + '…').join(' ')}</p>}
         {mode === 'type'

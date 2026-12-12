@@ -88,7 +88,6 @@ function Pairs({ d }: { d: Pron }) {
   const [pick, setPick] = useState<'a' | 'b' | null>(null);
   const [sc, setSc] = useState([0, 0]);
   const P = d.minimal_pairs[i % d.minimal_pairs.length], target = P[which];
-  useEffect(() => { const t = setTimeout(() => speak(target[0]), 300); return () => clearTimeout(t); }, [i, which]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = () => { setI(Math.floor(Math.random() * d.minimal_pairs.length)); setWhich(Math.random() < 0.5 ? 'a' : 'b'); setPick(null); };
   return (
     <Section>

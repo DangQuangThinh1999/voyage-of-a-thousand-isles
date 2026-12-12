@@ -8,8 +8,8 @@ import { ieltsSay } from './ieltsSay';
 
 // v2: bỏ hết file cũ (đọc sai số/mã, giọng Gemini/Kokoro cũ) → tạo lại bằng giọng đã kiểm tra
 // v3: file mới có kèm thời điểm từng chữ (cắt cụm / câu đúng khung) và đã được máy nghe kiểm tra đúng chữ
-const CACHE = 'ht-voice-v9'; // v9: ElevenLabs trước (nối âm tự nhiên), Deepgram 1× dự phòng
-if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5', 'ht-voice-v6', 'ht-voice-v7', 'ht-voice-v8']) caches.delete(old).catch(() => {});
+const CACHE = 'ht-voice-v10'; // v10: Gemini → ElevenLabs trước (người học chọn sau khi so sánh)
+if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5', 'ht-voice-v6', 'ht-voice-v7', 'ht-voice-v8', 'ht-voice-v9']) caches.delete(old).catch(() => {});
 let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 /** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
 export const canResume = () => !!cur && (long || isLongMode());
@@ -69,7 +69,7 @@ async function fetchVoice0(key: string, lines: Line[], accent: string, my: numbe
     const c = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
     const hit = c && (await c.match(key));
     if (hit) { setTimes(key, hit.headers.get('X-Voice-Words')); return await hit.blob(); }
-    // Giọng chuẩn nhanh nhất trước: server (ElevenLabs → Deepgram → Cartesia → Gemini, cái nào hết lượt tự chuyển cái sau)
+    // Giọng chuẩn nhanh nhất trước: server (Gemini → ElevenLabs → Deepgram → Cartesia, cái nào hết lượt tự chuyển cái sau)
     // → tất cả lỗi thì Kokoro (chạy trên máy, Anh-Anh, đúng từng chữ) → cuối cùng mới là giọng máy
     const sv = await server(key, lines, accent, my, warn);
     if (sv) return sv;

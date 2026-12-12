@@ -28,8 +28,8 @@ export async function POST(req: Request): Promise<Response> {
   const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500) })).filter((l) => l.text).slice(0, 24) as { g: 'f' | 'm'; text: string }[];
   if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 3000) return json({ error: 'bad_text', msg: 'Đoạn quá dài — trình duyệt tự chia nhỏ (≤22 câu, ≤2400 ký tự)' }, 400);
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
-  // Thứ tự: ElevenLabs trước (người học đánh giá nối âm, trọng âm, ngữ điệu tự nhiên nhất; giờ có máy nghe kiểm tra đúng chữ)
-  // → Deepgram (1×, tự nhiên; 0.9× làm tách rời chữ, mất nối âm) → Cartesia (dự phòng, 0.65× vì đọc rất nhanh) → Gemini.
+  // Thứ tự do người học nghe so sánh và chọn (2026-12-12): Gemini → ElevenLabs (nối âm, trọng âm giống băng IELTS nhất)
+  // → Deepgram → Cartesia. Mọi file đều qua máy nghe kiểm tra đúng chữ; giọng hết lượt tự chuyển giọng sau.
   // Giọng nào hết lượt / lỗi thì nghỉ 10 phút, chuyển giọng sau. engine = tên 1 giọng để thử riêng (trang Quản lý).
   const chain: string[] = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
   // Đọc lại để KIỂM TRA: máy nghe (Deepgram) chép lại file vừa tạo, so từng chữ với bài. Thừa / thiếu / sai chữ → đọc lại bằng giọng sau.
@@ -87,7 +87,7 @@ async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ 
     return { err: D[n][m], times: S.map((s, t) => `${Math.round(s * 100)},${Math.round(E[t] * 100)}`).join(';') };
   } catch { return null; }
 }
-const ENGINES = ['elevenlabs', 'deepgram', 'cartesia', 'gemini'] as const;
+const ENGINES = ['gemini', 'elevenlabs', 'deepgram', 'cartesia'] as const;
 const rest: Record<string, number> = {};
 const env = process.env;
 function on(e: string) {

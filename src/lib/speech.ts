@@ -97,10 +97,23 @@ function unlock() {
   if (unlocked) return;
   unlocked = true;
   try { if (TTS && !useAudio) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; TTS.speak(u); } } catch { /* bỏ qua */ }
+  keepAudioAwake();
   // mở khóa phát âm thanh cho đường dự phòng
   try { player = new Audio(); player.muted = true; player.play().catch(() => {}); player.pause(); player.muted = false; } catch { /* bỏ qua */ }
 }
+// Loa / tai nghe (nhất là Bluetooth, Windows) "ngủ" khi im lặng: mỗi lần bắt đầu phát lại bật lên từ từ → chữ đầu bị nhỏ rồi to dần.
+// Giữ đường âm thanh luôn mở bằng 1 nguồn IM LẶNG (âm lượng 0) → câu nào cũng rõ ngay từ chữ đầu.
+let keepCtx: AudioContext | null = null;
+function keepAudioAwake() {
+  try {
+    const C = window.AudioContext || W.webkitAudioContext; if (!C) return;
+    if (!keepCtx) { keepCtx = new C(); const g = keepCtx.createGain(); g.gain.value = 0; const o = keepCtx.createOscillator(); o.connect(g).connect(keepCtx.destination); o.start(); }
+    if (keepCtx.state === 'suspended') keepCtx.resume().catch(() => {});
+  } catch { /* bỏ qua */ }
+}
 if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => keepAudioAwake(), { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && keepCtx) keepCtx.resume().catch(() => {}); });
   for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, { capture: true, passive: true });
   if (TTS) TTS.getVoices(); // nạp sẵn danh sách giọng (Chrome tải không đồng bộ)
 }

@@ -28,7 +28,8 @@ export async function POST(req: Request): Promise<Response> {
   const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500) })).filter((l) => l.text).slice(0, 24) as { g: 'f' | 'm'; text: string }[];
   if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 3000) return json({ error: 'bad_text', msg: 'Đoạn quá dài — trình duyệt tự chia nhỏ (≤22 câu, ≤2400 ký tự)' }, 400);
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
-  // Thứ tự (đã đo trên câu thật của app, đọc đúng 100% từng chữ): Cartesia nhanh nhất (~0,8 giây/câu) → Deepgram (~1,9 giây) → ElevenLabs → Gemini.
+  // Thứ tự: Deepgram trước — đo theo băng Cambridge IELTS 19 thật (136–145 từ/phút): Deepgram 0.9× = 142 từ/phút (khớp),
+  // Cartesia đọc 205–238 từ/phút (quá nhanh) nên chỉ dự phòng ở 0.65×. → ElevenLabs → Gemini.
   // Giọng nào hết lượt / lỗi thì nghỉ 10 phút, chuyển giọng sau. engine = tên 1 giọng để thử riêng (trang Quản lý).
   const chain: string[] = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
   // Đọc lại để KIỂM TRA: máy nghe (Deepgram) chép lại file vừa tạo, so từng chữ với bài. Thừa / thiếu / sai chữ → đọc lại bằng giọng sau.
@@ -86,7 +87,7 @@ async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ 
     return { err: D[n][m], times: S.map((s, t) => `${Math.round(s * 100)},${Math.round(E[t] * 100)}`).join(';') };
   } catch { return null; }
 }
-const ENGINES = ['cartesia', 'deepgram', 'elevenlabs', 'gemini'] as const;
+const ENGINES = ['deepgram', 'cartesia', 'elevenlabs', 'gemini'] as const;
 const rest: Record<string, number> = {};
 const env = process.env;
 function on(e: string) {
@@ -144,22 +145,23 @@ async function cartesiaTTS(lines: L[], accent: string): Promise<Response | strin
   if (lines.length === 1 && lines[0].text.length <= 600) {
     const x = await fetch('https://api.cartesia.ai/tts/sse', {
       method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: lines[0].text, voice: { mode: 'id', id: id(lines[0].g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.9) }, output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 44100 }, add_timestamps: true }),
+      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: lines[0].text, voice: { mode: 'id', id: id(lines[0].g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.65) }, output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 44100 }, add_timestamps: true }),
     });
     if (!x.ok) return `cartesia: ${x.status} ${(await x.text()).slice(0, 140)}`;
     const ev = (await x.text()).split('\n').filter((l) => l.startsWith('data:')).map((l) => { try { return JSON.parse(l.slice(5)); } catch { return {}; } });
     const pcm = ev.filter((e) => e.type === 'chunk' && e.data).map((e) => Uint8Array.from(atob(e.data), (c) => c.charCodeAt(0)));
     const W: { w: string; s: number; e: number }[] = ev.filter((e) => e.type === 'timestamps' && e.word_timestamps).flatMap((e) => e.word_timestamps.words.map((w: string, i: number) => ({ w, s: e.word_timestamps.start[i], e: e.word_timestamps.end[i] })));
-    const n = pcm.reduce((a, c) => a + c.length, 0), all = new Uint8Array(n); let o = 0; for (const c of pcm) { all.set(c, o); o += c.length; }
+    // 0,2 giây im lặng đầu file: loa/tai nghe kịp "thức dậy" → chữ đầu (vd "In") không bị nhỏ rồi mới to dần
+    const PAD = Math.round(0.2 * 44100) * 2, n = pcm.reduce((a, c) => a + c.length, 0), all = new Uint8Array(PAD + n); let o = PAD; for (const c of pcm) { all.set(c, o); o += c.length; }
     if (!n) return 'cartesia: no audio';
     const toks = lines[0].text.split(/\s+/).filter(Boolean), res = audio(wav(all, 44100).buffer as ArrayBuffer, 'audio/wav', 'cartesia');
-    if (W.length === toks.length) res.headers.set('X-Voice-Words', W.map((w) => `${Math.round(w.s * 100)},${Math.round(w.e * 100)}`).join(';'));
+    if (W.length === toks.length) res.headers.set('X-Voice-Words', W.map((w) => `${Math.round(w.s * 100) + 20},${Math.round(w.e * 100) + 20}`).join(';'));
     return res;
   }
     const r = await perTurn(lines, async (l) => {
     const x = await fetch('https://api.cartesia.ai/tts/bytes', {
       method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: l.text, voice: { mode: 'id', id: id(l.g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.9) }, output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 } }),
+      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: l.text, voice: { mode: 'id', id: id(l.g) }, language: 'en', generation_config: { speed: +(env.CARTESIA_SPEED || 0.65) }, output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 } }),
     });
     return x.ok ? x.arrayBuffer() : `cartesia: ${x.status} ${(await x.text()).slice(0, 140)}`;
   });
@@ -205,7 +207,7 @@ async function deepgramTTS(lines: L[], accent: string): Promise<Response | strin
   const vs = await deepgramVoices(), reg = isUS(accent) ? 'us' : isAU(accent) ? 'au' : 'gb';
   const id = (g: 'f' | 'm') => (g === 'f' ? env.DEEPGRAM_VOICE_F : env.DEEPGRAM_VOICE_M) || vs[reg + g] || vs['gb' + g] || (g === 'f' ? 'aura-2-pandora-en' : 'aura-2-draco-en');
   const r = await perTurn(lines, async (l) => {
-    const x = await fetch(`https://api.deepgram.com/v1/speak?model=${id(l.g)}&encoding=mp3&speed=${env.DEEPGRAM_SPEED || 1}`, {
+    const x = await fetch(`https://api.deepgram.com/v1/speak?model=${id(l.g)}&encoding=mp3&speed=${env.DEEPGRAM_SPEED || 0.9}`, {
       method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: l.text }),
     });
     return x.ok ? x.arrayBuffer() : `deepgram: ${x.status} ${(await x.text()).slice(0, 140)}`;

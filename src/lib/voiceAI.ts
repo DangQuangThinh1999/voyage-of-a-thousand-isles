@@ -8,8 +8,8 @@ import { ieltsSay } from './ieltsSay';
 
 // v2: bỏ hết file cũ (đọc sai số/mã, giọng Gemini/Kokoro cũ) → tạo lại bằng giọng đã kiểm tra
 // v3: file mới có kèm thời điểm từng chữ (cắt cụm / câu đúng khung) và đã được máy nghe kiểm tra đúng chữ
-const CACHE = 'ht-voice-v6'; // v6: tốc độ Cartesia 0.9×, Deepgram 1× (người học chọn nhanh hơn v5 0.1)
-if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5']) caches.delete(old).catch(() => {});
+const CACHE = 'ht-voice-v8'; // v8: Deepgram 0.9× trước (tốc độ khớp băng Cambridge IELTS 19 ≈ 140 từ/phút)
+if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5', 'ht-voice-v6', 'ht-voice-v7']) caches.delete(old).catch(() => {});
 let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 /** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
 export const canResume = () => !!cur && (long || isLongMode());
@@ -69,7 +69,7 @@ async function fetchVoice0(key: string, lines: Line[], accent: string, my: numbe
     const c = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
     const hit = c && (await c.match(key));
     if (hit) { setTimes(key, hit.headers.get('X-Voice-Words')); return await hit.blob(); }
-    // Giọng chuẩn nhanh nhất trước: server (Cartesia → Deepgram → ElevenLabs → Gemini, cái nào hết lượt tự chuyển cái sau)
+    // Giọng chuẩn nhanh nhất trước: server (Deepgram → Cartesia → ElevenLabs → Gemini, cái nào hết lượt tự chuyển cái sau)
     // → tất cả lỗi thì Kokoro (chạy trên máy, Anh-Anh, đúng từng chữ) → cuối cùng mới là giọng máy
     const sv = await server(key, lines, accent, my, warn);
     if (sv) return sv;
@@ -199,7 +199,7 @@ async function speakSlice0(lines: Line[], accent: string, from: number, to: numb
     // cắt ở chỗ NHỎ TIẾNG NHẤT quanh ranh giới 2 chữ (khe tự nhiên giữa 2 âm) → không mất chữ nối, không lấn sang chữ bên cạnh
     const ch = b.getChannelData(0), sr = b.sampleRate, rms = (t: number) => { const i0 = Math.max(0, Math.round((t - 0.005) * sr)), i1 = Math.min(ch.length, Math.round((t + 0.005) * sr)); let e = 0; for (let i = i0; i < i1; i++) e += ch[i] * ch[i]; return e / Math.max(1, i1 - i0); };
     const snap = (lo: number, hi: number, at: number) => { let bt = at, be = Infinity; for (let t = Math.max(0, lo); t <= Math.min(b.duration, hi); t += 0.004) { const e = rms(t) * (1 + 4 * Math.abs(t - at)); if (e < be) { be = e; bt = t; } } return bt; };
-    const st = from > 0 ? snap(Math.max((T[from - 1][0] + T[from - 1][1]) / 2, a0 - 0.12), a0 + 0.03, a0) : Math.max(0, a0 - 0.15);
+    const st = from > 0 ? snap(Math.max((T[from - 1][0] + T[from - 1][1]) / 2, a0 - 0.06), a0 + 0.03, a0) : Math.max(0, a0 - 0.15);
     const en = to < T.length ? snap(a1 - 0.03, Math.min((T[to][0] + T[to][1]) / 2, a1 + 0.12), a1) : Math.min(b.duration, a1 + 0.35);
     if (my !== seq) return true;
     return await playBlob(wavOf(b, Math.round(st * b.sampleRate), Math.min(b.length, Math.round(en * b.sampleRate))), rate);

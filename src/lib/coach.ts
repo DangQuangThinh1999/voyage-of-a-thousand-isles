@@ -67,7 +67,7 @@ export async function coachSpeaking(transcript: string, seconds: number): Promis
   const lr = clamp(3.5 + L.ttr * 3 + Math.min(1.5, L.academic.length * 0.4) + Math.min(1, L.long / Math.max(1, n) * 10));
   const gra = clamp(8 - errPer100 * 0.6 + complex - (n < 15 ? 1.5 : 0));
   const criteria: Criterion[] = [
-    { name: 'Trôi chảy (Fluency)', band: clamp(fl), notes: [`${wpm} từ/phút`, `${n} từ trong ${Math.round(seconds)} giây`, fillers ? `${fillers} từ đệm (um, uh, like…), cố gắng giảm.` : 'Không có từ đệm 👍', n < 40 ? 'Câu trả lời nên dài hơn: nêu ý, giải thích, cho ví dụ.' : ''].filter(Boolean) },
+    { name: 'Trôi chảy (Fluency and Coherence)', band: clamp(fl), notes: [`${wpm} từ/phút`, `${n} từ trong ${Math.round(seconds)} giây`, fillers ? `${fillers} từ đệm (um, uh, like…), cố gắng giảm.` : 'Không có từ đệm 👍', n < 40 ? 'Câu trả lời nên dài hơn: nêu ý, giải thích, cho ví dụ.' : ''].filter(Boolean) },
     { name: 'Vốn từ (Lexical Resource)', band: lr, notes: [`Độ đa dạng: ${Math.round(L.ttr * 100)}%`, L.academic.length ? `Từ hay: ${L.academic.slice(0, 8).join(', ')}` : 'Thử dùng thêm từ mới đã học.'] },
     { name: 'Ngữ pháp (Grammatical Range and Accuracy)', band: gra, notes: [`${issues.length} lỗi máy bắt được`, complex ? 'Có dùng câu phức 👍' : 'Thử nói câu phức: because, which, when, if.'] },
   ];

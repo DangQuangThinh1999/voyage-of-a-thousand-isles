@@ -42,7 +42,7 @@ nhóm "7–13" "Complete the notes below. Choose ONE WORD ONLY from the passage 
 Nhóm "14–19" "Reading Passage 2 has [n] paragraphs, A–[x]. Choose the correct heading for each paragraph from the list of headings below." (heading; options của nhóm là danh sách tiêu đề La Mã "i ...", "ii ..." nhiều hơn số đoạn 2–3 cái; q = "Paragraph B" ...; answer là số La Mã);
 nhóm "20–22" "Choose the correct letter, A, B, C or D." (mcq 4 lựa chọn); nhóm "23–26" "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer." (gap).`,
   R3: `READING PASSAGE 3 (câu 27–40): bài đọc học thuật khó nhất 900–1000 từ, có quan điểm tác giả, chia đoạn A–G.
-Nhóm "27–31" "Choose the correct letter, A, B, C or D." (mcq); nhóm "32–36" "Do the following statements agree with the claims of the writer? Write YES / NO / NOT GIVEN" (ynng, answer YES/NO/NOT GIVEN); nhóm "37–40" "Complete each sentence with the correct ending, A–F, below." (match; options của nhóm A–F).`,
+Nhóm "27–31" "Choose the correct letter, A, B, C or D." (mcq); nhóm "32–36" "Do the following statements agree with the claims of the writer in Reading Passage 3? Write YES if the statement agrees with the claims of the writer, NO if the statement contradicts the claims of the writer, NOT GIVEN if it is impossible to say what the writer thinks about this" (ynng, answer YES/NO/NOT GIVEN); nhóm "37–40" "Complete each sentence with the correct ending, A–F, below." (match; options của nhóm A–F).`,
   W1: `WRITING TASK 1 (Academic): 1 biểu đồ (chart: bar hoặc line, 3–4 series, 4–6 nhãn, số liệu hợp lý, unit). task = đề chính xác kiểu "The chart below shows ... Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words." model = bài mẫu band 7, khoảng 170 từ.`,
   W2: `WRITING TASK 2: task = 1 đề nghị luận đúng chuẩn (opinion / discussion / advantages-disadvantages / problem-solution / two-part), kết bằng "Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words." model = bài mẫu band 7, 270 từ, 4 đoạn.`,
   S: `SPEAKING (cả 3 phần): part1 = 2 chủ đề quen thuộc, mỗi chủ đề 4 câu hỏi (vd "Let's talk about your hometown. ...") → mảng 8 câu; cue = Part 2 cue card: topic "Describe a ..." + points ["You should say:", "what ...", "when ...", "who ...", "and explain ..."] (4 points, không gồm "You should say") + follow (1 câu hỏi tiếp theo ngắn); part3 = 5 câu thảo luận sâu liên quan chủ đề Part 2.`,
@@ -91,7 +91,7 @@ const norm = (t: string) => ' ' + t.toLowerCase().replace(/\b([a-z])(?:[-–.]([
 /** Danh sách câu điền lệch (đáp án không có trong băng / bài, hoặc quá số từ cho phép) */
 function mismatch(d: Doc): string[] {
   const src = norm([...(d.script || []), ...(d.passage || [])].map((x) => x.text || '').join(' ')), digits = src.replace(/ (?=\d)/g, '');
-  const limit = (n?: number) => { const g = (d.groups || []).find((x) => { const [a, b] = String(x.range || '').split(/[–-]/).map(Number); return n != null && n >= a && n <= (b || a); }); const t = (g?.instructions || '').toUpperCase(); return /ONE WORD ONLY/.test(t) ? 1 : /ONE WORD AND\/OR A NUMBER/.test(t) ? 2 : /THREE WORDS/.test(t) ? 4 : /TWO WORDS/.test(t) ? 3 : 9; };
+  const limit = (n?: number) => { const g = (d.groups || []).find((x) => { const [a, b] = String(x.range || '').split(/[–-]/).map(Number); return n != null && n >= a && n <= (b || a); }); const t = (g?.instructions || '').toUpperCase(); const m = t.match(/(ONE|TWO|THREE|FOUR) WORDS?/); return { w: m ? ['ONE', 'TWO', 'THREE', 'FOUR'].indexOf(m[1]) + 1 : 9, num: /AND\/OR A NUMBER/.test(t) }; };
   const out: string[] = [];
   for (const q of d.questions || []) {
     if (q.type !== 'gap' || !q.answer) continue;
@@ -103,7 +103,7 @@ function mismatch(d: Doc): string[] {
       return false;
     });
     if (!found) out.push(`câu ${q.n}: đáp án "${q.answer}" không có trong ${d.script ? 'script' : 'passage'}`);
-    else if (alts[0].split(/\s+/).length > limit(q.n)) out.push(`câu ${q.n}: đáp án "${alts[0]}" quá số từ cho phép`);
+    else if (((l, t) => t.filter((x) => !(l.num && /\d/.test(x))).length > l.w || t.filter((x) => /\d/.test(x)).length > (l.num ? 1 : 9))(limit(q.n), alts[0].split(/\s+/))) out.push(`câu ${q.n}: đáp án "${alts[0]}" quá số từ cho phép`);
   }
   return out;
 }

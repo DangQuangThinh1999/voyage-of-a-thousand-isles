@@ -7,7 +7,7 @@ import { bankRange } from '../data/bank';
 import { KINDS, SKILL_OF, tallySkill, unitProg, weekUnits, type Kind } from '../lib/progress';
 import { weekRange } from '../lib/roadmap';
 import { addNewWords, promoteWords } from '../lib/srs';
-import { hear, micErr, micLive, roleFor, scriptRoles, speak, speakerOf, SR, stopListening, stripSpeaker, type Role } from '../lib/speech';
+import { hear, micErr, micLive, roleFor, scriptRoles, speak, speakerOf, SR, stopListening, stripSpeaker, type Role, type Within } from '../lib/speech';
 import { checkTyped, norm, scoreSpeech, tokens } from '../lib/text';
 import { sameAs } from '../lib/lex';
 import { altCorrect } from '../lib/sentence';
@@ -224,13 +224,13 @@ export function sayPassage(u: Unit, { slow = false, limited = false } = {}) {
 }
 
 /** Nút loa. limited = nút có giới hạn 2 lượt nghe trong bài kiểm tra. */
-export function say(text: string, { slow = false, limited = false, role }: { slow?: boolean; limited?: boolean; role?: Role } = {}) {
+export function say(text: string, { slow = false, limited = false, role, within }: { slow?: boolean; limited?: boolean; role?: Role; within?: Within } = {}) {
   if (limited && inTest() && !cur().state.answered) {
     const ss = cur().state;
     if (ss.plays >= 2) { toast('Hết lượt nghe (tối đa 2 lần)'); return; }
     ss.plays++; emit();
   }
-  speak(text, slow, role);
+  speak(text, slow, role, undefined, within);
 }
 
 // ---------- micro trong bài ----------

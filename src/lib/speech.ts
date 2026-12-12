@@ -133,16 +133,26 @@ async function speakAudio0(text: string, slow: boolean, role?: Role, rate?: numb
 }
 /** Đọc tiếng Anh. role = đọc theo vai (nam/nữ, giọng vùng) cho bài nghe kiểu IELTS */
 /** rate = tốc độ đọc tuỳ chọn (0.5–2, vd luyện nghe tốc độ 2.0×); bỏ trống thì theo Cài đặt */
-export function speak(text: string, slow = false, role?: Role, rate?: number): Promise<void> { return track(speak0(text, slow, role, rate)); }
-function speak0(text: string, slow = false, role?: Role, rate?: number): Promise<void> {
+/** within = cụm này nằm trong câu nào (text) và ở chữ thứ mấy (at = [từ, đến) theo chữ của câu) → phát đúng đoạn đó trong file của cả câu */
+export interface Within { text: string; at: [number, number] }
+export function speak(text: string, slow = false, role?: Role, rate?: number, within?: Within): Promise<void> { return track(speak0(text, slow, role, rate, within)); }
+function speak0(text: string, slow = false, role?: Role, rate?: number, within?: Within): Promise<void> {
   unlock();
+  const full = within?.text.trim();
+  if (getOpts().ai && full && full.length <= 400 && within!.at[1] > within!.at[0]) {
+    // đếm theo lời đọc (số điện thoại, đánh vần… 1 chữ trên màn hình = nhiều chữ khi đọc)
+    const my = ++aiSeq, accent = role?.lang === 'en-AU' ? 'Australian' : role?.lang === 'en-US' ? 'American' : 'British', n = sayTokens(full).map((w) => w.length);
+    const from = n.slice(0, within!.at[0]).reduce((a, x) => a + x, 0), to = from + n.slice(within!.at[0], within!.at[1]).reduce((a, x) => a + x, 0);
+    return import('./voiceAI').then((m) => m.speakSliceAI([{ text: full, g: role?.g || 'f' }], accent, from, to, slow ? 0.7 : rate || 1))
+      .then((ok) => { if (!ok && my === aiSeq) return speak0(text, slow, role, rate); });
+  }
   // Mọi câu, cụm và cả từ đơn: giọng chuẩn IELTS (chuỗi Cartesia → Deepgram → ElevenLabs → Gemini → Kokoro, lưu lại trên máy); tất cả lỗi mới dùng giọng máy
   const t = text.trim();
   if (getOpts().ai && /[a-z]{2}/i.test(t)) {
     const my = ++aiSeq, accent = role?.lang === 'en-AU' ? 'Australian' : role?.lang === 'en-US' ? 'American' : 'British';
     // đoạn văn dài → cắt theo câu (≤ ~400 ký tự / đoạn) để giọng chuẩn đọc đủ, không rơi về giọng máy
     const g = role?.g || 'f', parts = t.length <= 400 ? [t] : sentencesOf(t);
-    return import('./voiceAI').then((m) => m.speakScriptAI(parts.map((x) => ({ text: x, g })), accent, undefined, slow ? 0.7 : rate || getOpts().rate / 0.85 || 1))
+    return import('./voiceAI').then((m) => m.speakScriptAI(parts.map((x) => ({ text: x, g })), accent, undefined, slow ? 0.7 : rate || 1))
       .then((ok) => { if (!ok && my === aiSeq) return deviceSpeak(text, slow, role, rate); }).catch(() => deviceSpeak(text, slow, role, rate));
   }
   return deviceSpeak(text, slow, role, rate);
@@ -217,7 +227,7 @@ export const isAudioBusy = () => busy > 0;
 
 /** Chữ → lời đọc chuẩn băng IELTS (số điện thoại, đánh vần, giờ, mã…) — xem ieltsSay.ts */
 export { ieltsSay, sayTokens } from './ieltsSay';
-import { ieltsSay } from './ieltsSay';
+import { ieltsSay, sayTokens } from './ieltsSay';
 /** Đang phát cả 1 bài dài (nhiều câu) → nút nguồn là nút Dừng/Pause, không khoá */
 let longMode = false;
 export const setLongMode = (b: boolean) => { longMode = b; };

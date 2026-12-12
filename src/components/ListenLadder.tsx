@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { bankRange, CEFR_RANGE, firstSense, type BankWord } from '../data/bank';
 import { loadLex, wordIpa } from '../lib/lex';
-import { roleFor, speak, stopSpeaking, LANG_NAME } from '../lib/speech';
+import { isAudioBusy, roleFor, speak, stopSpeaking, LANG_NAME } from '../lib/speech';
 import { scoreSpeech } from '../lib/text';
 import { addDays, dayKey, shuffle } from '../lib/util';
 import { addXP, emit, save, useApp } from '../state/store';
@@ -26,17 +26,17 @@ const toks = (s: string) => s.split(/\s+/).filter(Boolean);
 /** Cắt cụm N từ quanh từ mới (giữ trọn câu nếu câu ngắn hơn) */
 function chunkOf(ex: string, w: string, n: number): string { return chunkAt(ex, w, n).chunk; }
 /** Cụm + vị trí trong câu (để hiện câu ngữ cảnh với chỗ trống đúng cụm đó) */
-function chunkAt(ex: string, w: string, n: number): { chunk: string; frame: string } {
-  const t = toks(ex); if (n >= t.length) return { chunk: ex, frame: t.map(() => '____').join(' ') };
+function chunkAt(ex: string, w: string, n: number): { chunk: string; frame: string; at: [number, number] } {
+  const t = toks(ex); if (n >= t.length) return { chunk: ex, frame: t.map(() => '____').join(' '), at: [0, t.length] };
   const a = toks(w)[0].toLowerCase().replace(/[^a-z0-9'-]/g, ''), i = Math.max(0, t.findIndex((x) => x.toLowerCase().replace(/[^a-z0-9'-]/g, '').startsWith(a.slice(0, Math.max(3, a.length - 2)))));
   const s = Math.max(0, Math.min(t.length - n, i - Math.floor(Math.random() * Math.min(n - 1, i + 1))));
   const chunk = t.slice(s, s + n).join(' ').replace(/^[^A-Za-z0-9']+|[,;:]+$/g, '');
-  return { chunk, frame: t.map((x, i) => (i >= s && i < s + n ? '____' + (i === s + n - 1 ? (x.match(/[,;:.!?]+$/)?.[0] || '') : '') : x)).join(' ') };
+  return { chunk, at: [s, s + n], frame: t.map((x, i) => (i >= s && i < s + n ? '____' + (i === s + n - 1 ? (x.match(/[,;:.!?]+$/)?.[0] || '') : '') : x)).join(' ') };
 }
 
 /** Nguồn câu: 🎓 câu kiểu đề IELTS (Section 1–4, đáp án cần ghi, bẫy) hoặc 📗 câu ví dụ của từ mới theo mức độ */
 interface Src { full: string; vi?: string; anchor: string; w?: BankWord; sec?: number; key?: string; tip?: string }
-interface Item { s: Src; chunk: string; frame: string; opts: string[] }
+interface Item { s: Src; chunk: string; frame: string; at: [number, number]; opts: string[] }
 /** Câu IELTS do AI soạn thêm (lưu trên máy, tối đa 600) — kho câu lớn dần, không lặp mãi bộ có sẵn */
 const EXTRA = 'ht.ielts.extra';
 const extras = (): IeltsChunk[] => { try { return JSON.parse(localStorage.getItem(EXTRA) || '[]'); } catch { return []; } };
@@ -63,15 +63,15 @@ export function ListenLadder() {
   }, [cefr, src, more]); // eslint-disable-line react-hooks/exhaustive-deps
   const item: Item | null = useMemo(() => {
     if (!pool?.length) return null;
-    const s = pool[k % pool.length], { chunk, frame } = chunkAt(s.full, s.anchor, n);
+    const s = pool[k % pool.length], { chunk, frame, at } = chunkAt(s.full, s.anchor, n);
     const others = shuffle(pool.filter((x) => x !== s)).slice(0, 2).map((o) => chunkOf(o.full, o.anchor, Math.min(n, toks(chunk).length)));
-    return { s, chunk, frame, opts: shuffle([chunk, ...others]) };
+    return { s, chunk, frame, at, opts: shuffle([chunk, ...others]) };
   }, [pool, k, n]);
   const role = useMemo(() => roleFor(String(k) + cefr + n), [k, cefr, n]);
   const [showTxt, setShowTxt] = useState(false);
   useEffect(() => setShowTxt(false), [item]); // câu mới → làm mờ lại
-  const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed); };
-  useEffect(() => { if (item) { const t = setTimeout(() => speak(item.s.full, false, role, speed), 350); return () => { clearTimeout(t); stopSpeaking(); }; } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
+  const play = (slow = false) => { if (!item) return; setPlays(plays + 1); speak(item.chunk, slow, role, slow ? undefined : speed, { text: item.s.full, at: item.at }); };
+  useEffect(() => { if (item) { const t = setTimeout(() => { if (!isAudioBusy()) speak(item.s.full, false, role, speed); }, 350); return () => { clearTimeout(t); stopSpeaking(); }; } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 🤖 AI soạn 20 câu IELTS mới: kiểm tra đáp án có trong câu, độ dài 8–22 từ, không trùng → lưu thêm vào kho */
   // Soạn thêm câu chạy NỀN: rời trang vẫn chạy, xong có thông báo 🔔
   const JK = 'ht.ladder.job'; useJobs(); const aiBusy = jobRunning(JK);
@@ -156,7 +156,7 @@ export function ListenLadder() {
             <b>{ok ? '✅ Nghe chuẩn!' : '❌ Chưa đúng hết'} · {Math.round(acc * 100)}%</b>
             {sc && <div><WordsHit T={sc.T} hit={sc.hit} /></div>}
             <div className="ladder-ipa">{toks(item.chunk).map((t, i) => { const c = t.replace(/[^A-Za-z'-]/g, ''); return <span key={i}><b>{t}</b><small>{(c && wordIpa(c)) ? `/${wordIpa(c)}/` : ''}</small></span>; })}</div>
-            <div><SayBoth text={item.chunk} size="xs" role={role} /> <span className="muted small">nghe lại cụm</span></div>
+            <div><SayBoth text={item.chunk} size="xs" role={role} within={{ text: item.s.full, at: item.at }} /> <span className="muted small">nghe lại cụm</span></div>
             <div className="small muted">🔍 Câu đầy đủ khi nói tự nhiên (IPA cả câu, âm yếu, nối âm, âm mất/đổi):</div>
             <SpeechAnalysis text={item.s.full} role={role} compact />
             {item.s.vi && <div className="muted small">🇻🇳 {item.s.vi}</div>}

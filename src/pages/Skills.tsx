@@ -15,7 +15,7 @@ import { PracticeBar } from '../components/PracticeBar';
 import { Cast } from '../components/Cast';
 import { DailyReading } from '../components/DailyReading';
 import { Library } from '../components/Library';
-import { speakScriptAI } from '../lib/voiceAI';
+import { speakLineAI, speakScriptAI } from '../lib/voiceAI';
 import { ListenLadder } from '../components/ListenLadder';
 import { SpeechAnalysis } from '../components/SpeechAnalysis';
 import { lazy, Suspense } from 'react';
@@ -94,10 +94,11 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
   async function playAll(from = 0) {
     stop.current = false; setPlaying(true);
     // nghe cả bài từ đầu ở tốc độ thường: giọng AI chuẩn IELTS (2 giọng, trọng âm, nối âm); không được thì đọc từng câu như cũ
-    if (from === 0 && !slow) {
-      let ok = true;
-      do { ok = await speakScriptAI(aiLines, ''); if (ok && loopR.current && !stop.current) await new Promise((r) => setTimeout(r, 1200)); } while (ok && loopR.current && !stop.current);
-      if (ok) { setPlaying(false); setCur(-1); return; }
+    // giọng chuẩn đọc cả bài 1 file; câu đang đọc sáng lên theo đúng thời điểm trong file; chậm = cùng file phát 0.7×
+    {
+      let ok = true, f = from;
+      do { ok = await speakScriptAI(aiLines, '', undefined, slow ? 0.7 : 1, { from: f, onLine: (i) => { if (!stop.current) setCur(i); } }); f = 0; if (ok && loopR.current && !stop.current) await new Promise((r) => setTimeout(r, 1200)); } while (ok && loopR.current && !stop.current);
+      if (ok) { setPlaying(false); if (!stop.current) setCur(-1); return; }
     }
     do {
       for (let i = from; i < script.length && !stop.current; i++) { setCur(i); await speak(stripSpeaker(script[i][0]), slow, roles[i]); }
@@ -122,7 +123,7 @@ function ListeningTutor({ script, questions, gaps, why, ev, vocab, title }: { sc
         <div className="wave">{Array.from({ length: 72 }, (_, k) => { const li = Math.floor((k * script.length) / 72); return <i key={k} className={li < cur ? 'done' : li === cur ? 'on' : ''} style={{ height: 6 + ((k * 53) % 31) }} />; })}</div>
         <div className="lines">
           {script.map(([en, v], i) => (
-            <button key={i} className={`line ${i === cur ? 'on' : ''}`} onClick={() => { pause(); setCur(i); speak(stripSpeaker(en), slow, roles[i]); }}>
+            <button key={i} className={`line ${i === cur ? 'on' : ''}`} onClick={() => { pause(); setCur(i); speakLineAI(aiLines, '', i, slow ? 0.7 : 1).then((ok) => { if (!ok) speak(stripSpeaker(en), slow, roles[i]); }); }}>
               <span className="dot" />
               <span className="flex-1 text-left">{hide && i !== cur ? <span className="blur">{en}</span> : <>{en}{!hide && <span className="muted small block">{v}</span>}</>}</span>
             </button>

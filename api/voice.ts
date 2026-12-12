@@ -30,18 +30,62 @@ export async function POST(req: Request): Promise<Response> {
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
   // Thứ tự (đã đo trên câu thật của app, đọc đúng 100% từng chữ): Cartesia nhanh nhất (~0,8 giây/câu) → Deepgram (~1,9 giây) → ElevenLabs → Gemini.
   // Giọng nào hết lượt / lỗi thì nghỉ 10 phút, chuyển giọng sau. engine = tên 1 giọng để thử riêng (trang Quản lý).
-  const chain = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
-  let last = '';
+  const chain: string[] = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
+  // Đọc lại để KIỂM TRA: máy nghe (Deepgram) chép lại file vừa tạo, so từng chữ với bài. Thừa / thiếu / sai chữ → đọc lại bằng giọng sau.
+  // (đã đo: cụm ngắn / từ đơn giọng AI hay tự thêm chữ, vd "boat trip, which" → "level at boat trip which")
+  const toks = lines.flatMap((l) => l.text.split(/\s+/).filter(Boolean)), short = toks.length <= 4;
+  if (short && chain.length && !b.engine) chain.push(chain[0]); // từ/cụm ngắn: cho giọng nhanh nhất thử lại 1 lần (lỗi là ngẫu nhiên)
+  let last = '', best: { r: Response; buf: ArrayBuffer; err: number; times: string } | null = null;
   for (const e of chain) {
     const r = await RUN[e]?.(lines, accent).catch((x: Error) => `${e}: ${x.message}`);
-    if (r && typeof r !== 'string') return r;
+    if (r && typeof r !== 'string') {
+      const buf = await r.arrayBuffer(), chk = await check(buf, r.headers.get('Content-Type') || 'audio/mpeg', toks);
+      if (!chk) return withTimes(r, buf, r.headers.get('X-Voice-Words') || '', -1); // không kiểm tra được (thiếu Deepgram) → dùng luôn
+      const times = r.headers.get('X-Voice-Words') || chk.times; // mốc của chính giọng đọc (nếu có) chính xác hơn máy nghe
+      if (!best || chk.err < best.err) best = { r, buf, err: chk.err, times };
+      if (chk.err <= Math.floor(toks.length / 10)) break; // đúng (cho phép máy nghe lệch ≤ 1 chữ / 10 chữ)
+      last += (last ? ' | ' : '') + `${e}: sai ${chk.err} chữ`;
+      continue;
+    }
     last += (last ? ' | ' : '') + (r || `${e}: không có`);
     if (/: (401|402|403|429)\b|quota|limit/i.test(r || '')) rest[e] = Date.now() + 10 * 60e3;
   }
+  if (best) return withTimes(best.r, best.buf, best.times, best.err);
   return json({ error: 'tts_busy', detail: last, msg: 'Giọng AI đang bận, dùng giọng máy tạm thời.' }, 503);
 }
 
 type L = { g: 'f' | 'm'; text: string };
+/** Gắn thời điểm từng chữ (X-Voice-Words: "bắt đầu,kết thúc" tính bằng 1/100 giây, mỗi chữ của bài 1 cặp, cách nhau ;) */
+function withTimes(r: Response, buf: ArrayBuffer, times: string, err: number): Response {
+  const h = new Headers(r.headers); if (times) h.set('X-Voice-Words', times); h.set('X-Voice-Check', String(err));
+  return new Response(buf, { headers: h });
+}
+const nk = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/^'+|'+$/g, '');
+const near = (a: string, b: string) => { if (a === b) return true; if (Math.min(a.length, b.length) < 5) return false; let d = 0, i = 0, j = 0; while (i < a.length || j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return true; };
+/** Máy nghe chép lại file giọng → số chữ sai (thừa + thiếu + khác) và thời điểm từng chữ của bài */
+async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ err: number; times: string } | null> {
+  if (!env.DEEPGRAM_API_KEY) return null;
+  // đơn vị so: chữ có gạch nối tách ra (twenty-second → twenty second), giữ chỉ số chữ gốc
+  const U: { w: string; t: number }[] = []; toks.forEach((t, i) => t.split(/[-–—]/).map(nk).filter(Boolean).forEach((w) => U.push({ w, t: i })));
+  const q = new URLSearchParams({ model: 'nova-3', language: 'en', numerals: 'false', smart_format: 'false', punctuate: 'false' });
+  if (U.length <= 12) [...new Set(U.map((u) => u.w))].forEach((w) => q.append('keyterm', w)); // gợi ý cho máy nghe → bớt nghe nhầm từ đơn
+  try {
+    const r = await fetch('https://api.deepgram.com/v1/listen?' + q, { method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': type }, body: buf });
+    if (!r.ok) return null;
+    const d = await r.json(), H: { w: string; s: number; e: number }[] = (d?.results?.channels?.[0]?.alternatives?.[0]?.words || []).flatMap((x: { word: string; start: number; end: number }) => x.word.split(/[-–]/).map(nk).filter(Boolean).map((w) => ({ w, s: x.start, e: x.end })));
+    // so khớp kiểu Levenshtein: U (bài) với H (máy nghe được)
+    const n = U.length, m = H.length, D = Array.from({ length: n + 1 }, (_, i) => Float64Array.from({ length: m + 1 }, (_, j) => (i ? (j ? 0 : i) : j)));
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (near(U[i - 1].w, H[j - 1].w) ? 0 : 1));
+    const S = new Array(toks.length).fill(-1), E = new Array(toks.length).fill(-1);
+    for (let i = n, j = m; i > 0 || j > 0;) {
+      if (i && j && D[i][j] === D[i - 1][j - 1] + (near(U[i - 1].w, H[j - 1].w) ? 0 : 1)) { const t = U[i - 1].t; S[t] = S[t] < 0 ? H[j - 1].s : Math.min(S[t], H[j - 1].s); E[t] = Math.max(E[t], H[j - 1].e); i--; j--; }
+      else if (i && D[i][j] === D[i - 1][j] + 1) i--; else j--;
+    }
+    // chữ không khớp được (dấu câu…) → nội suy giữa 2 chữ bên cạnh
+    for (let t = 0; t < toks.length; t++) if (S[t] < 0) { let p = t - 1; while (p >= 0 && E[p] < 0) p--; let q2 = t + 1; while (q2 < toks.length && S[q2] < 0) q2++; S[t] = p >= 0 ? E[p] : 0; E[t] = q2 < toks.length ? S[q2] : (p >= 0 ? E[p] : 0); }
+    return { err: D[n][m], times: S.map((s, t) => `${Math.round(s * 100)},${Math.round(E[t] * 100)}`).join(';') };
+  } catch { return null; }
+}
 const ENGINES = ['cartesia', 'deepgram', 'elevenlabs', 'gemini'] as const;
 const rest: Record<string, number> = {};
 const env = process.env;
@@ -96,6 +140,22 @@ function cartesiaVoices(): Promise<Record<string, string>> {
 async function cartesiaTTS(lines: L[], accent: string): Promise<Response | string> {
   const vs = await cartesiaVoices(), reg = isUS(accent) ? 'us' : isAU(accent) ? 'au' : 'gb';
   const id = (g: 'f' | 'm') => (g === 'f' ? env.CARTESIA_VOICE_F : env.CARTESIA_VOICE_M) || vs[reg + g] || vs['gb' + g];
+  // câu / đoạn ngắn: lấy kèm MỐC THỜI GIAN TỪNG CHỮ do chính giọng đọc tạo (chính xác tuyệt đối) → cắt cụm đúng từng khung
+  if (lines.length === 1 && lines[0].text.length <= 600) {
+    const x = await fetch('https://api.cartesia.ai/tts/sse', {
+      method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model_id: env.CARTESIA_MODEL || 'sonic-3', transcript: lines[0].text, voice: { mode: 'id', id: id(lines[0].g) }, language: 'en', output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 24000 }, add_timestamps: true }),
+    });
+    if (!x.ok) return `cartesia: ${x.status} ${(await x.text()).slice(0, 140)}`;
+    const ev = (await x.text()).split('\n').filter((l) => l.startsWith('data:')).map((l) => { try { return JSON.parse(l.slice(5)); } catch { return {}; } });
+    const pcm = ev.filter((e) => e.type === 'chunk' && e.data).map((e) => Uint8Array.from(atob(e.data), (c) => c.charCodeAt(0)));
+    const W: { w: string; s: number; e: number }[] = ev.filter((e) => e.type === 'timestamps' && e.word_timestamps).flatMap((e) => e.word_timestamps.words.map((w: string, i: number) => ({ w, s: e.word_timestamps.start[i], e: e.word_timestamps.end[i] })));
+    const n = pcm.reduce((a, c) => a + c.length, 0), all = new Uint8Array(n); let o = 0; for (const c of pcm) { all.set(c, o); o += c.length; }
+    if (!n) return 'cartesia: no audio';
+    const toks = lines[0].text.split(/\s+/).filter(Boolean), res = audio(wav(all, 24000).buffer as ArrayBuffer, 'audio/wav', 'cartesia');
+    if (W.length === toks.length) res.headers.set('X-Voice-Words', W.map((w) => `${Math.round(w.s * 100)},${Math.round(w.e * 100)}`).join(';'));
+    return res;
+  }
     const r = await perTurn(lines, async (l) => {
     const x = await fetch('https://api.cartesia.ai/tts/bytes', {
       method: 'POST', headers: { 'X-API-Key': env.CARTESIA_API_KEY!, 'Cartesia-Version': '2025-04-16', 'Content-Type': 'application/json' },

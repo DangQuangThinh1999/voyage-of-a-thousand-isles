@@ -13,7 +13,9 @@ export interface Criterion { name: string; band: number; notes: string[] }
 export interface CoachResult { band: number; criteria: Criterion[]; issues: GrammarIssue[]; words: number; offline: boolean; stats: Record<string, string | number> }
 
 const clamp = (b: number) => Math.max(3, Math.min(9, Math.round(b * 2) / 2));
-const half = (x: number) => Math.round(x * 2) / 2;
+export const half = (x: number) => Math.round(x * 2) / 2; // làm tròn điểm tổng như IELTS: .25 → .5, .75 → lên 1
+/** Pronunciation ước lượng từ độ chắc của máy nhận giọng (0–1) */
+export const pronBand = (conf: number) => clamp(conf >= 0.93 ? 7.5 : conf >= 0.88 ? 6.5 : conf >= 0.8 ? 5.5 : conf >= 0.7 ? 4.5 : 3.5);
 
 function lexical(text: string) {
   const words = (text.toLowerCase().match(/[a-z']+/g) || []);
@@ -54,7 +56,8 @@ export async function coachWriting(text: string, minWords = 150): Promise<CoachR
 }
 
 /** Chấm bài nói từ chữ máy nghe được + thời gian nói (giây) */
-export async function coachSpeaking(transcript: string, seconds: number): Promise<CoachResult> {
+/** conf: độ chắc trung bình của máy nhận giọng (0–1); 0 = không có → bỏ tiêu chí Phát âm */
+export async function coachSpeaking(transcript: string, seconds: number, conf = 0): Promise<CoachResult> {
   const raw = transcript.trim(), L = lexical(raw), n = L.words.length;
   const fillers = (raw.match(FILLERS) || []).length;
   const wpm = seconds > 0 ? Math.round((n / seconds) * 60) : 0;
@@ -71,6 +74,8 @@ export async function coachSpeaking(transcript: string, seconds: number): Promis
     { name: 'Vốn từ (Lexical Resource)', band: lr, notes: [`Độ đa dạng: ${Math.round(L.ttr * 100)}%`, L.academic.length ? `Từ hay: ${L.academic.slice(0, 8).join(', ')}` : 'Thử dùng thêm từ mới đã học.'] },
     { name: 'Ngữ pháp (Grammatical Range and Accuracy)', band: gra, notes: [`${issues.length} lỗi máy bắt được`, complex ? 'Có dùng câu phức 👍' : 'Thử nói câu phức: because, which, when, if.'] },
   ];
+  // Pronunciation (tiêu chí thứ 4 của IELTS): ước lượng theo độ rõ máy nghe được — chữ máy nghe đúng nhiều = phát âm dễ hiểu
+  if (conf > 0) criteria.push({ name: 'Phát âm (Pronunciation)', band: pronBand(conf), notes: [`Máy nghe rõ ${Math.round(conf * 100)}%`, conf < 0.88 ? 'Nói rõ âm cuối (-s, -ed, -t), nhấn đúng trọng âm.' : 'Phát âm dễ nghe 👍'] });
   const cap = 3.5 + n / 12;
   if (cap < 9) criteria.push({ name: 'Giới hạn theo độ dài', band: clamp(cap), notes: [`Trả lời ${n} từ: điểm tối đa khoảng ${clamp(cap).toFixed(1)}. Nói dài hơn: ý chính, lý do, ví dụ.`] });
   const main = criteria.filter((c) => c.name !== 'Giới hạn theo độ dài');

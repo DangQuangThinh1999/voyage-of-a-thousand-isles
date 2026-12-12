@@ -1,10 +1,10 @@
 // Nói theo chủ đề: đề hiện ngay theo cấp độ (không chờ AI), từ vựng nên dùng, dàn ý; nói một mạch (im lặng 3 giây thì dừng);
-// sửa chữ máy nghe nhầm; chấm MỘT lần bằng AI: điểm 3 tiêu chí, từng câu sai + loại lỗi + giải thích, từ vựng, bài sửa, bài mẫu.
+// sửa chữ máy nghe nhầm; chấm MỘT lần bằng AI: điểm 4 tiêu chí, từng câu sai + loại lỗi + giải thích, từ vựng, bài sửa, bài mẫu.
 import { aiFetch } from '../lib/ai';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { SPEAK_TOPICS } from '../data/speakTopics';
-import { coachSpeaking, type CoachResult } from '../lib/coach';
+import { coachSpeaking, half, pronBand, type CoachResult } from '../lib/coach';
 import { LEVELS_GEN } from '../lib/gen';
 import { loadLex, lookup, wordIpa } from '../lib/lex';
 import { levelNow, tallySkill } from '../lib/progress';
@@ -46,6 +46,7 @@ export function TopicTalk() {
   const [text, setText] = useState('');
   const [audio, setAudio] = useState<string | null>(null);
   const [sec, setSec] = useState(0);
+  const [conf, setConf] = useState(0);
   const [err, setErr] = useState('');
   const [grading, setGrading] = useState(false);
   const [res, setRes] = useState<Assess | null>(null);
@@ -61,25 +62,30 @@ export function TopicTalk() {
     return { T, en: it[0], vi: it[1], points: (it as [string, string, string[]])[2] as string[] | undefined, vocab: T.vocab[L.key] };
   }, [ti, seed, L.kind, L.key]);
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-  function reset() { setText(''); setAudio(null); setSec(0); setRes(null); setLocal(null); setErr(''); }
+  function reset() { setConf(0); setText(''); setAudio(null); setSec(0); setRes(null); setLocal(null); setErr(''); }
   async function record() {
     if (busy) { stopListening(); return; }
     reset(); setBusy(true); micLive.reset();
     const t0 = Date.now();
     try {
       const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 3000, maxMs: 180000 });
-      setText(h.text); setAudio(h.audio); setSec((Date.now() - t0) / 1000 - 3);
+      setText(h.text); setAudio(h.audio); setConf(h.conf); setSec((Date.now() - t0) / 1000 - 3);
     } catch (e) { setErr(micErr(e)); }
     setBusy(false); micLive.reset();
   }
   async function grade() {
     if (words < 5 || grading) return;
     setGrading(true); setRes(null); setErr('');
-    const loc = coachSpeaking(text, sec || words / 1.6);
+    const loc = coachSpeaking(text, sec || words / 1.6, conf);
     try {
       const r = await aiFetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: task.en + (task.points ? ' You should say: ' + task.points.join('; ') : ''), text, cefr, vocab: task.vocab, seconds: sec }) });
       const d = await r.json();
       if (!r.ok || d.error) throw new Error('ai');
+      // tiêu chí thứ 4 (Pronunciation) — AI chỉ thấy chữ nên lấy từ độ rõ máy nghe; tổng = trung bình 4 tiêu chí như IELTS
+      if (conf > 0 && Array.isArray(d.bands) && d.bands.length) {
+        d.bands.push({ name: 'Pronunciation', band: pronBand(conf), comment_vi: `Máy nghe rõ ${Math.round(conf * 100)}% lời bạn nói.` });
+        d.overall = half(d.bands.reduce((a: number, b: { band: number }) => a + b.band, 0) / d.bands.length);
+      }
       setRes(d);
       tallySkill(app.P, 'speak', d.overall >= parseFloat(app.P.settings.target || '5.5') - 1);
       (app.P.coach || (app.P.coach = [])).unshift({ d: dayKey(), k: 'speak', band: d.overall, words, err: d.errors.length });
@@ -119,7 +125,7 @@ export function TopicTalk() {
             <Bar pct={(words / L.words) * 100} color={words >= L.words ? 'var(--good)' : 'var(--pri)'} h={6} />
             <ListenBack audio={audio} maxMs={180000} />
             <button className="btn big glow w-full mt-3" disabled={grading || words < 5} onClick={grade}>{grading ? '⏳ Đang chấm chi tiết… (20–40 giây)' : res || local ? '🔁 Chấm lại' : '🧑‍🏫 Chấm bài'}</button>
-            {grading && <div className="mt-2"><StepProgress steps={['Gửi bài nói', 'AI chấm 3 tiêu chí + từng lỗi', 'Tổng hợp bài sửa, bài mẫu']} step={1} note="Bài dài nên có thể mất 20–60 giây" /></div>}
+            {grading && <div className="mt-2"><StepProgress steps={['Gửi bài nói', 'AI chấm 4 tiêu chí + từng lỗi', 'Tổng hợp bài sửa, bài mẫu']} step={1} note="Bài dài nên có thể mất 20–60 giây" /></div>}
           </div>
         )}
         {err && <p className="note small mt-2">{err}</p>}

@@ -79,7 +79,7 @@ const TIPS: Record<Part, string> = {
   '3': 'Part 3: nêu quan điểm → lý do → ví dụ → so sánh hai mặt (on the other hand…).',
 };
 
-/** Luyện nói IELTS: trả lời tự do, máy chấm 3 tiêu chí + sửa lỗi */
+/** Luyện nói IELTS: trả lời tự do, máy chấm 4 tiêu chí + sửa lỗi */
 function IeltsSpeaking() {
   const [{ src }] = useGenPref();
   const [part, setPart] = useRouteParam<Part>('p', '1');
@@ -109,7 +109,7 @@ function IeltsSpeaking() {
       setSay({ text: h.text, audio: h.audio, sec });
       const echo = isEcho(q.q, h.text);
       setTalkBusy(true);
-      const [r, tk] = await Promise.all([coachSpeaking(h.text, sec), askExaminer(q.q, h.text, cefr, part)]);
+      const [r, tk] = await Promise.all([coachSpeaking(h.text, sec, h.conf), askExaminer(q.q, h.text, cefr, part)]);
       setRep(r); setTalkBusy(false);
       const t2: Talk = tk || (echo ? { echo: true, reply: 'You just repeated my question. Please answer it in your own words.', feedback_vi: 'Bạn đang đọc lại câu hỏi. Hãy trả lời bằng câu của bạn, ví dụ bắt đầu bằng “My name is…” hoặc “I think…”.', better: '', better_vi: '', errors: [] } : null as unknown as Talk);
       if (t2) { setTalk(t2); speak(t2.reply); }

@@ -4,7 +4,7 @@ import { gemini, guard, json } from './_gemini.js';
 
 const SYSTEM = `Bạn là giám khảo IELTS Speaking và giáo viên tiếng Anh cho người Việt. Chấm bài NÓI dài của người học (chữ do máy nhận giọng nói, có thể thiếu dấu câu và đôi chỗ nghe nhầm; đừng trừ điểm dấu câu/viết hoa, và nếu một từ rõ ràng do máy nghe nhầm thì ghi chú "có thể do máy nghe nhầm").
 Chấm đúng theo mô tả band IELTS, công bằng, so với trình độ mục tiêu.
-- bands: Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy (thang 0–9, bước 0.5) + comment_vi cụ thể, có trích ví dụ từ bài. Pronunciation không chấm được từ chữ, bỏ qua.
+- bands: Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy (thang 0–9, bước 0.5) + comment_vi cụ thể, có trích ví dụ từ bài. Pronunciation không chấm được từ chữ, bỏ qua (app tự thêm từ độ rõ giọng nói).
 - overall: trung bình 3 tiêu chí (bước 0.5).
 - errors: liệt kê TẤT CẢ lỗi, từng câu: original (nguyên văn câu có lỗi), corrected (câu đã sửa), type (một trong: tense, agreement, article, preposition, word order, word choice, word form, plural, missing word, extra word, collocation, other), type_vi (tên loại lỗi tiếng Việt), explain_vi (giải thích dễ hiểu vì sao sai và quy tắc đúng).
 - used_vocab: các từ trong danh sách gợi ý mà người học đã dùng đúng. missed_vocab: từ gợi ý chưa dùng.

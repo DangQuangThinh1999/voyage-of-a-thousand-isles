@@ -318,3 +318,4 @@ User prefs: Vietnamese replies, reuse components/styles, UX clean (no layout shi
 - v1.4: Speaking label "Fluency and Coherence"; Y/N/NG instruction verbatim official; mismatch() word-limit now exact (NO MORE THAN TWO WORDS = 2; AND/OR A NUMBER allows 1 extra number). Still TODO: Pronunciation criterion, mock question counts, missing question types.
 - v1.5: mock generator enforces exact question counts (Listening 10/part, Reading 13/13/14) via schema min/maxItems + retry feedback.
 - v1.6: weekly exam GT letter = official 150 words + verbatim rubric; Speaking part1 4–5 Qs, part3 3–4 Qs.
+- v1.7: Speaking adds 4th criterion Pronunciation (estimated from Web Speech confidence, hear() returns conf; skipped when browser gives 0); TopicTalk overall = avg of 4 with IELTS rounding.

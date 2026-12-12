@@ -251,7 +251,7 @@ export function stopSpeaking() { aiSeq++; if (TTS) TTS.cancel(); audioSeq++; if 
 export function onVoicesChanged(fn: () => void) { if (TTS) TTS.onvoiceschanged = fn; }
 
 // ---------- nhận giọng nói ----------
-export interface HeardResult { alts: string[]; text: string; audio: string | null }
+export interface HeardResult { alts: string[]; text: string; audio: string | null; /** độ chắc của máy nhận giọng (0–1), 0 = trình duyệt không báo */ conf: number }
 export interface HearOptions { onText?: (t: string) => void; onLevel?: (v: number) => void; maxMs?: number; silenceMs?: number; startMs?: number; lang?: string }
 
 let REC: { stop: () => void } | null = null;
@@ -297,6 +297,7 @@ export function hear({ onText, onLevel, maxMs = 30000, silenceMs = 2000, startMs
     REC = { stop: halt };
     const stopIn = (ms: number) => { clearTimeout(timer); timer = setTimeout(halt, ms); };
     const hard = setTimeout(halt, maxMs);
+    const confs: number[] = [];
     const cur = () => finals.filter(Boolean).map((a) => a[0]).join(' ');
     const text = () => [...doneSegs, cur()].join(' ').replace(/\s+/g, ' ').trim();
     const finish = () => {
@@ -311,7 +312,7 @@ export function hear({ onText, onLevel, maxMs = 30000, silenceMs = 2000, startMs
         if (!main) { rej(err === 'not-allowed' || err === 'service-not-allowed' ? 'not-allowed' : err && err !== 'no-speech' && err !== 'aborted' ? err : 'no-speech'); return; }
         const segs = finals.filter(Boolean);
         const alts = !doneSegs.length && segs.length === 1 ? segs[0] : [main];
-        res({ alts, text: main, audio });
+        res({ alts, text: main, audio, conf: confs.length ? confs.reduce((a, c) => a + c, 0) / confs.length : 0 });
       };
       if (media && media.state !== 'inactive') { media.onstop = done; media.stop(); } else done();
     };
@@ -322,7 +323,7 @@ export function hear({ onText, onLevel, maxMs = 30000, silenceMs = 2000, startMs
         interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const x = e.results[i];
-          if (x.isFinal) finals[i] = [...x].map((a: { transcript: string }) => a.transcript); else interim += x[0].transcript;
+          if (x.isFinal) { finals[i] = [...x].map((a: { transcript: string }) => a.transcript); if (x[0].confidence > 0) confs.push(x[0].confidence); } else interim += x[0].transcript;
         }
         heardAny = true;
         if (onText) onText((text() + ' ' + interim).trim());

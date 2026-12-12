@@ -1,3 +1,4 @@
+import { bandOf } from '../lib/band';
 // Đề kiểm tra do AI (Gemini) soạn: bấm Kiểm tra → soạn nền (có thanh tiến trình, đi trang khác vẫn chạy) → xong hiện popup vào làm.
 // Đề chưa làm được giữ tới hết ngày. Mỗi lần làm lại là một đề MỚI. Làm hết 4 kỹ năng rồi nộp → chấm một lần (đáp án + AI sửa trọn bài).
 import { aiFetch } from '../lib/ai';
@@ -287,16 +288,14 @@ export const qid = (sec: SecKey, i: number) => `${sec}.${i}`;
 /** Đáp án gõ: chấp nhận mọi cách viết trong answer_text (ngăn bằng |), không phân biệt hoa thường, dấu câu */
 export function typedOk(q: ExamQ, v: unknown) {
   const a = norm(String(v || '')).replace(/^(a|an|the) /, '');
-  return !!a && q.answer_text.split('|').some((x) => { const b = norm(x).replace(/^(a|an|the) /, ''); return a === b || a.replace(/s$/, '') === b.replace(/s$/, ''); });
+  return !!a && q.answer_text.split('|').some((x) => { const b = norm(x).replace(/^(a|an|the) /, ''); return a === b; }); // số ít / số nhiều sai = sai (như IELTS)
 }
 export const isRight = (q: ExamQ, v: unknown) => (q.type === 'type' ? typedOk(q, v) : v === q.answer);
 export const SPEAK_QS = (X: Exam) => [...X.speaking.part1.map((x) => x.en), X.speaking.part2.cue + ' You should say: ' + X.speaking.part2.points.join('; '), ...X.speaking.part3.map((x) => x.en)];
 
 /** Đổi tỉ lệ đúng → band (theo bảng quy đổi IELTS Listening/Reading 40 câu) */
-export function pctToBand(p: number) {
-  const raw = p * 40, T: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [2, 2]];
-  for (const [r, b] of T) if (raw >= r) return b;
-  return p > 0 ? 1.5 : 0;
+export function pctToBand(p: number, sk: 'L' | 'R' = 'L') {
+  return p <= 0 ? 0 : bandOf(Math.round(p * 40), 40, sk); // cùng bảng chính thức với đề IELTS (Reading khác Listening)
 }
 const half = (x: number) => Math.round(x * 2) / 2;
 
@@ -320,7 +319,7 @@ export async function submitExam(E: ExamState) {
   const pr = (k: SecKey) => (score[k][1] ? score[k][0] / score[k][1] : 0);
   const voc = pr('vocab');
   const bands = {
-    listening: pctToBand(pr('listening')), reading: pctToBand(pr('reading')),
+    listening: pctToBand(pr('listening')), reading: pctToBand(pr('reading'), 'R'),
     // khi AI không chấm được: ước lượng thô theo phần Từ vựng & Ngữ pháp và độ dài bài
     writing: ai ? ai.writing.band : E.ans.writing.trim() ? Math.min(pctToBand(voc), 5) : 0,
     speaking: ai ? ai.speaking.band : Object.values(E.ans.speak).some((x) => x.trim()) ? Math.min(pctToBand(voc), 5) : 0,

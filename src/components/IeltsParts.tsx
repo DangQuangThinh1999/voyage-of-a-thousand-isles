@@ -27,9 +27,7 @@ export const PARTS: { k: PartKey; sk: string; name: string; info: string; min: n
   { k: 'W2', sk: '✍️ Writing', name: 'Task 2', info: 'Bài luận · ≥250 từ', min: 40 },
   { k: 'S', sk: '🗣️ Speaking', name: 'Part 1–3', info: 'Hỏi đáp · cue card · thảo luận', min: 14 },
 ];
-/** Bảng quy đổi điểm thô /40 → band (Listening / Academic Reading, gần đúng theo Cambridge) */
-export const BAND: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [3, 2], [2, 1.5], [1, 1], [0, 0]];
-export const bandOf = (ok: number, n: number) => { const raw = Math.round((ok / Math.max(1, n)) * 40); return BAND.find(([r]) => raw >= r)![1]; };
+export { bandOf, BAND_L, BAND_R } from '../lib/band';
 export const letter = (opt: string) => opt.trim().match(/^([A-Za-z]{1,4})[ .)]/)?.[1] || opt.trim();
 const nz = (s: string) => s.toLowerCase().replace(/[^a-z0-9£$€% ]+/g, ' ').replace(/\b(a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
 export const right = (q: Q, v?: string) => {

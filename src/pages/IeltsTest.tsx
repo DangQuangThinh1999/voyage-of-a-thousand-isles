@@ -59,7 +59,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   const qs = T?.questions || [];
   const ok = qs.filter((q) => right(q, ans[q.n])).length;
-  const submit = () => { setDone(true); stopSpeaking(); addXP(ok * 2); if (qs.length && ok / qs.length >= 0.7) celebrate(`🏆 Band ~${bandOf(ok, qs.length)}`, { big: true }); };
+  const submit = () => { setDone(true); stopSpeaking(); addXP(ok * 2); if (qs.length && ok / qs.length >= 0.7) celebrate(`🏆 Band ~${bandOf(ok, qs.length, part || 'L')}`, { big: true }); };
 
   if (!part || (!T && !busy && !err)) return (
     <>
@@ -89,7 +89,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
     <div className="ie-qs">
       <QGroups T={T} ans={ans} setAns={setAns} done={done} />
       {!done ? <button className="btn big glow" onClick={submit}>📤 Nộp bài ({Object.keys(ans).length}/{qs.length})</button>
-        : <div className={'qa-result ' + (ok / Math.max(1, qs.length) >= 0.7 ? 'ok' : 'bad')}><div className="qa-score">{ok}/{qs.length}</div><div><b>Band ước tính ~{bandOf(ok, qs.length)}</b><div className="small">Quy đổi theo thang điểm 40 câu của IELTS. +{ok * 2} ⭐</div></div><button className="btn sm" onClick={() => gen(part)}>🔁 Đề mới</button></div>}
+        : <div className={'qa-result ' + (ok / Math.max(1, qs.length) >= 0.7 ? 'ok' : 'bad')}><div className="qa-score">{ok}/{qs.length}</div><div><b>Band ước tính ~{bandOf(ok, qs.length, part || 'L')}</b><div className="small">Quy đổi theo thang điểm 40 câu của IELTS. +{ok * 2} ⭐</div></div><button className="btn sm" onClick={() => gen(part)}>🔁 Đề mới</button></div>}
     </div>
   );
 
@@ -105,7 +105,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
             <button className="btn glow" onClick={() => { setPlayed(true); if (!start) setStart(Date.now()); playPart(T); }}>{played ? '🔁 Nghe lại' : '▶ Nghe băng'}</button>
             <button className="btn ghost sm" onClick={stopSpeaking}>⏹ Dừng</button>
           </div>
-          <p className="muted small m-0">Băng mở đầu như đề thật: “Part {part.slice(1)}… First, you have some time to look at questions…” → thời gian đọc câu hỏi → “Now listen carefully…” → hội thoại.</p>
+          
         </section>}
         <fieldset className="ie-lock" disabled={!au.ready && !done}>
         {questions}</fieldset>

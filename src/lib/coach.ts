@@ -42,10 +42,10 @@ export async function coachWriting(text: string, minWords = 150): Promise<CoachR
   const lr = clamp(3.5 + L.ttr * (n < 80 ? 1.5 : 3) + Math.min(1.5, L.academic.length * 0.3) + Math.min(1, L.long / Math.max(1, n) * 10));
   const gra = clamp(8.5 - errPer100 * 0.6 + (complex / Math.max(1, sents.length)) * 1.5 - (avg < 7 ? 1.5 : 0));
   const criteria: Criterion[] = [
-    { name: 'Đủ ý, đủ độ dài (Task Response)', band: tr, notes: [`${n}/${minWords} từ`, `${paras} đoạn`, n < minWords ? `Viết thêm ${minWords - n} từ.` : 'Đủ độ dài.'] },
-    { name: 'Mạch lạc, liên kết (Coherence)', band: cc, notes: [linkers.length ? `Từ nối đã dùng: ${linkers.join(', ')}` : 'Chưa có từ nối. Thử: however, because, for example, in addition.', paras < 3 ? 'Nên chia 3–4 đoạn: mở bài, thân bài, kết luận.' : 'Chia đoạn tốt.'] },
+    { name: minWords <= 150 ? 'Đủ ý, đủ độ dài (Task Achievement)' : 'Đủ ý, đủ độ dài (Task Response)', band: tr, notes: [`${n}/${minWords} từ`, `${paras} đoạn`, n < minWords ? `Viết thêm ${minWords - n} từ.` : 'Đủ độ dài.'] },
+    { name: 'Mạch lạc, liên kết (Coherence and Cohesion)', band: cc, notes: [linkers.length ? `Từ nối đã dùng: ${linkers.join(', ')}` : 'Chưa có từ nối. Thử: however, because, for example, in addition.', paras < 3 ? 'Nên chia 3–4 đoạn: mở bài, thân bài, kết luận.' : 'Chia đoạn tốt.'] },
     { name: 'Vốn từ (Lexical Resource)', band: lr, notes: [`Độ đa dạng từ: ${Math.round(L.ttr * 100)}%`, L.academic.length ? `Từ học thuật: ${L.academic.slice(0, 10).join(', ')}` : 'Chưa dùng từ học thuật (AWL). Thử: significant, approach, benefit, issue.'] },
-    { name: 'Ngữ pháp (Grammar)', band: gra, notes: [`${issues.length} lỗi (${errPer100.toFixed(1)} lỗi/100 từ)`, `${complex}/${sents.length} câu phức`, avg < 7 ? 'Câu còn ngắn, thử nối bằng because, which, although.' : `Độ dài câu trung bình ${avg.toFixed(1)} từ.`] },
+    { name: 'Ngữ pháp (Grammatical Range and Accuracy)', band: gra, notes: [`${issues.length} lỗi (${errPer100.toFixed(1)} lỗi/100 từ)`, `${complex}/${sents.length} câu phức`, avg < 7 ? 'Câu còn ngắn, thử nối bằng because, which, although.' : `Độ dài câu trung bình ${avg.toFixed(1)} từ.`] },
   ];
   // Bài ngắn không thể đạt điểm cao (IELTS chấm bài 150/250 từ): trần điểm theo số từ
   const cap = 3.5 + n / 45;
@@ -69,7 +69,7 @@ export async function coachSpeaking(transcript: string, seconds: number): Promis
   const criteria: Criterion[] = [
     { name: 'Trôi chảy (Fluency)', band: clamp(fl), notes: [`${wpm} từ/phút`, `${n} từ trong ${Math.round(seconds)} giây`, fillers ? `${fillers} từ đệm (um, uh, like…), cố gắng giảm.` : 'Không có từ đệm 👍', n < 40 ? 'Câu trả lời nên dài hơn: nêu ý, giải thích, cho ví dụ.' : ''].filter(Boolean) },
     { name: 'Vốn từ (Lexical Resource)', band: lr, notes: [`Độ đa dạng: ${Math.round(L.ttr * 100)}%`, L.academic.length ? `Từ hay: ${L.academic.slice(0, 8).join(', ')}` : 'Thử dùng thêm từ mới đã học.'] },
-    { name: 'Ngữ pháp (Grammar)', band: gra, notes: [`${issues.length} lỗi máy bắt được`, complex ? 'Có dùng câu phức 👍' : 'Thử nói câu phức: because, which, when, if.'] },
+    { name: 'Ngữ pháp (Grammatical Range and Accuracy)', band: gra, notes: [`${issues.length} lỗi máy bắt được`, complex ? 'Có dùng câu phức 👍' : 'Thử nói câu phức: because, which, when, if.'] },
   ];
   const cap = 3.5 + n / 12;
   if (cap < 9) criteria.push({ name: 'Giới hạn theo độ dài', band: clamp(cap), notes: [`Trả lời ${n} từ: điểm tối đa khoảng ${clamp(cap).toFixed(1)}. Nói dài hơn: ý chính, lý do, ví dụ.`] });

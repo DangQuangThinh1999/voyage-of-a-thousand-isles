@@ -71,7 +71,7 @@ export default function FullMock() {
   const finish = async () => {
     set({ stage: 'grading' });
     const wb: S['wb'] = {};
-    if (s.sel.includes('W')) for (const k of KEYS.W) if (wc(s.essay[k]) >= 20) wb[k] = await coachWriting(s.essay[k]!, k === 'W1' ? 150 : 250);
+    if (s.sel.includes('W')) for (const k of KEYS.W) if (wc(s.essay[k]) > 20) wb[k] = await coachWriting(s.essay[k]!, k === 'W1' ? 150 : 250);
     setS0((o) => ({ ...o, wb, stage: 'result' }));
   };
   // Đồng hồ chỉ chạy khi bấm: Listening → bấm ▶ Bắt đầu băng; Reading/Writing → bấm Bắt đầu
@@ -84,8 +84,8 @@ export default function FullMock() {
   const score = (k: Sk) => { const qs = KEYS[k].flatMap((p) => (s.tests[p]?.questions || []).map((q) => right(q, s.ans[p]?.[q.n]))); return [qs.filter(Boolean).length, qs.length] as const; };
   const band = (k: Sk): number | null => {
     if (!s.sel.includes(k)) return null;
-    if (k === 'W') { const a = s.wb?.W1?.band ?? 0, b = s.wb?.W2?.band ?? 0; return round5((a + 2 * b) / 3); } // Task 2 tính gấp đôi Task 1
-    const [ok, n] = score(k); return bandOf(ok, n);
+    if (k === 'W') { const tb = (t: 'W1' | 'W2') => s.wb?.[t]?.band ?? (wc(s.essay[t]) > 0 ? 1 : 0), a = tb('W1'), b = tb('W2'); /* ≤ 20 từ = band 1, để trống = 0 (chuẩn IELTS) */ return round5((a + 2 * b) / 3); } // Task 2 tính gấp đôi Task 1
+    const [ok, n] = score(k); return bandOf(ok, n, k);
   };
 
   const head = (k: Sk, extra?: React.ReactNode) => (
@@ -222,7 +222,7 @@ export default function FullMock() {
       {view === 'R' && s.sel.includes('R') && KEYS.R.map((k, i) => <div key={k}><h3 className="mt-2">PASSAGE {i + 1} · {s.tests[k]!.title}</h3><details className="card"><summary>📖 Xem lại bài đọc</summary>{(s.tests[k]!.passage || []).map((p) => <p key={p.label}><b className="ie-lab">{p.label}</b> <TapText text={p.text} /></p>)}</details><QGroups T={s.tests[k]!} ans={s.ans[k] || {}} setAns={() => {}} done /></div>)}
       {view === 'W' && s.sel.includes('W') && KEYS.W.map((k, i) => <div key={k}>
         <h3 className="mt-2">TASK {i + 1}</h3>
-        {s.wb?.[k] ? <CoachReport r={s.wb[k]!} title={`Task ${i + 1} · Band ${s.wb[k]!.band.toFixed(1)}`} /> : <p className="note">Bài quá ngắn (dưới 20 từ) → 0 điểm.</p>}
+        {s.wb?.[k] ? <CoachReport r={s.wb[k]!} title={`Task ${i + 1} · Band ${s.wb[k]!.band.toFixed(1)}`} /> : <p className="note">Bài ≤ 20 từ → band 1 (để trống → 0), đúng quy định IELTS.</p>}
         {s.tests[k]!.model && <details className="card"><summary>📘 Bài mẫu band 7</summary><div className="ie-model"><TapText text={s.tests[k]!.model!} /></div></details>}
       </div>)}
     </>

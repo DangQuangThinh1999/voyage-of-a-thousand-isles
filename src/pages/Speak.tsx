@@ -10,6 +10,7 @@ import { ListenBack, LiveText, MicMeter, SpeakCheck } from '../components/MicRec
 import { TapText } from '../components/TapText';
 import { CoachReport, Pills, Section } from '../components/ui';
 import { GenBar } from '../components/GenBar';
+import { TeacherSpeaking } from '../components/TeacherSpeaking';
 import { TopicTalk } from '../components/TopicTalk';
 import type { GenItem } from '../lib/gen';
 import { LEVELS, type Pair } from '../data';
@@ -174,15 +175,15 @@ function IeltsSpeaking() {
 
 /** Tab Giao tiếp: mẫu câu theo tình huống + luyện nói IELTS có chấm */
 export function Speak() {
-  const [tab, setTab] = useRouteParam<'talk' | 'phrases' | 'ielts' | 'exam'>('t', 'talk');
+  const [tab, setTab] = useRouteParam<'talk' | 'phrases' | 'ielts' | 'exam' | 'thay'>('t', 'talk');
   return (
     <>
       <PracticeBar />
       <div className="pagehead">
         <h2>🗣️ Giao tiếp & Speaking</h2>
-        <Pills id="speak" value={tab} onChange={setTab} items={[['talk', '🎤 Nói theo chủ đề'], ['phrases', '💬 Mẫu câu giao tiếp'], ['ielts', '🧑‍🏫 Hỏi đáp với giám khảo'], ['exam', '📝 Speaking đề thật (Part 1-2-3)']]} />
+        <Pills id="speak" value={tab} onChange={setTab} items={[['thay', '🎯 10 đề của thầy'], ['talk', '🎤 Nói theo chủ đề'], ['phrases', '💬 Mẫu câu giao tiếp'], ['ielts', '🧑‍🏫 Hỏi đáp với giám khảo'], ['exam', '📝 Speaking đề thật (Part 1-2-3)']]} />
       </div>
-      {tab === 'talk' ? <TopicTalk /> : tab === 'phrases' ? <Phrases /> : tab === 'exam' ? <Suspense fallback={<LoadBar label="Đang mở" est={1} />}><IeltsTest only="S" /></Suspense> : <IeltsSpeaking />}
+      {tab === 'thay' ? <TeacherSpeaking /> : tab === 'talk' ? <TopicTalk /> : tab === 'phrases' ? <Phrases /> : tab === 'exam' ? <Suspense fallback={<LoadBar label="Đang mở" est={1} />}><IeltsTest only="S" /></Suspense> : <IeltsSpeaking />}
     </>
   );
 }

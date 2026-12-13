@@ -1,19 +1,19 @@
 // 10 đề Speaking cố định của lớp: chọn đề → xem câu hỏi Part 1/2/3 nguyên văn (gợi ý) → 4 bài nói mẫu liền mạch theo khung của thầy (nghe, dịch, từ vựng, đánh dấu thuộc).
 import { useState } from 'react';
-import { TEACHER_TOPICS, type TAnswer, type TTalk } from '../data/teacherSpeaking';
+import { TEACHER_TOPICS, type TTalk } from '../data/teacherSpeaking';
 import { TALKS_1 } from '../data/teacherTalks1';
 import { TALKS_2 } from '../data/teacherTalks2';
+import { TALKS_3 } from '../data/teacherTalks3';
 import { useRouteNum } from '../lib/route';
 import { AudioButton } from './AudioButton';
 import { Section } from './ui';
 
 const KEY = 'ht.teacher.speak.v2';
-const TALKS: Record<number, TTalk[]> = { ...TALKS_1, ...TALKS_2 };
+const TALKS: Record<number, TTalk[]> = { ...TALKS_1, ...TALKS_2, ...TALKS_3 };
 const loadDone = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
 
 type Card = { head: string; sub?: string; q?: string; en: string; vi: string; vocab: [string, string][] };
 const fromTalk = (t: TTalk, i: number): Card => ({ head: `Bài mẫu ${i + 1}: ${t.title}`, sub: t.vi_title, en: t.en, vi: t.vi, vocab: t.vocab });
-const fromAnswer = (a: TAnswer): Card => ({ head: `Part ${a.part} · ${a.q}`, q: a.q, en: a.en, vi: a.vi, vocab: a.vocab });
 
 function AnswerCard({ a, id, done, toggle }: { a: Card; id: string; done: boolean; toggle: () => void }) {
   const [open, setOpen] = useState(false), [vi, setVi] = useState(false);
@@ -59,7 +59,7 @@ export function TeacherSpeaking() {
       </Section>
       <Section>
         <h4 className="m-0">✍️ 4 bài mẫu: tự nói trước, rồi mới mở bài mẫu</h4>
-        {(TALKS[T.n]?.map(fromTalk) || T.answers.map(fromAnswer)).map((a, i) => <AnswerCard key={T.n + '-' + i} a={a} id={T.n + '-' + i} done={!!done[`${T.n}-${i}`]} toggle={() => toggle(`${T.n}-${i}`)} />)}
+        {(TALKS[T.n] || []).map(fromTalk).map((a, i) => <AnswerCard key={T.n + '-' + i} a={a} id={T.n + '-' + i} done={!!done[`${T.n}-${i}`]} toggle={() => toggle(`${T.n}-${i}`)} />)}
       </Section>
     </>
   );

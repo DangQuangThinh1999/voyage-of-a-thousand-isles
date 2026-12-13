@@ -2,6 +2,8 @@
 // Câu hỏi giữ NGUYÊN VĂN của thầy. Mỗi đề có 4 câu trả lời mẫu (band ~6, dễ học thuộc):
 // Part 1 ×2 (trả lời thẳng → mở rộng bằng Wh-: why / where / how — kỹ thuật Wh-words của lớp), Part 2 ×1 (đủ 4 gạch đầu dòng, ~1,5–2 phút), Part 3 ×1 (ý kiến → lý do → ví dụ).
 export interface TAnswer { part: 1 | 2 | 3; q: string; en: string; vi: string; vocab: [string, string][] }
+// Bài nói mẫu liền mạch (đọc cho thầy nghe): Mở bài → Thông tin → Câu chuyện → Ý nghĩa & quan điểm → Kết bài.
+export interface TTalk { title: string; vi_title: string; en: string; vi: string; vocab: [string, string][] }
 export interface TTopic { n: number; icon: string; title: string; vi: string; p1: string[]; cue: string; points: string[]; p3: string[]; answers: TAnswer[] }
 
 export const TEACHER_TOPICS: TTopic[] = [

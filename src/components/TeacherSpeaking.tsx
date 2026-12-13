@@ -1,19 +1,25 @@
-// 10 đề Speaking cố định của lớp: chọn đề → xem câu hỏi Part 1/2/3 nguyên văn → 4 câu trả lời mẫu (tự nói trước, rồi mở đáp án, nghe, dịch, từ vựng).
+// 10 đề Speaking cố định của lớp: chọn đề → xem câu hỏi Part 1/2/3 nguyên văn (gợi ý) → 4 bài nói mẫu liền mạch theo khung của thầy (nghe, dịch, từ vựng, đánh dấu thuộc).
 import { useState } from 'react';
-import { TEACHER_TOPICS, type TAnswer } from '../data/teacherSpeaking';
+import { TEACHER_TOPICS, type TAnswer, type TTalk } from '../data/teacherSpeaking';
+import { TALKS_1 } from '../data/teacherTalks1';
 import { useRouteNum } from '../lib/route';
 import { AudioButton } from './AudioButton';
 import { Section } from './ui';
 
-const KEY = 'ht.teacher.speak.v1';
+const KEY = 'ht.teacher.speak.v2';
+const TALKS: Record<number, TTalk[]> = { ...TALKS_1 };
 const loadDone = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
 
-function AnswerCard({ a, id, done, toggle }: { a: TAnswer; id: string; done: boolean; toggle: () => void }) {
+type Card = { head: string; sub?: string; q?: string; en: string; vi: string; vocab: [string, string][] };
+const fromTalk = (t: TTalk, i: number): Card => ({ head: `Bài mẫu ${i + 1}: ${t.title}`, sub: t.vi_title, en: t.en, vi: t.vi, vocab: t.vocab });
+const fromAnswer = (a: TAnswer): Card => ({ head: `Part ${a.part} · ${a.q}`, q: a.q, en: a.en, vi: a.vi, vocab: a.vocab });
+
+function AnswerCard({ a, id, done, toggle }: { a: Card; id: string; done: boolean; toggle: () => void }) {
   const [open, setOpen] = useState(false), [vi, setVi] = useState(false);
   return (
     <div className="card mt-2">
-      <div className="row between"><b>Part {a.part} · {a.q}</b><AudioButton text={a.q} className="icon xs" /></div>
-      {!open ? <button className="btn ghost sm mt-2" onClick={() => setOpen(true)}>👀 Xem câu trả lời mẫu</button> : <>
+      <div className="row between"><b>{a.head}{a.sub && <span className="muted small"> ({a.sub})</span>}</b>{a.q && <AudioButton text={a.q} className="icon xs" />}</div>
+      {!open ? <button className="btn ghost sm mt-2" onClick={() => setOpen(true)}>👀 Xem bài mẫu</button> : <>
         <div className="row wrap mt-2" style={{ gap: 6 }}>
           <AudioButton text={a.en} label="▶ Nghe" className="btn sm" />
           <AudioButton text={a.en} slow label="🐢 Nghe chậm" className="btn ghost sm" />
@@ -51,8 +57,8 @@ export function TeacherSpeaking() {
         <ul>{T.p3.map((q) => <li key={q}>{q} <AudioButton text={q} className="icon xs" /></li>)}</ul>
       </Section>
       <Section>
-        <h4 className="m-0">✍️ 4 câu trả lời mẫu: tự nói trước, rồi mới mở đáp án</h4>
-        {T.answers.map((a, i) => <AnswerCard key={T.n + '-' + i} a={a} id={T.n + '-' + i} done={!!done[`${T.n}-${i}`]} toggle={() => toggle(`${T.n}-${i}`)} />)}
+        <h4 className="m-0">✍️ 4 bài mẫu: tự nói trước, rồi mới mở bài mẫu</h4>
+        {(TALKS[T.n]?.map(fromTalk) || T.answers.map(fromAnswer)).map((a, i) => <AnswerCard key={T.n + '-' + i} a={a} id={T.n + '-' + i} done={!!done[`${T.n}-${i}`]} toggle={() => toggle(`${T.n}-${i}`)} />)}
       </Section>
     </>
   );

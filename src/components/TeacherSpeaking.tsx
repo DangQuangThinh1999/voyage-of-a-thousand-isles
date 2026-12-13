@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import { TEACHER_TOPICS, type TAnswer, type TTalk } from '../data/teacherSpeaking';
 import { TALKS_1 } from '../data/teacherTalks1';
+import { TALKS_2 } from '../data/teacherTalks2';
 import { useRouteNum } from '../lib/route';
 import { AudioButton } from './AudioButton';
 import { Section } from './ui';
 
 const KEY = 'ht.teacher.speak.v2';
-const TALKS: Record<number, TTalk[]> = { ...TALKS_1 };
+const TALKS: Record<number, TTalk[]> = { ...TALKS_1, ...TALKS_2 };
 const loadDone = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
 
 type Card = { head: string; sub?: string; q?: string; en: string; vi: string; vocab: [string, string][] };

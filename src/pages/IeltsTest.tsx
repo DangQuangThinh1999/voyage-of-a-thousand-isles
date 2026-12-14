@@ -147,7 +147,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
           {T.chart && <Chart c={T.chart} />}
           <textarea className="ans" rows={14} value={essay} onChange={(e) => setEssay(e.target.value)} placeholder="Write your answer here…" spellCheck={false} />
           <div className="row between wrap"><span className={wc >= min ? 'okc' : 'muted'}>{wc} / {min} từ</span>
-            <button className="btn glow" disabled={grading || wc < 30} onClick={async () => { setGrading(true); const r = await coachWriting(essay, min); setRep(r); addXP(5); setGrading(false); }}>{grading ? '⏳ Đang chấm…' : '🧑‍🏫 AI chấm theo 4 tiêu chí'}</button></div>
+            <button className="btn glow" disabled={grading || wc < 30} onClick={async () => { setGrading(true); const r = await coachWriting(essay, min); setRep(r); addXP(5); setGrading(false); }}>{grading ? '⏳ Đang chấm…' : '🧑‍🏫 Chấm nhanh theo 4 tiêu chí'}</button></div>
           {grading && <LoadBar label={`Đang chấm theo 4 tiêu chí IELTS (${min === 150 ? "Task Achievement" : "Task Response"}, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy)`} est={30} />}
         </section>
         {rep && <CoachReport r={rep} title={`Band ước tính: ${rep.band.toFixed(1)}`} />}

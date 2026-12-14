@@ -9,7 +9,7 @@ import { LoadBar } from './Progress';
 
 export type PartKey = 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'W1' | 'W2' | 'S';
 export interface Q { n: number; type: 'gap' | 'mcq' | 'tfng' | 'ynng' | 'match' | 'heading'; q: string; options?: string[]; answer: string; evidence?: string; why_vi: string }
-export interface Group { range: string; instructions: string; heading?: string; options?: string[] }
+export interface Group { range: string; instructions: string; heading?: string; options?: string[]; map?: { cells: { r: number; c: number; label: string }[] } }
 export interface Test {
   title: string; context?: string; accent?: string; groups?: Group[]; questions?: Q[];
   script?: { who: string; g: 'f' | 'm'; text: string }[]; passage?: { label: string; text: string }[];
@@ -99,6 +99,34 @@ export async function fetchPart(k: PartKey, band?: string): Promise<Test> {
   return d;
 }
 
+/** Map/plan labelling: lưới 3×4, lối đi ngang giữa các hàng + lối đi dọc giữa, cổng chính ở dưới (khớp mô tả trong api/ielts.ts MAP) */
+export function MapPlan({ m, title }: { m: NonNullable<Group['map']>; title?: string }) {
+  const W = 90, H = 56, GAP = 26, X = (c: number) => 16 + c * 95 + (c >= 2 ? 30 : 0), Y = (r: number) => 30 + r * (H + GAP);
+  const vx = X(1) + W, vw = X(2) - vx, bottom = Y(2) + H + 14;
+  return (
+    <figure className="ie-chart ie-map">
+      <svg viewBox={`0 0 ${X(3) + W + 16} ${bottom + 34}`} role="img" aria-label={title || 'Map'}>
+        <rect x="6" y="20" width={X(3) + W + 4} height={bottom - 20} rx="8" fill="#f4f1e8" stroke="#999" />
+        {[0, 1].map((r) => <rect key={r} x="6" y={Y(r) + H + 2} width={X(3) + W + 4} height={GAP - 4} fill="#ddd" />)}
+        <rect x={vx + 2} y="20" width={vw - 4} height={bottom - 20} fill="#ddd" />
+        <text x={vx + vw / 2} y={bottom + 24} textAnchor="middle" fontSize="12" fontWeight="700" fill="#333">▲ Main entrance</text>
+        <text x={X(3) + W + 2} y="14" textAnchor="end" fontSize="12" fontWeight="700" fill="#333">N ↑</text>
+        {m.cells.map((x) => {
+          const L = /^[A-H]$/.test(x.label.trim()), cx = X(x.c) + W / 2, cy = Y(x.r) + H / 2, w = x.label.split(' ');
+          const lines = L || x.label.length <= 12 ? [x.label] : [w.slice(0, Math.ceil(w.length / 2)).join(' '), w.slice(Math.ceil(w.length / 2)).join(' ')];
+          return (
+            <g key={x.r + '-' + x.c}>
+              <rect x={X(x.c)} y={Y(x.r)} width={W} height={H} rx="4" fill={L ? '#fff' : '#e8f0e0'} stroke="#555" />
+              {L ? <><circle cx={cx} cy={cy} r="14" fill="#fff" stroke="#222" strokeWidth="1.5" /><text x={cx} y={cy + 5} textAnchor="middle" fontSize="15" fontWeight="800" fill="#111">{x.label}</text></>
+                : lines.map((t, i) => <text key={i} x={cx} y={cy + 4 + (i - (lines.length - 1) / 2) * 14} textAnchor="middle" fontSize="11.5" fill="#222">{t}</text>)}
+            </g>
+          );
+        })}
+      </svg>
+    </figure>
+  );
+}
+
 /** Các nhóm câu hỏi "Questions x–y" + lời dặn + đáp án/giải thích sau khi nộp */
 export function QGroups({ T, ans, setAns, done }: { T: Test; ans: Record<number, string>; setAns: (a: Record<number, string>) => void; done: boolean }) {
   const qs = T.questions || [];
@@ -113,7 +141,8 @@ export function QGroups({ T, ans, setAns, done }: { T: Test; ans: Record<number,
             {g.range && <b className="ie-range">Questions {g.range}</b>}
             <p className="ie-instr">{g.instructions}</p>
             {g.heading && <h4 className="ie-h">{g.heading}</h4>}
-            {g.options && g.options.length > 0 && <div className="ie-box">{g.options.map((o) => <div key={o}>{o}</div>)}</div>}
+            {g.map?.cells?.length ? <MapPlan m={g.map} title={g.heading} /> : null}
+            {!g.map && g.options && g.options.length > 0 && <div className="ie-box">{g.options.map((o) => <div key={o}>{o}</div>)}</div>}
             {inG.map((q) => {
               const v = ans[q.n], ok1 = right(q, v, g.instructions);
               return (

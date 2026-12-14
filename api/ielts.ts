@@ -14,7 +14,8 @@ const Q = { type: 'OBJECT', properties: {
 }, required: ['n', 'type', 'q', 'answer', 'why_vi'] };
 const SCHEMA = { type: 'OBJECT', properties: {
   title: { type: 'STRING' }, context: { type: 'STRING' }, accent: { type: 'STRING' },
-  groups: { type: 'ARRAY', items: { type: 'OBJECT', properties: { range: { type: 'STRING' }, instructions: { type: 'STRING' }, heading: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['range', 'instructions'] } },
+  groups: { type: 'ARRAY', items: { type: 'OBJECT', properties: { range: { type: 'STRING' }, instructions: { type: 'STRING' }, heading: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } },
+    map: { type: 'OBJECT', properties: { cells: { type: 'ARRAY', items: { type: 'OBJECT', properties: { r: { type: 'INTEGER' }, c: { type: 'INTEGER' }, label: { type: 'STRING' } }, required: ['r', 'c', 'label'] } } }, required: ['cells'] } }, required: ['range', 'instructions'] } },
   script: { type: 'ARRAY', items: { type: 'OBJECT', properties: { who: { type: 'STRING' }, g: { type: 'STRING', enum: ['f', 'm'] }, text: { type: 'STRING' } }, required: ['who', 'g', 'text'] } },
   passage: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['label', 'text'] } },
   questions: { type: 'ARRAY', items: Q },
@@ -68,7 +69,7 @@ export async function POST(req: Request): Promise<Response> {
     const bad = !d || need.some((f) => !d[f] || (Array.isArray(d[f]) && !(d[f] as unknown[]).length)) || (k === 'L' || k === 'R') && (d.questions as unknown[]).length < 5;
     if (bad) continue;
     // Đáp án câu điền PHẢI có thật trong băng / bài đọc (đúng như người nói đọc) và đúng giới hạn số từ → không lệch giữa nghe và đáp án
-    const miss = k === 'L' || k === 'R' ? mismatch(d as unknown as Doc) : [];
+    const miss = k === 'L' || k === 'R' ? [...mismatch(d as unknown as Doc), ...mapBad(d as unknown as Doc)] : [];
     if (want && (d.questions as unknown[]).length !== want) miss.push(`phải đúng ${want} câu hỏi, đang có ${(d.questions as unknown[]).length}`);
     if (!miss.length) return r;
     last = r; fix = `\nLẦN TRƯỚC SAI (phải sửa): ${miss.join('; ')}. Mỗi đáp án câu điền phải xuất hiện NGUYÊN VĂN trong ${k === 'L' ? 'script (đúng từ người nói đọc ra)' : 'passage'} và đúng giới hạn số từ của hướng dẫn.`;
@@ -77,7 +78,7 @@ export async function POST(req: Request): Promise<Response> {
   return json({ error: 'incomplete', msg: 'AI trả đề thiếu phần, bấm tạo lại nhé' }, 502);
 }
 
-type Doc = { script?: { text?: string }[]; passage?: { text?: string }[]; questions?: { n?: number; type?: string; answer?: string }[]; groups?: { range?: string; instructions?: string }[] };
+type Doc = { script?: { text?: string }[]; passage?: { text?: string }[]; questions?: { n?: number; type?: string; answer?: string }[]; groups?: { range?: string; instructions?: string; map?: { cells: { r: number; c: number; label: string }[] } }[] };
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** 55 → "fifty five", 480 → "four hundred and eighty" (để so số viết bằng số với số đọc bằng chữ trong băng) */
@@ -112,11 +113,30 @@ function mismatch(d: Doc): string[] {
 
 const NEED: Record<string, string[]> = { L: ['groups', 'script', 'questions'], R: ['groups', 'passage', 'questions'], W1: ['task', 'chart', 'model'], W2: ['task', 'model'], S: ['part1', 'cue', 'part3'] };
 
+/** Map/plan labelling (Listening Part 2 đề thật): bản đồ lưới 3×4, app tự vẽ SVG từ group.map */
+const MAP = 'Thay nhóm "16–20" bằng nhóm "Label the map below. Write the correct letter, A–H, next to Questions 16–20." (type match; heading = tên bản đồ/sơ đồ, vd "Riverside Park" hoặc "Ground floor of the museum"; options của nhóm = ["A","B","C","D","E","F","G","H"]; q = tên địa điểm cần tìm; answer = 1 chữ cái, 5 câu 5 chữ khác nhau). BẮT BUỘC group.map.cells = ĐÚNG 12 ô lưới 3 hàng × 4 cột: r 0 = hàng trên cùng (phía Bắc), r 2 = hàng dưới cùng; c 0 = cột trái (Tây) … c 3 = cột phải (Đông); 8 ô có label là chữ A–H (mỗi chữ 1 lần, xếp lẫn lộn), 4 ô còn lại là tên địa điểm ngắn làm mốc (vd "Café", "Toilets", "Car park", "Gift shop"). Bố cục cố định: lối đi ngang giữa hàng 0–1 và giữa hàng 1–2; lối đi dọc chính giữa (giữa cột 1 và cột 2) chạy từ Main entrance ở cạnh dưới lên tới cạnh trên. Người nói đứng ở Main entrance chỉ đường bằng cụm chuẩn: "as you come in through the main entrance", "on your left / right" (trái = cột 0–1, phải = cột 2–3), "go straight ahead", "at the far end / at the top" (hàng 0), "opposite" (cùng hàng, đối diện qua lối đi dọc), "next to", "in the north-east corner", "between". Mỗi đáp án phải khớp ĐÚNG ô (hàng, cột) đã khai báo, có thể nhắc mốc. Script thường nhắc các địa điểm theo đúng thứ tự câu hỏi.';
+
+/** Bản đồ lệch: thiếu ô, trùng ô, chữ A–H không đủ hoặc đáp án không có trên bản đồ */
+function mapBad(d: Doc): string[] {
+  const out: string[] = [];
+  for (const g of d.groups || []) {
+    const cells = g.map?.cells; if (!cells) continue;
+    const [a, b] = String(g.range || '').split(/[–-]/).map(Number);
+    const pos = new Set(cells.map((x) => `${x.r},${x.c}`));
+    if (cells.length !== 12 || pos.size !== 12 || cells.some((x) => !(x.r >= 0 && x.r <= 2 && x.c >= 0 && x.c <= 3))) out.push('map.cells phải đúng 12 ô khác nhau, r 0–2, c 0–3');
+    const L = cells.map((x) => x.label.trim()).filter((x) => /^[A-H]$/.test(x));
+    if (L.length !== 8 || new Set(L).size !== 8) out.push('map phải có đủ 8 ô chữ A–H, mỗi chữ 1 lần');
+    const ans = (d.questions || []).filter((q) => q.n != null && q.n >= a && q.n <= (b || a)).map((q) => String(q.answer || '').trim());
+    if (ans.some((x) => !L.includes(x)) || new Set(ans).size !== ans.length) out.push('đáp án map phải là chữ có trên bản đồ, không trùng nhau');
+  }
+  return out;
+}
+
 /** Các dạng câu hỏi chính thức khác — chọn ngẫu nhiên để luyện đủ dạng như đề Cambridge. */
 const VAR: Record<string, string[]> = {
   L1: ['', 'Thay "Complete the form" bằng "Complete the notes below. Write ONE WORD AND/OR A NUMBER for each answer." (heading là tiêu đề ghi chú).',
     'Thay bằng "Complete the table below. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer." (q dạng "Cột – hàng: ____").'],
-  L2: ['', 'Thay nhóm "16–20" bằng 2 nhóm: "16–18" "Answer the questions below. Write ONE WORD AND/OR A NUMBER for each answer." (gap; q là câu hỏi Wh- kết thúc bằng ____) và "19–20" "Choose TWO letters, A–E." viết thành 2 câu mcq riêng, mỗi câu 5 lựa chọn A–E giống nhau, mỗi câu 1 đáp án khác nhau.'],
+  L2: ['', MAP, 'Thay nhóm "16–20" bằng 2 nhóm: "16–18" "Answer the questions below. Write ONE WORD AND/OR A NUMBER for each answer." (gap; q là câu hỏi Wh- kết thúc bằng ____) và "19–20" "Choose TWO letters, A–E." viết thành 2 câu mcq riêng, mỗi câu 5 lựa chọn A–E giống nhau, mỗi câu 1 đáp án khác nhau.'],
   L3: ['', 'Thay nhóm "26–30" bằng "Complete the sentences below. Write ONE WORD ONLY for each answer." (gap; q là câu có ____).',
     'Thay nhóm "26–30" bằng "Complete the flow-chart below. Choose FIVE answers from the box and write the correct letter, A–G, next to Questions 26–30." (type match; heading = tên quy trình; q là các bước theo thứ tự, mỗi bước có ____; options nhóm A–G).'],
   L4: ['', 'Thay bằng 2 nhóm: "31–35" "Choose the correct letter, A, B or C." (mcq) và "36–40" "Complete the notes below. Write ONE WORD ONLY for each answer." (gap).'],

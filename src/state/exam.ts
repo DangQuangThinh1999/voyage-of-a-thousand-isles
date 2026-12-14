@@ -84,8 +84,6 @@ const hasAll = (E: ExamState) => !!(E.exam && E.exam.listening && E.exam.reading
 
 /** Đề đang mở trên trang /de-thi */
 export const curExam = (): ExamState | null => (app.arg && EXAMS[app.arg]) || null;
-/** Đề đang soạn (để hiện thanh tiến trình nổi ở mọi trang) */
-export const genExams = () => Object.values(EXAMS).filter((e) => e.status === 'gen');
 
 interface Ctx { key: string; title: string; cefr: string; band: string; topics: string; words: string[]; units: Unit[] }
 async function contextOf(key: string): Promise<Ctx> {
@@ -136,7 +134,6 @@ export async function poolIds(key: string, force = false): Promise<string[]> {
 }
 /** Tất cả đề có sẵn của bài kiểm tra (soạn sẵn + kho chung) */
 export async function bankIdsAll(key: string, force = false) { return [...staticIds(key), ...(await poolIds(key, force))]; }
-export const bankIds = staticIds;
 export const bankDone = (id: string) => (app.P.exd || []).includes(id);
 /** Mở một đề có sẵn (đề soạn sẵn hoặc trong kho chung) */
 export async function openBankExam(key: string, sid: string) {

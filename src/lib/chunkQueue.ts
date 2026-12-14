@@ -11,7 +11,6 @@ const LS = 'ht.chunkq.v1', PASS = 80;
 const load = (): QEntry[] => { try { return JSON.parse(localStorage.getItem(LS) || '[]'); } catch { return []; } };
 const store = (q: QEntry[]) => { try { localStorage.setItem(LS, JSON.stringify(q)); } catch { /* bỏ qua */ } };
 
-export const pendingChunks = () => load().length;
 /** Lưu một lượt chưa chấm được. fresh[k] = các từ mới (kèm file kho từ) của câu k */
 export function enqueueChunk(e: Omit<QEntry, 'id' | 'day'>) { store([...load(), { ...e, id: Date.now(), day: dayKey() }].slice(-20)); }
 

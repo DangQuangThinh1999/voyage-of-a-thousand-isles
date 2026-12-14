@@ -56,16 +56,6 @@ export async function checkGrammar(text: string): Promise<GrammarIssue[]> {
   } finally { clearTimeout(timer); }
 }
 
-export async function checkSentence(text: string, w: BankWord): Promise<SentenceResult> {
-  const checks = ruleChecks(text, w);
-  if (!checks.every(([ok]) => ok)) return { ok: false, checks, issues: [], offline: false };
-  try {
-    const issues = await checkGrammar(text.trim());
-    return { ok: issues.length === 0, checks, issues, offline: false, copied: norm(text) === norm(w.ex), warnings: softWarnings(text) };
-  } catch {
-    return { ok: true, checks, issues: [], offline: true, copied: norm(text) === norm(w.ex), warnings: softWarnings(text) };
-  }
-}
 
 /** Câu đã sửa: áp gợi ý đầu tiên của từng lỗi (từ cuối câu lên để không lệch vị trí) */
 export function applyFixes(text: string, issues: GrammarIssue[]): string {

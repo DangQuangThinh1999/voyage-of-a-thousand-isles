@@ -32,5 +32,3 @@ export async function kokoroSay(lines: Line[], accent: string): Promise<Blob | n
   kokoroErr = r.error || 'lỗi'; if (/memory|wasm|worker|backend|onnx/i.test(kokoroErr)) broken = true;
   return null;
 }
-/** Tải sẵn bộ giọng (gọi lúc rảnh) */
-export const kokoroWarm = () => (kokoroOn() ? ask({ warm: true }).then((r) => !!r.ok) : Promise.resolve(false));

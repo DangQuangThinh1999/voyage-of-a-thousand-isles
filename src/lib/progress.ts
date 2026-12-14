@@ -82,7 +82,6 @@ export const freshKeep = (P: Progress, at: number): Progress => ({ ...fresh(), s
 // Chế độ KHÁCH (chưa đăng nhập): tiến độ chỉ giữ trong sessionStorage → đóng trang là mất.
 // Đã đăng nhập: lưu localStorage (bộ nhớ đệm) + lên mây.
 let guest = false;
-export const isGuest = () => guest;
 export function setGuest(on: boolean) { guest = on; }
 
 export function load(): Progress {

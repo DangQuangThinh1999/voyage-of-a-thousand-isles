@@ -19,7 +19,7 @@ import { coachSpeaking, type CoachResult } from '../lib/coach';
 import { tallySkill } from '../lib/progress';
 import { applyFixes } from '../lib/sentence';
 import { hear, micErr, micLive, speak, SR, stopListening } from '../lib/speech';
-import { dayKey, pick1 } from '../lib/util';
+import { dayKey } from '../lib/util';
 import { useGenPref } from '../state/prefs';
 import { PracticeBar } from '../components/PracticeBar';
 import { addXP, app } from '../state/store';
@@ -175,7 +175,7 @@ function IeltsSpeaking() {
 
 /** Tab Giao tiếp: mẫu câu theo tình huống + luyện nói IELTS có chấm */
 export function Speak() {
-  const [tab, setTab] = useRouteParam<'talk' | 'phrases' | 'ielts' | 'exam' | 'thay'>('t', 'talk');
+  const [tab, setTab] = useRouteParam<'talk' | 'phrases' | 'ielts' | 'exam' | 'thay'>('t', 'thay');
   return (
     <>
       <PracticeBar />
@@ -187,4 +187,3 @@ export function Speak() {
     </>
   );
 }
-export const randomPhrase = () => pick1(SITUATIONS.flatMap((s) => s[2]));

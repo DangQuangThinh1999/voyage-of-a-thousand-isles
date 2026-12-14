@@ -40,10 +40,6 @@ function split(lines: Line[]): Line[][] {
   return out;
 }
 
-/** Có file đã lưu sẵn cho bài này chưa (để biết bấm nghe có phải chờ tạo giọng không) */
-export async function hasAIVoice(lines: Line[], accent = ''): Promise<boolean> {
-  try { const c = await caches.open(CACHE); for (const p of split(lines)) if (!(await c.match(`/voice-cache/${hash(JSON.stringify([p, accent]))}`))) return false; return true; } catch { return false; }
-}
 
 let lastErr = '';
 /** Lý do lần gần nhất giọng AI lỗi (để hiện cho người dùng / báo lỗi) */

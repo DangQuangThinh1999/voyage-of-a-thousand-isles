@@ -76,7 +76,7 @@ export const SUB: Partial<Record<Screen, Record<string, [slug: string, label: st
   skills: { ladder: ['nghe-theo-cum', '🎧 Nghe theo cụm'], lib: ['hoc-lieu', '📚 Học liệu'], news: ['doc-bao', '📰 Đọc báo mỗi ngày'], weak: ['ky-nang-yeu', '📊 Kỹ năng yếu'], read: ['doc-hieu', '📖 Đọc hiểu'], listen: ['nghe-hieu', '🎧 Nghe hiểu'] },
 };
 /** Tab con mặc định của từng trang */
-export const DEFAULT_SUB: Partial<Record<Screen, string>> = { words: 'learn', speak: 'talk', grammar: 'lib', skills: 'weak', ipa: 'chart', stats: 'main' };
+export const DEFAULT_SUB: Partial<Record<Screen, string>> = { words: 'learn', speak: 'thay', grammar: 'lib', skills: 'weak', ipa: 'chart', stats: 'main' };
 const BY_SLUG = Object.fromEntries(Object.entries(SLUG).map(([k, v]) => [v, k as Screen]));
 const unitWeek = (id: string) => UNITS.find((u) => u.id === id)?.week;
 /** Đường dẫn tầng trang (không gồm tab con) */
@@ -151,8 +151,6 @@ export function mergeCloud(r: Progress) {
   app.P = m; save();
 }
 export function resetProgress() { app.P = freshKeep(app.P, Date.now()); app.S = null; app.R = null; app.W = null; save(); }
-/** Hook tiến độ: P + các hàm lưu */
-export function useProgress() { const a = useApp(); return { P: a.P, save, addXP }; }
 
 export const inTest = () => app.scr === 'session' && !!app.S && app.S.kind === 'test' && !app.S.done && !app.S.intro;
 
@@ -181,11 +179,6 @@ export function withLeave(fn: () => void) {
   if (!inProgress()) { fn(); return; }
   askConfirm({ icon: '🚪', title: 'Thoát bài đang làm?', msg: 'Kết quả bài này sẽ không được lưu. Bạn có thể làm lại sau.', ok: 'Thoát bài', cancel: 'Ở lại làm tiếp', danger: true })
     .then((ok) => { if (ok) { app.S = null; fn(); } });
-}
-export function leaveOk() {
-  const S = app.S;
-  if (app.scr === 'session' && S && !S.done && !S.intro) return false;
-  return true;
 }
 export function tab(t: Screen, reset = false) {
   if (reset || t === 'review') app.R = null;

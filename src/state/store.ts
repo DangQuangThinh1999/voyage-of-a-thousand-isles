@@ -38,7 +38,7 @@ export const app = {
   curSkill: null as string | null,
   toast: { msg: '', show: false },
   dlg: null as Dlg | null,
-  /** hiện popup nhắc đăng nhập (khách); loginAsked = đã hiện trong lần mở trang này */
+  /** hiện popup nhắc đăng nhập (khách); loginAsked = đã hỏi trong phiên này (nhớ qua tải lại trang, như tiến độ khách) */
   loginAsk: false,
   /** menu trượt (điện thoại) đang mở */
   drawer: false,
@@ -225,7 +225,7 @@ export function initApp() {
       // vừa đăng xuất → về tiến độ trống (dữ liệu vẫn an toàn trên mây); khách → chỉ giữ tới khi đóng trang
       if (wasUser) app.P = { ...fresh(), settings: app.P.settings, seenIntro: true, resetAt: app.P.resetAt, updated: 0 };
       setGuest(true); persist(app.P);
-      if (!app.loginAsked) app.loginAsk = true;
+      if (!app.loginAsked) { let seen = false; try { seen = sessionStorage.getItem('ht.loginAsked') === '1'; } catch { /* bỏ qua */ } if (seen) app.loginAsked = true; else app.loginAsk = true; }
     } else if (u) { setGuest(false); persist(app.P); app.loginAsk = false; }
     wasUser = u;
     emit();

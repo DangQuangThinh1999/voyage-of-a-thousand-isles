@@ -28,7 +28,8 @@ export function openAct(key: string) {
   go(a[1]); if (a[2]) setParam('t', a[2]);
 }
 
-export function PracticeBar() {
+/** fixed = nội dung cố định (vd 10 đề của thầy) → ẩn mức độ/chủ đề vì không ảnh hưởng */
+export function PracticeBar({ fixed = false }: { fixed?: boolean } = {}) {
   const { scr } = useApp();
   const [p, set] = useGenPref();
   const cur = ACTS.find((a) => a[0] === curAct(scr)) || ACTS[0];
@@ -37,7 +38,7 @@ export function PracticeBar() {
       <div className="pbar-row">
         <Dropdown label="Luyện" value={cur[0]} onChange={openAct} options={ACTS.map(([k, , , ic, l, d]) => ({ value: k, icon: ic, label: l, sub: d }))} />
       </div>
-      {cur[6] && <div className="pbar-row"><LevelPicker value={p.cefr} onChange={(cefr) => set({ cefr })} />{p.src === 'ai' && <TopicPicker value={p.topic} onChange={(topic) => set({ topic })} />}</div>}
+      {cur[6] && !fixed && <div className="pbar-row"><LevelPicker value={p.cefr} onChange={(cefr) => set({ cefr })} />{p.src === 'ai' && <TopicPicker value={p.topic} onChange={(topic) => set({ topic })} />}</div>}
     </div>
   );
 }

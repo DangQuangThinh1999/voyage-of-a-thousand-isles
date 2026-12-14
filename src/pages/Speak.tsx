@@ -178,7 +178,7 @@ export function Speak() {
   const [tab, setTab] = useRouteParam<'talk' | 'phrases' | 'ielts' | 'exam' | 'thay'>('t', 'thay');
   return (
     <>
-      <PracticeBar />
+      <PracticeBar fixed={tab === 'thay'} />
       <div className="pagehead">
         <h2>🗣️ Giao tiếp & Speaking</h2>
         <Pills id="speak" value={tab} onChange={setTab} items={[['thay', '🎯 10 đề của thầy'], ['talk', '🎤 Nói theo chủ đề'], ['phrases', '💬 Mẫu câu giao tiếp'], ['ielts', '🧑‍🏫 Hỏi đáp với giám khảo'], ['exam', '📝 Speaking đề thật (Part 1-2-3)']]} />

@@ -7,7 +7,7 @@ import { app, emit, useApp } from '../state/store';
 export function LoginPrompt() {
   const { loginAsk } = useApp();
   const open = loginAsk && Cloud.configured && Cloud.resolved && !Cloud.user;
-  const close = () => { app.loginAsk = false; app.loginAsked = true; emit(); };
+  const close = () => { app.loginAsk = false; app.loginAsked = true; try { sessionStorage.setItem('ht.loginAsked', '1'); } catch { /* bỏ qua */ } emit(); };
   return (
     <AnimatePresence>
       {open && (

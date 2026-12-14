@@ -36,6 +36,7 @@ export async function POST(req: Request): Promise<Response> {
   // (đã đo: cụm ngắn / từ đơn giọng AI hay tự thêm chữ, vd "boat trip, which" → "level at boat trip which")
   const toks = lines.flatMap((l) => l.text.split(/\s+/).filter(Boolean)), short = toks.length <= 4;
   if (short && chain.length && !b.engine) chain.push(chain[0]); // từ/cụm ngắn: cho giọng nhanh nhất thử lại 1 lần (lỗi là ngẫu nhiên)
+  const tol = Math.floor(toks.length / 10);
   let last = '', best: { r: Response; buf: ArrayBuffer; err: number; times: string } | null = null;
   for (const e of chain) {
     const r = await RUN[e]?.(lines, accent).catch((x: Error) => `${e}: ${x.message}`);
@@ -44,32 +45,35 @@ export async function POST(req: Request): Promise<Response> {
       if (!chk) return withTimes(r, buf, r.headers.get('X-Voice-Words') || '', -1); // không kiểm tra được (thiếu Deepgram) → dùng luôn
       const times = r.headers.get('X-Voice-Words') || chk.times; // mốc của chính giọng đọc (nếu có) chính xác hơn máy nghe
       if (!best || chk.err < best.err) best = { r, buf, err: chk.err, times };
-      if (chk.err <= Math.floor(toks.length / 10)) break; // đúng (cho phép máy nghe lệch ≤ 1 chữ / 10 chữ)
+      if (chk.err <= tol) break; // đúng (câu ≤ 9 chữ: phải đúng 100%; dài hơn cho máy nghe lệch ≤ 1 chữ / 10 chữ)
       last += (last ? ' | ' : '') + `${e}: sai ${chk.err} chữ`;
       continue;
     }
     last += (last ? ' | ' : '') + (r || `${e}: không có`);
     if (/: (401|402|403|429)\b|quota|limit/i.test(r || '')) rest[e] = Date.now() + 10 * 60e3;
   }
-  if (best) return withTimes(best.r, best.buf, best.times, best.err);
+  if (best) return withTimes(best.r, best.buf, best.times, best.err, best.err <= tol);
   return json({ error: 'tts_busy', detail: last, msg: 'Giọng AI đang bận, dùng giọng máy tạm thời.' }, 503);
 }
 
 type L = { g: 'f' | 'm'; text: string };
 /** Gắn thời điểm từng chữ (X-Voice-Words: "bắt đầu,kết thúc" tính bằng 1/100 giây, mỗi chữ của bài 1 cặp, cách nhau ;) */
-function withTimes(r: Response, buf: ArrayBuffer, times: string, err: number): Response {
-  const h = new Headers(r.headers); if (times) h.set('X-Voice-Words', times); h.set('X-Voice-Check', String(err));
+/** X-Voice-Ok: 1 = máy nghe xác nhận đọc đúng → trình duyệt được LƯU lâu dài; không có = chỉ dùng tạm (lần sau tải lại) */
+function withTimes(r: Response, buf: ArrayBuffer, times: string, err: number, ok = false): Response {
+  const h = new Headers(r.headers); if (times) h.set('X-Voice-Words', times); h.set('X-Voice-Check', String(err)); if (ok) h.set('X-Voice-Ok', '1');
   return new Response(buf, { headers: h });
 }
 const nk = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/^'+|'+$/g, '');
-const near = (a: string, b: string) => { if (a === b) return true; if (Math.min(a.length, b.length) < 5) return false; let d = 0, i = 0, j = 0; while (i < a.length || j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return true; };
+const near = (a: string, b: string) => { if (a === b) return true; if (Math.min(a.length, b.length) < 7) return false; /* từ ngắn (speak, read…) phải khớp tuyệt đối */ let d = 0, i = 0, j = 0; while (i < a.length || j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return true; };
 /** Máy nghe chép lại file giọng → số chữ sai (thừa + thiếu + khác) và thời điểm từng chữ của bài */
 async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ err: number; times: string } | null> {
   if (!env.DEEPGRAM_API_KEY) return null;
   // đơn vị so: chữ có gạch nối tách ra (twenty-second → twenty second), giữ chỉ số chữ gốc
   const U: { w: string; t: number }[] = []; toks.forEach((t, i) => t.split(/[-–—]/).map(nk).filter(Boolean).forEach((w) => U.push({ w, t: i })));
   const q = new URLSearchParams({ model: 'nova-3', language: 'en', numerals: 'false', smart_format: 'false', punctuate: 'false' });
-  if (U.length <= 12) [...new Set(U.map((u) => u.w))].forEach((w) => q.append('keyterm', w)); // gợi ý cho máy nghe → bớt nghe nhầm từ đơn
+  // gợi ý cho máy nghe CHỈ tên riêng / số (Quang Thinh, Hue…). Từ thường KHÔNG gợi ý: gợi ý làm máy nghe "nghe ra" đúng chữ
+  // dù giọng đọc sai (vd "speak" đọc lệch vẫn được chấm đúng) → để máy nghe nghe thật mới bắt được lỗi phát âm.
+  if (U.length <= 12) [...new Set(toks.filter((t) => /^[A-Z0-9]/.test(t.replace(/^[^A-Za-z0-9]+/, '')) && !/^(I|A|The|She|He|It|We|They|You|My|Her|His|Our|Their|This|That|There|What|When|Where|Why|How|Who|In|On|At|If|But|And|So)$/.test(t.replace(/[^A-Za-z0-9']/g, ''))).flatMap((t) => t.split(/[-–—]/).map(nk)).filter(Boolean))].forEach((w) => q.append('keyterm', w));
   try {
     const r = await fetch('https://api.deepgram.com/v1/listen?' + q, { method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': type }, body: buf });
     if (!r.ok) return null;

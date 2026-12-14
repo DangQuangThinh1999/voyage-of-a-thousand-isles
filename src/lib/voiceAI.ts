@@ -8,8 +8,8 @@ import { ieltsSay } from './ieltsSay';
 
 // v2: bỏ hết file cũ (đọc sai số/mã, giọng Gemini/Kokoro cũ) → tạo lại bằng giọng đã kiểm tra
 // v3: file mới có kèm thời điểm từng chữ (cắt cụm / câu đúng khung) và đã được máy nghe kiểm tra đúng chữ
-const CACHE = 'ht-voice-v10'; // v10: Gemini → ElevenLabs trước (người học chọn sau khi so sánh)
-if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5', 'ht-voice-v6', 'ht-voice-v7', 'ht-voice-v8', 'ht-voice-v9']) caches.delete(old).catch(() => {});
+const CACHE = 'ht-voice-v11'; // v11: chỉ lưu file máy nghe xác nhận đọc ĐÚNG từng chữ (bỏ file cũ đọc lệch, vd "speak")
+if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5', 'ht-voice-v6', 'ht-voice-v7', 'ht-voice-v8', 'ht-voice-v9', 'ht-voice-v10']) caches.delete(old).catch(() => {});
 let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 /** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
 export const canResume = () => !!cur && (long || isLongMode());
@@ -70,8 +70,7 @@ async function fetchVoice0(key: string, lines: Line[], accent: string, my: numbe
     const sv = await server(key, lines, accent, my, warn);
     if (sv) return sv;
     const kb = await kokoroSay(lines.map((l) => ({ ...l, text: ieltsSay(l.text) })), accent).catch(() => null);
-    if (kb && c) await c.put(key, new Response(kb, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
-    return kb;
+    return kb; // Kokoro chỉ dùng tạm trong phiên (không lưu lâu) → lần sau vẫn thử giọng chuẩn đã kiểm tra
   } catch { failed.set(key, Date.now()); return null; }
 }
 async function server(key: string, lines: Line[], accent: string, my: number, warn: boolean): Promise<Blob | null> {
@@ -87,7 +86,8 @@ async function server(key: string, lines: Line[], accent: string, my: number, wa
       return null;
     }
     const blob = await r.blob(), tw = r.headers.get('X-Voice-Words'); setTimes(key, tw);
-    if (c) await c.put(key, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/wav', ...(tw ? { 'X-Voice-Words': tw } : {}) } })).catch(() => {});
+    // chỉ lưu lâu dài file đã được máy nghe xác nhận đúng chữ; file chưa chắc chỉ dùng trong phiên này
+    if (c && r.headers.get('X-Voice-Ok') === '1') await c.put(key, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/wav', ...(tw ? { 'X-Voice-Words': tw } : {}) } })).catch(() => {});
     return blob;
   } catch { failed.set(key, Date.now()); return null; }
 }

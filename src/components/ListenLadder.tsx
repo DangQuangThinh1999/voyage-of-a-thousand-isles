@@ -1,6 +1,7 @@
 // 🎧 NGHE THEO CỤM, TĂNG DẦN: nghe cụm 3 từ → 4 → 5 → 6 → 8 → 10 → 12 → cả câu. 5 cụm liền đúng ≥ 80% thì lên bậc, kém thì lùi.
 // Mỗi cụm chứa 1 TỪ MỚI theo mức độ (kho 10.000 từ, từ chưa học) → nghe xong học từ đó, ＋ Ôn vào lịch ôn.
 // Giọng đổi mỗi cụm (nam/nữ, Anh/Úc/Mỹ), chọn tốc độ, 2 kiểu: ✍️ chép lại / 🧩 chọn cụm đúng. Chấm từng từ, hiện phiên âm từng từ.
+import { AudioButton } from './AudioButton';
 import { useEffect, useMemo, useState } from 'react';
 import { bankRange, CEFR_RANGE, firstSense, type BankWord } from '../data/bank';
 import { loadLex, wordIpa } from '../lib/lex';
@@ -145,7 +146,7 @@ export function ListenLadder() {
           {!checked && !showTxt && <small className="muted">👂 Nghe cả câu trước — chạm vào câu mờ để xem chữ</small>}
           {item.s.vi && (showVi || checked ? <div className="muted small">🇻🇳 {item.s.vi}</div> : <button className="btn ghost sm" onClick={() => setShowVi(true)}>🇻🇳 Xem nghĩa câu</button>)}
         </div>
-        <div className="row gap wrap"><button className="btn ghost" data-auto onClick={() => speak(item.s.full, false, role, speed)}>▶ Nghe cả câu</button><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
+        <div className="row gap wrap"><AudioButton className="btn ghost" auto text={item.s.full} role={role} rate={speed} label="▶ Nghe cả câu" /><button className="btn glow" onClick={() => play()}>🔎 Nghe riêng cụm{plays ? ` (${plays})` : ''}</button><button className="btn ghost" onClick={() => play(true)}>🐢 Cụm chậm</button>
           {!checked && <button className="btn ghost sm" onClick={() => setHint(true)}>💡 Gợi ý</button>}</div>
         {hint && !checked && <p className="muted small m-0">{toks(item.chunk).length} từ · bắt đầu: {toks(item.chunk).map((t) => t[0] + '…').join(' ')}</p>}
         {mode === 'type'

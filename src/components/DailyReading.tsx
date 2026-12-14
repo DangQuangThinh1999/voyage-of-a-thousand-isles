@@ -1,8 +1,9 @@
 // 📰 ĐỌC BÁO MỖI NGÀY: Wikipedia (bài chọn lọc + đọc nhiều hôm nay), New York Times, Medium — tăng vốn từ bằng bài thật.
 // Chạm từ: nghĩa + IPA + nghe giọng Anh + link Oxford. NYT/Medium chỉ hiện tiêu đề + tóm tắt (bản quyền) → "Đọc bài gốc";
 // đoạn đang đọc ở trang gốc thì dán vào ô "📋 Dán đoạn" để tra từ & nghe đọc.
+import { AudioButton } from './AudioButton';
 import { useEffect, useRef, useState } from 'react';
-import { speak, stopSpeaking } from '../lib/speech';
+import { stopSpeaking } from '../lib/speech';
 import { addXP } from '../state/store';
 import { SayBoth } from './AudioButton';
 import { celebrate } from './Celebrate';
@@ -184,9 +185,9 @@ function Article({ it, done, onRead, onBack }: { it: Item; done: boolean; onRead
       <h2 className="m-0"><TapText text={it.title} /> <SayBoth text={it.title} size="xs" role={GB} /></h2>
       {paras === null ? <LoadBar label="📖 Đang tải toàn văn bài viết" est={3} />
         : paras.length ? <>
-          <div className="row gap wrap"><button className="btn sm" onClick={() => speak(body.slice(0, 4000), false, GB)}>▶ Nghe cả bài (giọng Anh)</button><button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button></div>
+          <div className="row gap wrap"><AudioButton className="btn sm" text={body.slice(0, 4000)} role={GB} label="▶ Nghe cả bài (giọng Anh)" /><button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button></div>
           <div className="art-body">{paras.map((p, i) => p.startsWith('## ') ? <h3 key={i}>{p.slice(3)}</h3>
-            : <p key={i}><TapText text={p} /> <button className="icon xs" title="Nghe đoạn này" onClick={() => speak(p, false, GB)}>🔊</button></p>)}</div>
+            : <p key={i}><TapText text={p} /> <AudioButton className="icon xs" title="Nghe đoạn này" text={p} role={GB} /></p>)}</div>
           <p className="muted small m-0">Nguồn: <a href={it.link} target="_blank" rel="noopener">{it.link}</a> · {it.wiki ? 'Wikipedia, giấy phép CC BY-SA 4.0' : 'NASA — tài liệu công cộng'}</p>
           <ArticleQuiz paras={paras} />
         </> : <>
@@ -280,7 +281,7 @@ export function DailyReading() {
         <h3 className="m-0">📋 Dán đoạn bạn đang đọc</h3>
         <textarea className="ans" rows={4} value={paste} onChange={(e) => setPaste(e.target.value.slice(0, 3000))} placeholder="Copy 1 đoạn từ Medium, NYT, Wikipedia… rồi dán vào đây" />
         {paste.trim() && <>
-          <div className="row gap wrap"><button className="btn sm" onClick={() => speak(paste, false, GB)}>▶ Nghe giọng Anh</button><button className="btn ghost sm" onClick={() => speak(paste, true, GB)}>🐢 Chậm</button><button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button></div>
+          <div className="row gap wrap"><AudioButton className="btn sm" text={paste} role={GB} label="▶ Nghe giọng Anh" /><AudioButton className="btn ghost sm" text={paste} role={GB} slow label="🐢 Chậm" /><button className="btn ghost sm" onClick={() => stopSpeaking()}>⏹ Dừng</button></div>
           <div className="news-d"><TapText text={paste} /></div>
         </>}
       </Section>

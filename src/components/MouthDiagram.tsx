@@ -2,7 +2,8 @@
 // tới vị trí phát âm. Nguyên âm đôi trượt từ âm đầu → âm cuối. Có tốc độ 0.5×–2×, chú thích từng bộ phận, link video hướng dẫn.
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { speak } from '../lib/speech';
+import { speak, speakDevice } from '../lib/speech';
+import { useVoiceReady } from '../lib/useVoiceReady';
 
 /** Tư thế: lưỡi (đỉnh thân lưỡi px,py · đầu lưỡi tx,ty), môi tròn/khép, ngạc mềm hạ (âm mũi), dây thanh rung */
 interface Pose { px: number; py: number; tx: number; ty: number; round?: number; close?: number; nasal?: boolean; voiced?: boolean }
@@ -35,6 +36,7 @@ const LABELS: [string, number, number, number][] = [['Răng cửa trên', 78, 10
 
 export function MouthDiagram({ ipa, word }: { ipa: string; word: string }) {
   const seq = poses(ipa), [speed, setSpeed] = useState(1), [phase, setPhase] = useState<'rest' | 'play' | 'done'>('rest');
+  const [v, retry] = useVoiceReady(word);
   const t = useMotionValue(0); // 0 = nghỉ, 1 = tư thế 1, 2 = tư thế 2 (nguyên âm đôi)
   const lerp = (a: Pose, b: Pose, x: number): Pose => ({ px: a.px + (b.px - a.px) * x, py: a.py + (b.py - a.py) * x, tx: a.tx + (b.tx - a.tx) * x, ty: a.ty + (b.ty - a.ty) * x, round: (a.round || 0) + ((b.round || 0) - (a.round || 0)) * x, close: (a.close || 0) + ((b.close || 0) - (a.close || 0)) * x });
   const at = (v: number) => (v <= 1 ? lerp(REST, seq[0], v) : lerp(seq[0], seq[seq.length - 1], v - 1));
@@ -43,7 +45,7 @@ export function MouthDiagram({ ipa, word }: { ipa: string; word: string }) {
   const lipLo = useTransform(t, (v) => { const p = at(v); return `M 58 ${150 - (p.close || 0) * 14} Q ${50 - (p.round || 0) * 10} ${158 - (p.close || 0) * 10} 66 172`; });
   useEffect(() => { t.set(0); setPhase('rest'); }, [ipa]); // eslint-disable-line react-hooks/exhaustive-deps
   const play = async () => {
-    setPhase('play'); t.set(0); speak(word, speed < 1, undefined, speed >= 1 ? speed : undefined);
+    setPhase('play'); t.set(0); if (v.st === 'ready') speak(word, speed < 1, undefined, speed >= 1 ? speed : undefined); else speakDevice(word);
     await animate(t, 1, { duration: 0.6 / speed, ease: 'easeInOut' });
     if (seq.length > 1) await animate(t, 2, { duration: 0.7 / speed, ease: 'easeInOut' });
     setPhase('done');
@@ -64,7 +66,9 @@ export function MouthDiagram({ ipa, word }: { ipa: string; word: string }) {
         {LABELS.map(([s, x, y, ly]) => <g key={s}><path d={`M ${x} ${y} L 262 ${ly}`} className="m-lead" /><circle cx={x} cy={y} r="1.8" className="m-dot" /><text x="266" y={ly + 3} className="m-label">{s}</text></g>)}
       </svg>
       <div className="row between wrap">
-        <button className="btn glow sm" onClick={play}>▶ Phát /{ipa}/</button>
+        {v.st === 'load'
+          ? <div className="vload" role="status"><span>⏳ Đang tải âm thanh{v.pct >= 0 ? ` ${v.pct}%` : v.sec >= 2 ? ` · ${v.sec}s` : '…'}</span><i style={{ width: `${v.pct >= 0 ? v.pct : Math.min(90, v.sec * 6)}%` }} /></div>
+          : <span className="row gap" style={{ alignItems: 'center' }}><button className="btn glow sm" onClick={play}>▶ Phát /{ipa}/</button>{v.st === 'fail' && <button className="btn ghost sm" onClick={retry} title="Giọng chuẩn chưa tải được, đang dùng giọng máy">⚠️ Giọng máy · Tải lại</button>}</span>}
         <span className="ld-speed">{[0.5, 0.75, 1, 1.5, 2].map((x) => <button key={x} className={x === speed ? 'on' : ''} onClick={() => setSpeed(x)}>{x}×</button>)}</span>
       </div>
       <p className="muted small m-0">{phase === 'done' ? 'Xong. Bấm Phát để xem lại.' : `${last.voiced ? 'Âm hữu thanh: dây thanh rung' : 'Âm vô thanh: dây thanh không rung'}${last.nasal ? ' · ngạc mềm hạ, hơi đi qua mũi' : ''}${seq.length > 1 ? ' · nguyên âm đôi: lưỡi trượt từ âm đầu sang âm cuối' : ''}.`}</p>

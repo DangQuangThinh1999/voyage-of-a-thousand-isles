@@ -57,7 +57,7 @@ function Chart({ d }: { d: Pron }) {
   const [sel, setSel] = useState<Sound | null>(null);
   const list = useMemo(() => GROUPS.flatMap(([t]) => d.sounds.filter((s) => s.type === t)), [d]);
   const k = sel ? list.indexOf(sel) : -1, prev = list[k - 1], next = list[k + 1];
-  const open = (x?: Sound) => { if (x) { setSel(x); speak(x.examples[0][0]); } };
+  const open = (x?: Sound) => { if (x) setSel(x); }; // không tự phát: thẻ âm tự tải sẵn giọng, bấm ▶ Phát mới nghe
   const close = useCallback(() => setSel(null), []);
   return (
     <>
@@ -93,7 +93,7 @@ function Pairs({ d }: { d: Pron }) {
     <Section>
       <div className="flex justify-between"><h3 className="m-0">👂 Nghe và chọn từ đúng</h3><span className="muted small">Đúng {sc[0]}/{sc[1]}</span></div>
       <p className="muted small">Hai từ chỉ khác nhau một âm: /{P.contrast[0]}/ và /{P.contrast[1]}/. Nghe kỹ rồi chọn.</p>
-      <div className="row gap center my-3"><button className="btn big" onClick={() => speak(target[0])}>🔊 Nghe lại</button><button className="btn ghost big" onClick={() => speak(target[0], true)}>🐢 Chậm</button></div>
+      <div className="row gap center my-3"><AudioButton className="btn big" text={target[0]} label="🔊 Nghe lại" /><AudioButton className="btn ghost big" text={target[0]} slow label="🐢 Chậm" /></div>
       <div className="opts grid2">
         {(['a', 'b'] as const).map((k) => {
           const w = P[k], cls = pick === null ? '' : k === which ? 'right' : k === pick ? 'wrong' : 'dim';

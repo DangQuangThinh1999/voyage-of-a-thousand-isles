@@ -1,9 +1,10 @@
+import { AudioButton } from './AudioButton';
 // Phân tích câu nói dùng chung (Nghe theo cụm, Nghe hiểu, lời thoại đề thi, trò Nghe điền từ, tab IPA):
 // ① phiên âm từng từ ② phần bị "ngụy trang" (âm yếu, nối âm, âm mất/đổi) tô màu + giải thích ③ IPA cả câu khi nói tự nhiên.
 import { useEffect, useMemo, useState } from 'react';
 import { analyse, type MarkKind } from '../lib/connected';
 import { loadLex } from '../lib/lex';
-import { speak, type Role } from '../lib/speech';
+import { type Role } from '../lib/speech';
 
 export const KIND: Record<MarkKind, [string, string]> = { weak: ['🤫', 'Âm yếu'], link: ['🔗', 'Nối âm'], elide: ['✂️', 'Âm bị mất'], assim: ['🔄', 'Âm bị đổi'] };
 const GB: Role = { g: 'f', lang: 'en-GB' };
@@ -18,7 +19,7 @@ export function SpeechAnalysis({ text, role = GB, compact = false }: { text: str
   return (
     <div className={'sa' + (compact ? ' compact' : '')}>
       <p className="cs-sent">{A.words.map((x, i) => <span key={i} className={kindAt(i) ? 'k-' + kindAt(i) : ''}>{x.w} </span>)}</p>
-      <div className="row gap wrap"><button className="btn sm" onClick={() => speak(text, false, role, 1)}>▶ Tốc độ thật</button><button className="btn ghost sm" onClick={() => speak(text, true, role)}>🐢 Chậm</button>
+      <div className="row gap wrap"><AudioButton className="btn sm" text={text} role={role} rate={1} label="▶ Tốc độ thật" /><AudioButton className="btn ghost sm" text={text} role={role} slow label="🐢 Chậm" />
         {compact && <button className="btn ghost sm" onClick={() => setOpen(!open)}>🔍 {open ? 'Ẩn phân tích' : `Phân tích câu nói (${A.marks.length})`}</button>}</div>
       <p className="cs-spoken" title="IPA cả câu khi nói tự nhiên">{A.spoken}</p>
       {open && <>

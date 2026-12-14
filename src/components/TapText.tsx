@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AudioButton } from './AudioButton';
 import { createPortal } from 'react-dom';
 import { loadLex, lookup, type Entry } from '../lib/lex';
 import { speak } from '../lib/speech';
@@ -17,20 +18,21 @@ function WordPop({ e, raw, rect, onClose }: { e?: Entry; raw: string; rect: DOMR
     return () => { removeEventListener('scroll', close); removeEventListener('resize', rs); removeEventListener('pointerdown', out); };
   }, [onClose]);
   const W = Math.min(320, innerWidth - 16), left = Math.max(8, Math.min(rect.left, innerWidth - W - 8)), below = rect.bottom + 180 < innerHeight;
-  const word = e ? e.w : raw, say = (slow: boolean) => speak(word, slow, { g: 'f', lang: 'en-GB' });
+  const word = e ? e.w : raw;
   return createPortal(
     <div className="pop" role="tooltip" style={{ left, width: W, ...(below ? { top: rect.bottom + 6 } : { bottom: innerHeight - rect.top + 6 }) }}>
       <div className="pop-h"><b>{word}</b>{e?.ipa && <span className="pop-ipa">/{e.ipa}/</span>}</div>
       <div>{e ? <>{e.vi} <i className="muted">· {posVi(e.pos)}</i>{e.awl && <span className="band"> · học thuật</span>}</> : <span className="muted">Chưa có trong kho từ — xem nghĩa ở Oxford</span>}</div>
       <div className="pop-act">
-        <button type="button" className="icon xs" title="Nghe giọng Anh" onClick={() => say(false)}>🔊</button>
-        <button type="button" className="icon xs" title="Nghe chậm" onClick={() => say(true)}>🐢</button>
+        <AudioButton className="icon xs" title="Nghe giọng Anh" text={word} role={GB} />
+        <AudioButton className="icon xs" title="Nghe chậm" text={word} role={GB} slow label="🐢" />
         <a href={`https://www.oxfordlearnersdictionaries.com/search/english/?q=${encodeURIComponent(word.toLowerCase())}`} target="_blank" rel="noopener">📖 Oxford</a>
       </div>
     </div>, document.body);
 }
 
 /** Câu tiếng Anh: chạm vào từng từ để xem nghĩa, từ loại, phiên âm và nghe */
+const GB = { g: 'f' as const, lang: 'en-GB' };
 export function TapText({ text, className = '' }: { text: string; className?: string }) {
   const [, force] = useState(0);
   const [sel, setSel] = useState<{ i: number; e?: Entry; raw: string; rect: DOMRect } | null>(null);

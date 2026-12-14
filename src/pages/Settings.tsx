@@ -1,4 +1,5 @@
 import { AppVersion } from '../components/AppVersion';
+import { AudioButton } from '../components/AudioButton';
 import { AiQuotaCard } from './Admin';
 import { Card } from '../components/Card';
 import { startRename } from '../components/NickModal';
@@ -8,7 +9,6 @@ import { TargetPicker } from '../components/TargetPicker';
 import { Cloud } from '../lib/cloud';
 import { englishVoices, pickVoice } from '../lib/speech';
 import { login, logout, reset, setGoal, setRate, setVoice } from '../state/actions';
-import { say } from '../state/session';
 import { go, useApp } from '../state/store';
 
 const GOALS = [30, 60, 120, 180, 210, 240];
@@ -32,7 +32,7 @@ export function Settings() {
           : <p className="muted">Không tìm thấy giọng đọc tiếng Anh. Hãy dùng Chrome hoặc Edge.</p>}
         <label className="lbl">Tốc độ: <b id="rateV">{P.settings.rate}</b></label>
         <input id="rate" type="range" min="0.5" max="1.1" step="0.05" value={P.settings.rate} onChange={(e) => setRate(+e.target.value)} />
-        <button className="btn ghost" data-act="say" onClick={() => say('Hello! How are you today?')}>🔊 Thử giọng</button>
+        <AudioButton className="btn ghost" text="Hello! How are you today?" label="🔊 Thử giọng" />
       </Card>
       <Card><h3>Tên hiển thị</h3>
         <p>Tên trên bảng xếp hạng: <b>{P.nick || 'chưa đặt'}</b></p>

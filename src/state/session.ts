@@ -224,13 +224,13 @@ export function sayPassage(u: Unit, { slow = false, limited = false } = {}) {
 }
 
 /** Nút loa. limited = nút có giới hạn 2 lượt nghe trong bài kiểm tra. */
-export function say(text: string, { slow = false, limited = false, role, within }: { slow?: boolean; limited?: boolean; role?: Role; within?: Within } = {}) {
+export function say(text: string, { slow = false, limited = false, role, within, rate }: { slow?: boolean; limited?: boolean; role?: Role; within?: Within; rate?: number } = {}) {
   if (limited && inTest() && !cur().state.answered) {
     const ss = cur().state;
     if (ss.plays >= 2) { toast('Hết lượt nghe (tối đa 2 lần)'); return; }
     ss.plays++; emit();
   }
-  speak(text, slow, role, undefined, within);
+  speak(text, slow, role, rate, within);
 }
 
 // ---------- micro trong bài ----------

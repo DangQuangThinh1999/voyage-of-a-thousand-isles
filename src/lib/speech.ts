@@ -171,6 +171,22 @@ function speak0(text: string, slow = false, role?: Role, rate?: number, within?:
   return deviceSpeak(text, slow, role, rate);
 }
 let aiSeq = 0;
+/** Tải SẴN giọng chuẩn đúng như speak() sẽ phát (cùng cách chia câu, cùng giọng → cùng file trong bộ nhớ/Cache), không phát.
+ *  Hàng đợi tối đa 2 lượt tải cùng lúc để trang nhiều nút loa không dồn API. true = có giọng chuẩn sẵn (hoặc đang dùng giọng máy theo Cài đặt). */
+let qRun = 0; const qWait: (() => void)[] = [];
+const slot = () => new Promise<void>((r) => { if (qRun < 2) { qRun++; r(); } else qWait.push(() => { qRun++; r(); }); });
+const free = () => { qRun--; qWait.shift()?.(); };
+export async function preloadSpeak(text: string, role?: Role, within?: Within, onProg?: (done: number, total: number) => void): Promise<boolean> {
+  if (!getOpts().ai) return true;
+  const full = within?.text.trim(), t = full && full.length <= 400 && within!.at[1] > within!.at[0] ? full : text.trim();
+  if (!/[a-z]{2}/i.test(t)) return true;
+  const accent = role?.lang === 'en-AU' ? 'Australian' : role?.lang === 'en-US' ? 'American' : 'British', g = role?.g || 'f';
+  const parts = t.length <= 400 ? [t] : sentencesOf(t);
+  await slot();
+  try { return await (await import('./voiceAI')).preloadVoice(parts.map((x) => ({ text: x, g })), accent, onProg); } catch { return false; } finally { free(); }
+}
+/** Giọng máy ngay (bỏ qua giọng chuẩn) — dùng khi giọng chuẩn tải lỗi để nút không phải chờ */
+export function speakFallback(text: string, slow = false, role?: Role): Promise<void> { return track(deviceSpeak(text, slow, role)); }
 /** Cắt đoạn dài theo câu, gộp câu ngắn để mỗi phần ≤ ~400 ký tự */
 function sentencesOf(t: string): string[] {
   const out: string[] = []; let cur = '';

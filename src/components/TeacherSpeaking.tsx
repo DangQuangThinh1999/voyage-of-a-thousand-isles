@@ -6,6 +6,7 @@ import { TALKS_2 } from '../data/teacherTalks2';
 import { TALKS_3 } from '../data/teacherTalks3';
 import { useRouteNum } from '../lib/route';
 import { AudioButton } from './AudioButton';
+import { SpeakCheck } from './MicRecorder';
 import { Section } from './ui';
 
 const KEY = 'ht.teacher.speak.v2';
@@ -27,6 +28,7 @@ function AnswerCard({ a, id, done, toggle }: { a: Card; id: string; done: boolea
           <button className="btn ghost sm" onClick={() => setVi(!vi)}>{vi ? 'Ẩn dịch' : '🇻🇳 Dịch'}</button>
           <button className={'btn sm ' + (done ? '' : 'ghost')} onClick={toggle}>{done ? '✅ Đã thuộc' : '☐ Đánh dấu thuộc'}</button>
         </div>
+        <div className="mt-2"><SpeakCheck text={a.en} label="🎤 Đọc thử cả bài" silenceMs={4000} maxMs={240000} timed /></div>
         {a.en.split('\n\n').map((p, i) => <p key={id + i} className="mt-2" style={{ lineHeight: 1.6 }}>{p}</p>)}
         {vi && a.vi.split('\n\n').map((p, i) => <p key={'v' + i} className="muted small">{p}</p>)}
         <div className="row wrap mt-2" style={{ gap: 6 }}>{a.vocab.map(([w, m]) => <span key={w} className="chip small"><b>{w}</b>: {m}</span>)}</div>
@@ -44,7 +46,7 @@ export function TeacherSpeaking() {
   return (
     <>
       <Section>
-        <div className="row wrap" style={{ gap: 6 }}>{TEACHER_TOPICS.map((t) => (
+        <div className="row wrap" style={{ gap: 6 }}><button className="btn sm" onClick={() => { const o = TEACHER_TOPICS.filter((t) => t.n !== T.n); setN(o[Math.floor(Math.random() * o.length)].n); }}>🎲 Bốc đề</button>{TEACHER_TOPICS.map((t) => (
           <button key={t.n} className={'btn sm ' + (t.n === T.n ? '' : 'ghost')} onClick={() => setN(t.n)}>{t.icon} {t.n}. {t.title} <span className="muted small">{cnt(t.n)}/4</span></button>
         ))}</div>
       </Section>

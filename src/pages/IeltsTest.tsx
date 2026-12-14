@@ -7,7 +7,9 @@ import { LoadBar } from '../components/Progress';
 import { RecordBack, SpeakCheck } from '../components/MicRecorder';
 import { TapText } from '../components/TapText';
 import { celebrate } from '../components/Celebrate';
-import { coachWriting, type CoachResult } from '../lib/coach';
+import { type CoachResult } from '../lib/coach';
+import { gradeWriting } from '../lib/writeGrade';
+import { AssessView, type Assess } from '../components/TopicTalk';
 import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, tab, useApp } from '../state/store';
@@ -27,14 +29,14 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   useJobs(); const busy = jobRunning(KEY);
   const [part, setPart] = useState<PartKey | null>(saved?.part || null), [T, setT] = useState<Test | null>(saved?.T || null), [ans, setAns] = useState<Record<number, string>>(saved?.ans || {});
   const [done, setDone] = useState(!!saved?.done), [err, setErr] = useState(saved?.T ? '' : jobError(KEY)), [played, setPlayed] = useState(!!saved?.played);
-  const [start, setStart] = useState<number>(saved?.start || 0), [now, setNow] = useState(Date.now()), [essay, setEssay] = useState(saved?.essay || ''), [rep, setRep] = useState<CoachResult | null>(null), [grading, setGrading] = useState(false), [showModel, setShowModel] = useState(false);
+  const [start, setStart] = useState<number>(saved?.start || 0), [now, setNow] = useState(Date.now()), [essay, setEssay] = useState(saved?.essay || ''), [rep, setRep] = useState<CoachResult | null>(null), [ai, setAi] = useState<Assess | null>(null), [grading, setGrading] = useState(false), [showModel, setShowModel] = useState(false);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ part, T, ans, done, start, essay, played })); } catch { /* bỏ qua */ } }, [part, T, ans, done, start, essay, played]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(t); stopSpeaking(); }; }, []);
   const meta = PARTS.find((p) => p.k === part);
   const au = useAudioReady(part?.startsWith('L') && T ? [T] : []);
   // Soạn đề chạy NỀN: rời trang vẫn chạy tiếp, xong có thông báo 🔔 (lib/jobs). Kết quả ghi thẳng vào localStorage.
   const gen = (k: PartKey) => {
-    setPart(k); setT(null); setAns({}); setDone(false); setErr(''); setRep(null); setEssay(''); setPlayed(false); setShowModel(false); stopSpeaking();
+    setPart(k); setT(null); setAns({}); setDone(false); setErr(''); setRep(null); setAi(null); setEssay(''); setPlayed(false); setShowModel(false); stopSpeaking();
     const m = PARTS.find((p) => p.k === k)!;
     runJob({ label: `Đề ${m.sk.replace(/^\S+\s/, '')} ${m.name}`, key: KEY }, async () => {
       const d = await fetchPart(k, P.settings.target);
@@ -137,6 +139,12 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   // ✍️ Writing
   if (part.startsWith('W')) {
     const min = part === 'W1' ? 150 : 250, wc = (essay.match(/\S+/g) || []).length;
+    const gradeW = async () => {
+      setGrading(true); setAi(null); setRep(null);
+      const g = await gradeWriting(T.task || '', essay, min, T.chart);
+      setAi(g.ai); setRep(g.rule); addXP(5 + (g.ai ? Math.min(10, Math.floor(wc / 30)) : 0));
+      setGrading(false);
+    };
     return (
       <>
         {header}
@@ -147,10 +155,11 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
           {T.chart && <Chart c={T.chart} />}
           <textarea className="ans" rows={14} value={essay} onChange={(e) => setEssay(e.target.value)} placeholder="Write your answer here…" spellCheck={false} />
           <div className="row between wrap"><span className={wc >= min ? 'okc' : 'muted'}>{wc} / {min} từ</span>
-            <button className="btn glow" disabled={grading || wc < 30} onClick={async () => { setGrading(true); const r = await coachWriting(essay, min); setRep(r); addXP(5); setGrading(false); }}>{grading ? '⏳ Đang chấm…' : '🧑‍🏫 Chấm nhanh theo 4 tiêu chí'}</button></div>
+            <button className="btn glow" disabled={grading || wc < 30} onClick={gradeW}>{grading ? '⏳ Đang chấm…' : ai || rep ? '🔁 Chấm lại' : '🧑‍🏫 AI chấm theo 4 tiêu chí'}</button></div>
           {grading && <LoadBar label={`Đang chấm theo 4 tiêu chí IELTS (${min === 150 ? "Task Achievement" : "Task Response"}, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy)`} est={30} />}
         </section>
-        {rep && <CoachReport r={rep} title={`Band ước tính: ${rep.band.toFixed(1)}`} />}
+        {ai && <AssessView r={ai} writing />}
+        {!ai && rep && <><p className="note">AI đang bận nên chấm tạm bằng máy chấm cơ bản. Bấm “Chấm lại” sau ít phút để có nhận xét chi tiết.</p><CoachReport r={rep} title={`Band ước tính: ${rep.band.toFixed(1)}`} /></>}
         {T.model && <section className="card"><button className="btn ghost sm" onClick={() => setShowModel(!showModel)}>📘 {showModel ? 'Ẩn' : 'Xem'} bài mẫu band 7</button>{showModel && <div className="ie-model"><TapText text={T.model} /></div>}</section>}
       </>
     );

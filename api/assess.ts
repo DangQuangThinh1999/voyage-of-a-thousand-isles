@@ -1,4 +1,4 @@
-// Vercel Function: POST /api/assess — chấm một bài NÓI dài theo chủ đề (Gemini): điểm 4 tiêu chí IELTS,
+// Vercel Function: POST /api/assess — chấm một bài NÓI dài theo chủ đề, hoặc bài VIẾT IELTS (kind: 'writing') (Gemini): điểm 4 tiêu chí IELTS,
 // từng câu sai (câu gốc → câu sửa → loại lỗi → giải thích), từ vựng đã dùng / nên dùng, bài đã sửa, bài mẫu nâng cấp.
 import { gemini, guard, json } from './_gemini.js';
 
@@ -11,6 +11,17 @@ Chấm đúng theo mô tả band IELTS, công bằng, so với trình độ mụ
 - upgrade_vocab: 5 từ/cụm nâng cao thay cho từ đơn giản người học đã dùng (w, ipa Anh /.../, vi, replaces, example).
 - corrected: toàn bộ bài đã sửa lỗi nhưng giữ ý và văn phong người học.
 - model: bài mẫu nâng cấp lên khoảng 1 band cao hơn, giữ ý chính của người học.
+- strengths_vi: 2–3 điểm mạnh. next_vi: 3 việc cụ thể cần luyện tiếp.`;
+
+const SYSTEM_W = `Bạn là giám khảo IELTS Writing và giáo viên tiếng Anh cho người Việt. Chấm bài VIẾT theo đúng mô tả band công khai của IELTS (public band descriptors), công bằng, nghiêm như giám khảo thật.
+- bands: đúng 4 tiêu chí theo thứ tự: "Task Achievement" (Task 1) hoặc "Task Response" (Task 2), "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy" (thang 0–9, bước 0.5) + comment_vi cụ thể, trích ví dụ từ bài.
+- Task 1: có overview (xu hướng/đặc điểm chính) không, số liệu có đúng với dữ liệu biểu đồ được cung cấp không, có so sánh không; không nêu ý kiến cá nhân. Task 2: trả lời đủ mọi phần của đề, quan điểm rõ ràng xuyên suốt, ý được phát triển và có ví dụ.
+- Thiếu số từ tối thiểu → trừ điểm Task Achievement/Response như giám khảo thật và nói rõ trong comment_vi. Lạc đề → TA/TR tối đa 4–5.
+- overall: trung bình 4 tiêu chí, làm tròn theo bước 0.5.
+- errors: liệt kê TẤT CẢ lỗi, từng câu: original (nguyên văn câu có lỗi), corrected, type (tense, agreement, article, preposition, word order, word choice, word form, plural, missing word, extra word, collocation, punctuation, other), type_vi, explain_vi.
+- used_vocab, missed_vocab: để mảng rỗng.
+- upgrade_vocab: 5 từ/cụm học thuật thay cho từ đơn giản người học đã dùng (w, ipa Anh /.../, vi, replaces, example).
+- corrected: toàn bài đã sửa lỗi, giữ ý và bố cục người học. model: bài nâng cấp cao hơn khoảng 1 band, giữ ý chính, đủ số từ.
 - strengths_vi: 2–3 điểm mạnh. next_vi: 3 việc cụ thể cần luyện tiếp.`;
 
 const SCHEMA = {
@@ -30,10 +41,17 @@ const SCHEMA = {
 
 export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req, 40); if (bad) return bad;
-  let b: { task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number };
+  let b: { task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const text = String(b.text || '').slice(0, 6000);
   if (text.trim().split(/\s+/).length < 5) return json({ error: 'too_short' }, 400);
+  if (b.kind === 'writing') {
+    const min = Number(b.minWords) || 250, wc = text.trim().split(/\s+/).length;
+    const uw = `Writing Task ${min <= 150 ? 1 : 2}, yêu cầu tối thiểu ${min} từ; bài có ${wc} từ.
+Đề: ${String(b.task || '').slice(0, 1200)}${b.data ? `\nDữ liệu biểu đồ (để kiểm tra số liệu): ${String(b.data).slice(0, 2000)}` : ''}
+Bài viết: "${text}"`;
+    return gemini(SYSTEM_W, uw, SCHEMA, 0.2, true);
+  }
   const user = `Trình độ mục tiêu: ${String(b.cefr || 'A2').slice(0, 4)}.
 Đề: ${String(b.task || '').slice(0, 600)}
 Từ vựng gợi ý: ${(Array.isArray(b.vocab) ? b.vocab : []).slice(0, 12).join(', ')}

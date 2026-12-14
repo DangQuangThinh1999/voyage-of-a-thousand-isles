@@ -18,7 +18,7 @@ import { StepProgress } from './Progress';
 import { ListenBack, LiveText, MicMeter } from './MicRecorder';
 import { Bar, CoachReport, Ring, Section } from './ui';
 
-interface Assess {
+export interface Assess {
   overall: number; bands: { name: string; band: number; comment_vi: string }[];
   errors: { original: string; corrected: string; type: string; type_vi: string; explain_vi: string }[];
   used_vocab: string[]; missed_vocab: string[]; upgrade_vocab: { w: string; ipa: string; vi: string; replaces: string; example: string }[];
@@ -136,7 +136,8 @@ export function TopicTalk() {
   );
 }
 
-function AssessView({ r }: { r: Assess }) {
+/** Kết quả AI chấm (Nói theo chủ đề + Viết IELTS dùng chung) */
+export function AssessView({ r, writing = false }: { r: Assess; writing?: boolean }) {
   const [show, setShow] = useState<'fix' | 'model'>('fix');
   return (
     <>
@@ -150,7 +151,7 @@ function AssessView({ r }: { r: Assess }) {
             ))}
           </div>
         </div>
-        <p className="muted small mt-2">Chấm bởi AI theo mô tả band IELTS (không chấm phát âm vì máy chỉ nhận chữ). Điểm để tham khảo, không thay giám khảo thật.</p>
+        <p className="muted small mt-2">Chấm bởi AI theo mô tả band IELTS{writing ? '' : r.bands.some((b) => b.name === 'Pronunciation') ? ' (phát âm lấy từ độ rõ máy nghe)' : ' (chưa chấm phát âm vì trình duyệt không báo độ rõ giọng)'}. Điểm để tham khảo, không thay giám khảo thật.</p>
       </Section>
       <Section>
         <h3 className="m-0">✏️ {r.errors.length} lỗi cần sửa</h3>
@@ -167,14 +168,14 @@ function AssessView({ r }: { r: Assess }) {
       </Section>
       <Section>
         <h3 className="m-0">📗 Từ vựng</h3>
-        <div className="small mt-1">✅ Đã dùng: {r.used_vocab.length ? r.used_vocab.join(', ') : <span className="muted">chưa dùng từ gợi ý nào</span>}</div>
-        {r.missed_vocab.length > 0 && <div className="small mt-1">⬜ Chưa dùng: {r.missed_vocab.join(', ')}</div>}
+        {!writing && <div className="small mt-1">✅ Đã dùng: {r.used_vocab.length ? r.used_vocab.join(', ') : <span className="muted">chưa dùng từ gợi ý nào</span>}</div>}
+        {!writing && r.missed_vocab.length > 0 && <div className="small mt-1">⬜ Chưa dùng: {r.missed_vocab.join(', ')}</div>}
         {r.upgrade_vocab.length > 0 && <><b className="small block mt-3">🚀 Nâng cấp từ vựng</b><div className="vgrid">{r.upgrade_vocab.map((v) => (
           <div key={v.w} className="vchip"><span className="small muted">thay cho “{v.replaces}”</span><b>{v.w}</b> <AudioButton text={v.w} className="icon xs" /><span className="muted small">{v.ipa}</span><span className="small">{v.vi}</span><span className="small">“{v.example}”</span></div>))}</div></>}
       </Section>
       <Section>
         <div className="pills"><button className={show === 'fix' ? 'on' : ''} onClick={() => setShow('fix')}>✅ Bài đã sửa</button><button className={show === 'model' ? 'on' : ''} onClick={() => setShow('model')}>⭐ Bài mẫu nâng cấp</button></div>
-        <div className="model-text">{show === 'fix' ? r.corrected : r.model} <AudioButton text={show === 'fix' ? r.corrected : r.model} className="icon xs" /></div>
+        <div className="model-text" style={writing ? { whiteSpace: 'pre-wrap' } : undefined}>{show === 'fix' ? r.corrected : r.model} <AudioButton text={show === 'fix' ? r.corrected : r.model} className="icon xs" /></div>
         <div className="grid gap-3 md:grid-cols-2 mt-3">
           <div><b className="small okc">💪 Điểm mạnh</b><ul className="small m-0 pl-5">{r.strengths_vi.map((s) => <li key={s}>{s}</li>)}</ul></div>
           <div><b className="small">🎯 Luyện tiếp</b><ul className="small m-0 pl-5">{r.next_vi.map((s) => <li key={s}>{s}</li>)}</ul></div>

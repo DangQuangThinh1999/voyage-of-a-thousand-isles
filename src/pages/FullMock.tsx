@@ -6,7 +6,8 @@ import { LoadBar } from '../components/Progress';
 import { TapText } from '../components/TapText';
 import { celebrate } from '../components/Celebrate';
 import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, instrOf, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
-import { coachWriting, type CoachResult } from '../lib/coach';
+import { asGrade, gradeBand, gradeWriting, type WriteGrade } from '../lib/writeGrade';
+import { AssessView } from '../components/TopicTalk';
 import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, app, askConfirm, save, useApp } from '../state/store';
@@ -18,7 +19,7 @@ const MIN: Record<Sk, number> = { L: 32, R: 60, W: 60 };
 const NAME: Record<Sk, string> = { L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' };
 const KEY = 'ht.ielts.mock.v1', HIST = 'ht.ielts.mock.hist';
 type Ans = Partial<Record<PartKey, Record<number, string>>>;
-interface S { stage: Stage; sel: Sk[]; tests: Partial<Record<PartKey, Test>>; ans: Ans; essay: Partial<Record<PartKey, string>>; t0: number; played: boolean; heard?: number; wb?: Partial<Record<PartKey, CoachResult>> }
+interface S { stage: Stage; sel: Sk[]; tests: Partial<Record<PartKey, Test>>; ans: Ans; essay: Partial<Record<PartKey, string>>; t0: number; played: boolean; heard?: number; wb?: Partial<Record<PartKey, WriteGrade>> }
 const NEW: S = { stage: 'pick', sel: ['L', 'R', 'W'], tests: {}, ans: {}, essay: {}, t0: 0, played: false };
 const round5 = (x: number) => Math.round(x * 2) / 2; // IELTS: .25 → .5, .75 → lên 1
 const wc = (s = '') => (s.match(/\S+/g) || []).length;
@@ -71,7 +72,7 @@ export default function FullMock() {
   const finish = async () => {
     set({ stage: 'grading' });
     const wb: S['wb'] = {};
-    if (s.sel.includes('W')) for (const k of KEYS.W) if (wc(s.essay[k]) > 20) wb[k] = await coachWriting(s.essay[k]!, k === 'W1' ? 150 : 250);
+    if (s.sel.includes('W')) await Promise.all(KEYS.W.filter((k) => wc(s.essay[k]) > 20).map(async (k) => { wb[k] = await gradeWriting(s.tests[k]?.task || '', s.essay[k]!, k === 'W1' ? 150 : 250, s.tests[k]?.chart); }));
     setS0((o) => ({ ...o, wb, stage: 'result' }));
   };
   // Đồng hồ chỉ chạy khi bấm: Listening → bấm ▶ Bắt đầu băng; Reading/Writing → bấm Bắt đầu
@@ -84,7 +85,7 @@ export default function FullMock() {
   const score = (k: Sk) => { const qs = KEYS[k].flatMap((p) => (s.tests[p]?.questions || []).map((q) => right(q, s.ans[p]?.[q.n], instrOf(s.tests[p], q.n)))); return [qs.filter(Boolean).length, qs.length] as const; };
   const band = (k: Sk): number | null => {
     if (!s.sel.includes(k)) return null;
-    if (k === 'W') { const tb = (t: 'W1' | 'W2') => s.wb?.[t]?.band ?? (wc(s.essay[t]) > 0 ? 1 : 0), a = tb('W1'), b = tb('W2'); /* ≤ 20 từ = band 1, để trống = 0 (chuẩn IELTS) */ return round5((a + 2 * b) / 3); } // Task 2 tính gấp đôi Task 1
+    if (k === 'W') { const tb = (t: 'W1' | 'W2') => gradeBand(s.wb?.[t]) ?? (wc(s.essay[t]) > 0 ? 1 : 0), a = tb('W1'), b = tb('W2'); /* ≤ 20 từ = band 1, để trống = 0 (chuẩn IELTS) */ return round5((a + 2 * b) / 3); } // Task 2 tính gấp đôi Task 1
     const [ok, n] = score(k); return bandOf(ok, n, k);
   };
 
@@ -222,7 +223,7 @@ export default function FullMock() {
       {view === 'R' && s.sel.includes('R') && KEYS.R.map((k, i) => <div key={k}><h3 className="mt-2">PASSAGE {i + 1} · {s.tests[k]!.title}</h3><details className="card"><summary>📖 Xem lại bài đọc</summary>{(s.tests[k]!.passage || []).map((p) => <p key={p.label}><b className="ie-lab">{p.label}</b> <TapText text={p.text} /></p>)}</details><QGroups T={s.tests[k]!} ans={s.ans[k] || {}} setAns={() => {}} done /></div>)}
       {view === 'W' && s.sel.includes('W') && KEYS.W.map((k, i) => <div key={k}>
         <h3 className="mt-2">TASK {i + 1}</h3>
-        {s.wb?.[k] ? <CoachReport r={s.wb[k]!} title={`Task ${i + 1} · Band ${s.wb[k]!.band.toFixed(1)}`} /> : <p className="note">Bài ≤ 20 từ → band 1 (để trống → 0), đúng quy định IELTS.</p>}
+        {((g) => g?.ai ? <><h3 className="m-0">Task {i + 1} · Band {g.ai.overall.toFixed(1)}</h3><AssessView r={g.ai} writing /></> : g?.rule ? <CoachReport r={g.rule} title={`Task ${i + 1} · Band ${g.rule.band.toFixed(1)} (máy chấm cơ bản)`} /> : null)(asGrade(s.wb?.[k]))}{!asGrade(s.wb?.[k]) && <p className="note">Bài ≤ 20 từ → band 1 (để trống → 0), đúng quy định IELTS.</p>}
         {s.tests[k]!.model && <details className="card"><summary>📘 Bài mẫu band 7</summary><div className="ie-model"><TapText text={s.tests[k]!.model!} /></div></details>}
       </div>)}
     </>

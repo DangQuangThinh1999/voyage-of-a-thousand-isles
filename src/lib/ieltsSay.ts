@@ -72,4 +72,7 @@ export function sayTokens(text: string): string[][] {
   });
 }
 /** Câu → lời đọc chuẩn IELTS (đưa cho giọng AI / giọng máy) */
-export const ieltsSay = (text: string): string => sayTokens(text).flat().join(' ');
+/** Từ ĐỨNG MỘT MÌNH có 2 cách đọc: giọng AI hay chọn sai (đã đo: Deepgram đọc "read" thành /red/ 2/2 lần)
+ *  → viết lại cho giọng đọc đúng cách đọc đầu tiên trong từ điển (thẻ từ vựng hiện IPA này). Trong câu thì giữ nguyên. */
+const SOLO: Record<string, string> = { read: 'reed' };
+export const ieltsSay = (text: string): string => SOLO[text.trim().toLowerCase()] || sayTokens(text).flat().join(' ');

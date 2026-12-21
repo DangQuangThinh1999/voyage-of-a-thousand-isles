@@ -31,16 +31,22 @@ export async function POST(req: Request): Promise<Response> {
   // Thứ tự do người học nghe so sánh và chọn (2026-12-12): Gemini → ElevenLabs (nối âm, trọng âm giống băng IELTS nhất)
   // → Deepgram → Cartesia. Mọi file đều qua máy nghe kiểm tra đúng chữ; giọng hết lượt tự chuyển giọng sau.
   // Giọng nào hết lượt / lỗi thì nghỉ 10 phút, chuyển giọng sau. engine = tên 1 giọng để thử riêng (trang Quản lý).
-  const chain: string[] = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
+  let chain: string[] = b.engine ? [b.engine] : ENGINES.filter((e) => on(e) && Date.now() >= (rest[e] || 0));
   // Đọc lại để KIỂM TRA: máy nghe (Deepgram) chép lại file vừa tạo, so từng chữ với bài. Thừa / thiếu / sai chữ → đọc lại bằng giọng sau.
   // (đã đo: cụm ngắn / từ đơn giọng AI hay tự thêm chữ, vd "boat trip, which" → "level at boat trip which")
-  const toks = lines.flatMap((l) => l.text.split(/\s+/).filter(Boolean)), short = toks.length <= 4;
-  if (short && chain.length && !b.engine) chain.push(chain[0]); // từ/cụm ngắn: cho giọng nhanh nhất thử lại 1 lần (lỗi là ngẫu nhiên)
+  const toks = lines.flatMap((l) => l.text.split(/\s+/).filter(Boolean)), short = toks.length <= 4, tiny = toks.length <= 2;
+  // TỪ ĐƠN / cụm 1–2 chữ (thẻ từ vựng): Deepgram trước và tin luôn (đọc đúng chữ, không thêm chữ; đã đo 0 lần thừa chữ / 30).
+  // Máy nghe KHÔNG kiểm được từ đơn (to→two, know→no, see→c, nhiều từ ra rỗng) nên trước đây file đúng bị coi là sai
+  // → rơi sang Gemini (giọng tạo sinh, hay đọc lệch / thêm chữ khi chỉ có 1 từ). Gemini bỏ hẳn với từ đơn.
+  if (tiny && !b.engine) chain = [...chain.filter((e) => e === 'deepgram'), ...chain.filter((e) => e !== 'deepgram' && e !== 'gemini')];
+  if (short && chain.length && !b.engine) chain.push(chain[0]);
+  if (!b.engine && !tiny && chain.includes('deepgram')) chain.push('deepgram'); // tất cả chưa đạt → Deepgram thử lại 1 lần (lệch 1 chữ thường là ngẫu nhiên) // từ/cụm ngắn: cho giọng nhanh nhất thử lại 1 lần (lỗi là ngẫu nhiên)
   const tol = Math.floor(toks.length / 10);
   let last = '', best: { r: Response; buf: ArrayBuffer; err: number; times: string } | null = null;
   for (const e of chain) {
     const r = await RUN[e]?.(lines, accent).catch((x: Error) => `${e}: ${x.message}`);
     if (r && typeof r !== 'string') {
+      if (tiny && e === 'deepgram') return withTimes(r, await r.arrayBuffer(), '', 0, true);
       const buf = await r.arrayBuffer(), chk = await check(buf, r.headers.get('Content-Type') || 'audio/mpeg', toks);
       if (!chk) return withTimes(r, buf, r.headers.get('X-Voice-Words') || '', -1); // không kiểm tra được (thiếu Deepgram) → dùng luôn
       const times = r.headers.get('X-Voice-Words') || chk.times; // mốc của chính giọng đọc (nếu có) chính xác hơn máy nghe
@@ -73,7 +79,8 @@ async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ 
   const q = new URLSearchParams({ model: 'nova-3', language: 'en', numerals: 'false', smart_format: 'false', punctuate: 'false' });
   // gợi ý cho máy nghe CHỈ tên riêng / số (Quang Thinh, Hue…). Từ thường KHÔNG gợi ý: gợi ý làm máy nghe "nghe ra" đúng chữ
   // dù giọng đọc sai (vd "speak" đọc lệch vẫn được chấm đúng) → để máy nghe nghe thật mới bắt được lỗi phát âm.
-  if (U.length <= 12) [...new Set(toks.filter((t) => /^[A-Z0-9]/.test(t.replace(/^[^A-Za-z0-9]+/, '')) && !/^(I|A|The|She|He|It|We|They|You|My|Her|His|Our|Their|This|That|There|What|When|Where|Why|How|Who|In|On|At|If|But|And|So)$/.test(t.replace(/[^A-Za-z0-9']/g, ''))).flatMap((t) => t.split(/[-–—]/).map(nk)).filter(Boolean))].forEach((w) => q.append('keyterm', w));
+  if (U.length <= 2) U.forEach((u) => q.append('keyterm', u.w)); // từ đơn: gợi ý luôn (không gợi ý thì máy nghe hay ra rỗng)
+  else if (U.length <= 12) [...new Set(toks.filter((t) => /^[A-Z0-9]/.test(t.replace(/^[^A-Za-z0-9]+/, '')) && !/^(I|A|The|She|He|It|We|They|You|My|Her|His|Our|Their|This|That|There|What|When|Where|Why|How|Who|In|On|At|If|But|And|So)$/.test(t.replace(/[^A-Za-z0-9']/g, ''))).flatMap((t) => t.split(/[-–—]/).map(nk)).filter(Boolean))].forEach((w) => q.append('keyterm', w));
   try {
     const r = await fetch('https://api.deepgram.com/v1/listen?' + q, { method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': type }, body: buf });
     if (!r.ok) return null;

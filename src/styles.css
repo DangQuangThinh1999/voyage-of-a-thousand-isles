@@ -1438,3 +1438,17 @@ button.v-loading:not([style*="--vp"])::after { animation: vload 1.2s ease-in-out
 .zrow { display: grid; grid-template-columns: 9rem 1fr 6.5rem; gap: 8px; align-items: center; margin-top: 6px; }
 .zhome { text-align: left; background: var(--warn-soft); margin: 12px 0; }
 .zcard { border-color: var(--pri); }
+
+/* 🎯 Lộ trình 2 giờ/ngày */
+.ptime { display: flex; flex-wrap: wrap; gap: 6px; }
+.pblock { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin-top: 10px; display: grid; gap: 4px; }
+.pblock.ok { border-color: var(--good); background: var(--good-soft); }
+.pweek { margin-top: 8px; }
+.pdays { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 4px; }
+.pd { display: grid; gap: 2px; padding: 6px 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; text-align: center; min-width: 0; }
+.pd small { font-size: .62rem; line-height: 1.15; opacity: .75; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pd.ok { border-color: var(--good); background: var(--good-soft); }
+.pd.on { border-color: var(--pri); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pri) 30%, transparent); }
+.pphase { border-left: 3px solid var(--line); padding: 4px 0 4px 10px; margin-top: 10px; }
+.pphase.now { border-left-color: var(--pri); }
+details.card > summary { cursor: pointer; }

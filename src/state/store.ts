@@ -193,6 +193,10 @@ export function goWeek(w: number | string) {
 
 // ---------- thông báo ----------
 let toastT: ReturnType<typeof setTimeout> | undefined;
+/** Mở một đường dẫn trong app (vd '/ngu-phap/thu-vien?l=…') như bấm link, không tải lại trang */
+export function openPath(path: string) {
+  withLeave(() => { history.pushState(null, '', path); readHash(); app.scrollReq = 'top'; emit(); });
+}
 export function toast(msg: string) {
   app.toast = { msg, show: true }; emit();
   clearTimeout(toastT);

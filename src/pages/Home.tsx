@@ -14,7 +14,7 @@ import { LoadBar } from '../components/Progress';
 import { CourseSeed } from '../components/CourseSeed';
 import { ReviewToday } from '../components/ReviewToday';
 import { tab, useApp } from '../state/store';
-import { ZERO, zeroNow, zeroPassed } from '../data/zero';
+import { MONTH1, planDone } from '../data/plan2';
 
 function WeekBadge({ w, P }: { w: number; P: Progress }) {
   const WG = roadmap(P);
@@ -35,15 +35,15 @@ function VocabRow({ w, P }: { w: number; P: Progress }) {
   );
 }
 
-/** Người mới: mời vào 🎓 Học kèm 1-1 (10 buổi nền tảng) cho tới khi xong */
+/** 🎯 Lộ trình kèm 1-1: hôm nay học ngày nào (tới khi xong tháng 1) */
 function ZeroCard({ P }: { P: Progress }) {
-  const cur = zeroNow(P);
+  const cur = MONTH1.find((d) => !planDone(P.plan, d.n));
   if (!cur) return null;
   return (
     <Card className="zcard">
-      <div className="row between wrap gap"><div><b>🎓 Chưa biết gì tiếng Anh? Học kèm 1-1 từ số 0</b>
-        <div className="muted small">Mỗi ngày 1 buổi ~25 phút, thầy dẫn từng bước · đã xong {zeroPassed(P)}/{ZERO.length} buổi</div></div>
-        <button className="btn" data-act="tab" data-tab="coach" onClick={() => tab('coach')}>▶ Buổi {cur.n}: {cur.title}</button></div>
+      <div className="row between wrap gap"><div><b>🎯 Lộ trình 2 giờ/ngày · Ngày {cur.n}/{MONTH1.length}</b>
+        <div className="muted small">{cur.title} · đã xong {(P.plan?.[cur.n] || []).length}/6 khối hôm nay</div></div>
+        <button className="btn" data-act="tab" data-tab="coach" onClick={() => tab('coach')}>▶ Học hôm nay</button></div>
     </Card>
   );
 }

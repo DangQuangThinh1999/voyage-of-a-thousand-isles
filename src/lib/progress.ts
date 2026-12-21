@@ -68,6 +68,8 @@ export interface Progress {
   /** sổ lỗi sai: câu sai → câu đúng, số lần tự sửa đúng (đủ 3 lần là đã thuộc) */
   mist?: { id: number; d: string; wrong: string; right: string; why: string; ok: number }[];
   /** các lần luyện nói / viết có chấm */
+  /** 🎓 Học kèm 1-1 từ số 0: điểm từng buổi (best/first %, ngày qua, số lần làm) */
+  zero?: Record<string, { best: number; first: number; d: string; tries: number }>;
   coach?: { d: string; k: 'speak' | 'write'; band: number; words: number; err: number }[];
 }
 
@@ -202,6 +204,7 @@ export function mergeProgress(P: Progress, r: Progress | null | undefined): Prog
     m.habits = { list: newer2?.list || [], done, at: Math.max(a?.at || 0, b?.at || 0) }; } }
   m.t2 = (P.t2?.at || 0) >= (r.t2?.at || 0) ? P.t2 : r.t2;
   if (P.ladder || r.ladder) m.ladder = (P.ladder?.best || 0) >= (r.ladder?.best || 0) ? P.ladder : r.ladder;
+  m.zero = { ...(r.zero || {}) }; for (const [k, v] of Object.entries(P.zero || {})) { const o = m.zero[k]; m.zero[k] = !o ? v : { best: Math.max(v.best, o.best), first: o.first, d: [v.d, o.d].filter(Boolean).sort()[0] || '', tries: Math.max(v.tries, o.tries) }; }
   m.ld = { ...(r.ld || {}) }; for (const [k, v] of Object.entries(P.ld || {})) m.ld[k] = Math.max(v, m.ld[k] || 0);
   { const byId = new Map<number, NonNullable<Progress['mist']>[number]>(); for (const x of [...(older.mist || []), ...(newer.mist || [])]) { const o = byId.get(x.id); if (!o || x.ok >= o.ok) byId.set(x.id, x); } m.mist = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 300); }
   m.sk = { ...(older.sk || {}) };

@@ -14,6 +14,7 @@ import { LoadBar } from '../components/Progress';
 import { CourseSeed } from '../components/CourseSeed';
 import { ReviewToday } from '../components/ReviewToday';
 import { tab, useApp } from '../state/store';
+import { ZERO, zeroNow, zeroPassed } from '../data/zero';
 
 function WeekBadge({ w, P }: { w: number; P: Progress }) {
   const WG = roadmap(P);
@@ -31,6 +32,19 @@ function VocabRow({ w, P }: { w: number; P: Progress }) {
     <button className={cls} data-act="tab" data-tab="words" onClick={() => tab('words')}>
       📗 Từ vựng tuần: <b>{done}/{size}</b> từ{done >= size ? ' ✓' : w === now ? ' · tuần này' : ''}
     </button>
+  );
+}
+
+/** Người mới: mời vào 🎓 Học kèm 1-1 (10 buổi nền tảng) cho tới khi xong */
+function ZeroCard({ P }: { P: Progress }) {
+  const cur = zeroNow(P);
+  if (!cur) return null;
+  return (
+    <Card className="zcard">
+      <div className="row between wrap gap"><div><b>🎓 Chưa biết gì tiếng Anh? Học kèm 1-1 từ số 0</b>
+        <div className="muted small">Mỗi ngày 1 buổi ~25 phút, thầy dẫn từng bước · đã xong {zeroPassed(P)}/{ZERO.length} buổi</div></div>
+        <button className="btn" data-act="tab" data-tab="coach" onClick={() => tab('coach')}>▶ Buổi {cur.n}: {cur.title}</button></div>
+    </Card>
   );
 }
 
@@ -53,6 +67,7 @@ export function Home() {
           <button className="btn" data-act="introOk" onClick={introOk}>Bắt đầu thôi!</button>
         </Card>
       )}
+      <ZeroCard P={P} />
       <Dashboard P={P} />
       <ReviewToday P={P} />
       <CourseSeed P={P} />

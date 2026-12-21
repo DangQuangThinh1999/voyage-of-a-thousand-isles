@@ -14,6 +14,7 @@ const close = () => { app.drawer = false; emit(); };
 
 const ITEMS: [Screen, string, string, string][] = [
   ['home', '🏠', 'Trang chính', 'Tổng quan, học tiếp'],
+  ['coach', '🎓', 'Học kèm 1-1', 'Từ số 0: mỗi ngày 1 buổi, thầy dẫn từng bước'],
   ['words', '📗', 'Từ vựng', 'Từ mới, theo cụm, mốc 100 từ'],
   ['grammar', '📐', 'Ngữ pháp', 'Thư viện, sửa lỗi'],
   ['ipa', '🔊', 'IPA', 'Bảng âm, trọng âm, nối âm, phân tích câu nói'],

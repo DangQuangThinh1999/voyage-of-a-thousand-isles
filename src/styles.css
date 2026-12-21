@@ -1425,3 +1425,16 @@ button.v-loading { position: relative; overflow: hidden; cursor: progress; opaci
 button.v-loading::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--vp, 35%); background: var(--accent, #22d3ee); transition: width .4s ease; }
 button.v-loading:not([style*="--vp"])::after { animation: vload 1.2s ease-in-out infinite; }
 @keyframes vload { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+
+/* 🎓 Học kèm 1-1 từ số 0 */
+.zex { display: grid; gap: 10px; margin: 12px 0; }
+.zlist { display: grid; gap: 8px; }
+.zday { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 10px; align-items: center; text-align: left; padding: 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; }
+.zday small { display: block; }
+.zday.now { border-color: var(--pri); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pri) 30%, transparent); }
+.zday.ok { border-color: var(--good); }
+.zday:disabled { opacity: .5; cursor: default; }
+.zem { font-size: 1.5rem; text-align: center; }
+.zrow { display: grid; grid-template-columns: 9rem 1fr 6.5rem; gap: 8px; align-items: center; margin-top: 6px; }
+.zhome { text-align: left; background: var(--warn-soft); margin: 12px 0; }
+.zcard { border-color: var(--pri); }

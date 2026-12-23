@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { aiFetch } from '../lib/ai';
 import { norm } from '../lib/text';
+import { shuffle } from '../lib/util';
 import type { ClozeItem, PlanWord } from '../lib/progress';
 import { AudioButton } from './AudioButton';
 import { Ipa } from './Ipa';
@@ -31,7 +32,7 @@ async function compose(words: PlanWord[], grammar: string, avoid: Record<string,
     const d = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(d.items)) got = d.items;
   } catch { /* AI bận → câu ví dụ */ }
-  return words.map((w) => {
+  return shuffle(words).map((w) => {
     const it = got.find((x) => (x.w || '').toLowerCase() === w.w.toLowerCase());
     const en = (it?.en || '').trim(), n = en.split(/\s+/).length, sents = (en.match(/[.!?](\s|$)/g) || []).length;
     const once = !!it?.form && en.toLowerCase().split(it.form.trim().toLowerCase()).length === 2;
@@ -77,7 +78,7 @@ export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: 
     // còn từ sai → soạn câu KHÁC cho đúng các từ đó rồi làm lại
     const ws = words.filter((w) => wrong.includes(w.w));
     setBusy(true);
-    const nx = round < 4 ? await compose(ws, grammar, used.current) : ws.map((w) => fromExample(w, []) || { w: w.w, form: w.w, en: w.w, vi: w.vi });
+    const nx = round < 4 ? await compose(ws, grammar, used.current) : shuffle(ws).map((w) => fromExample(w, []) || { w: w.w, form: w.w, en: w.w, vi: w.vi });
     setItems(nx); setI(0); setWrong([]); setRound(round + 1); setBusy(false);
   };
   const letters = it.form.split('').map((c, k) => (k === 0 || !/[a-z]/i.test(c) ? c : '_')).join(' ');

@@ -40,6 +40,8 @@ export function rateCard(P: Progress, R: ReviewState, ok: boolean) {
 }
 
 /** "Từ này mình biết rồi": lưu là ĐÃ THUỘC (tính vào số từ đã học), không hiện lại ở Từ mới, không đưa vào Ôn từ */
+/** Từ đã học / đã thuộc / đang nằm trong buổi Lộ trình chưa xong → không bao giờ đưa ra làm TỪ MỚI nữa */
+export const seenWord = (P: Progress, w: string) => !!P.srs[w] || Object.values(P.planR || {}).some((r) => !r.d && r.words?.some((x) => x.w === w));
 export const markKnown = (P: Progress, w: string, f?: string) => { P.srs[w] = { b: 5, due: addDays(dayKey(), 3650), f, k: 1 }; };
 /** Từ vựng của bài vừa học xong vào thẻ ôn (ôn lại sau 1 ngày) */
 export const addNewWords = (P: Progress, words: string[]) => words.forEach((en) => { if (!P.srs[en]) P.srs[en] = { b: 0, due: addDays(dayKey(), 1) }; });

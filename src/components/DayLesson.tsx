@@ -13,7 +13,7 @@ import { checkGrammar, type GrammarIssue } from '../lib/sentence';
 import { norm } from '../lib/text';
 import { addXPTo, bankLearned, today, type DayRes, type PlanWord, type Progress } from '../lib/progress';
 import { addDays, dayKey, sample, shuffle } from '../lib/util';
-import { markKnown } from '../lib/srs';
+import { markKnown, seenWord } from '../lib/srs';
 import { emit, save, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { LessonBody } from './GrammarNotes';
@@ -48,7 +48,7 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
   const [words, setWords] = useState<PlanWord[] | null>(R.words || null), [i, setI] = useState(0), [quiz, setQuiz] = useState(false);
   useEffect(() => {
     if (words) return;
-    nextBankWords((w, e) => !!P.srs[w] || e.r <= BASIC, 10).then((g) => { const ws = g.map(toPW); R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
+    nextBankWords((w, e) => seenWord(P, w) || e.r <= BASIC, 10).then((g) => { const ws = g.map(toPW); R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
   if (!words.length) return <><Teacher>Bạn đã học hết kho từ hiện có. Sang bước tiếp nhé.</Teacher><Next onClick={() => onDone(100)}>Tiếp →</Next></>;
@@ -63,7 +63,7 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
   /** "Đã biết": lưu là đã thuộc (không lặp lại ở Từ mới / Ôn từ / Lộ trình), thay bằng 1 từ mới chưa học để hôm nay vẫn đủ 10 từ thật sự mới */
   const known = async () => {
     markKnown(P, w.w, w.f); toast(`Đã lưu “${w.w}” là từ bạn biết: sẽ không hỏi lại`);
-    const [nw] = await nextBankWords((x, e) => !!P.srs[x] || e.r <= BASIC || words.some((y) => y.w === x), 1).catch(() => []);
+    const [nw] = await nextBankWords((x, e) => seenWord(P, x) || e.r <= BASIC || words.some((y) => y.w === x), 1).catch(() => []);
     const ws = nw ? words.map((x) => (x === w ? toPW(nw) : x)) : words.filter((x) => x !== w);
     R.words = ws; save(); setWords(ws); if (!nw && i >= ws.length) setI(Math.max(0, ws.length - 1));
   };

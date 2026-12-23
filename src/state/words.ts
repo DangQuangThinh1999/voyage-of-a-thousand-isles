@@ -5,7 +5,7 @@
 import { firstSense, loadedBankWords, nextBankWords, type BankWord } from '../data/bank';
 import { newWordsToday, tallySkill, today } from '../lib/progress';
 import { sameAs } from '../lib/lex';
-import { markKnown } from '../lib/srs';
+import { markKnown, seenWord } from '../lib/srs';
 import { speak } from '../lib/speech';
 import { addDays, dayKey, sample, shuffle } from '../lib/util';
 import { addXP, app, emit, save, toast } from './store';
@@ -31,7 +31,7 @@ export async function startWords() {
   const n = Math.min(GROUP, leftToday() || GROUP);
   const per: Record<string, number> = {};
   for (const c of Object.values(app.P.srs)) if (c.f) per[c.f] = (per[c.f] || 0) + 1;
-  const group = await nextBankWords((w) => !!app.P.srs[w], n, (f) => per[f] || 0);
+  const group = await nextBankWords((w) => seenWord(app.P, w), n, (f) => per[f] || 0);
   if (!app.W) return;
   if (!group.length) { app.W = null; toast('Bạn đã học hết kho từ hiện có 🎉'); emit(); return; }
   app.W = { ...blank(), phase: 'learn', group };

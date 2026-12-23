@@ -11,6 +11,7 @@ import { enqueueChunk } from '../lib/chunkQueue';
 import { addMistake, bankLearned, tallySkill, today, weekNow } from '../lib/progress';
 import { roadmap, weekRange } from '../lib/roadmap';
 import { norm } from '../lib/text';
+import { seenWord } from '../lib/srs';
 import { addDays, dayKey, sample, shuffle } from '../lib/util';
 import { addXP, app, askConfirm, save } from '../state/store';
 import { AudioButton, SayBoth } from './AudioButton';
@@ -34,7 +35,7 @@ const post = async (body: unknown) => {
 async function pick(nTotal: number): Promise<BankWord[]> {
   const P = app.P, wk = weekNow(P);
   const half = Math.ceil(nTotal / 2);
-  const fresh = await nextBankWords((w) => !!P.srs[w], half).catch(() => [] as BankWord[]);
+  const fresh = await nextBankWords((w) => seenWord(P, w), half).catch(() => [] as BankWord[]);
   const bank = await bankRange(0, weekRange(P, wk)[1]).catch(() => [] as BankWord[]);
   const learned = bank.filter((w) => P.srs[w.w]).slice(-60);
   const all = [...new Map([...fresh, ...sample(learned, nTotal - fresh.length)].map((w) => [w.w, w])).values()];

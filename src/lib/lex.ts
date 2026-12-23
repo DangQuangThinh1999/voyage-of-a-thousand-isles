@@ -29,8 +29,9 @@ export function wordIpa(w: string): string | undefined {
   let m: string | undefined;
   if (t.endsWith("'s") && (m = b(t.slice(0, -2)))) return m + 'z';
   if (t.endsWith('ies') && (m = b(t.slice(0, -3) + 'y'))) return m.replace(/i$/, '') + 'iz';
-  if (t.endsWith('es') && (m = b(t.slice(0, -2)))) return m + 'ɪz';
-  if (t.endsWith('s') && (m = b(t.slice(0, -1)))) return m + (/[ptkfθ]$/.test(m) ? 's' : 'z');
+  // -es đọc /ɪz/ chỉ sau s, x, z, ch, sh (watches); goes, does… đã có sẵn trong từ điển. -s: gốc ≥ 3 chữ (tránh is → i+s, his → hi+s)
+  if (/(s|x|z|ch|sh)es$/.test(t) && (m = b(t.slice(0, -2)))) return m + 'ɪz';
+  if (t.endsWith('s') && t.length > 3 && (m = b(t.slice(0, -1)))) return m + (/[ptkfθ]$/.test(m) ? 's' : 'z');
   if (t.endsWith('ied') && (m = b(t.slice(0, -3) + 'y'))) return m + 'd';
   if (t.endsWith('ed') && ((m = b(t.slice(0, -2))) || (m = b(t.slice(0, -1))))) return m + (/[td]$/.test(m) ? 'ɪd' : /[pkfsʃʧθ]$/.test(m) ? 't' : 'd');
   if (t.endsWith('ing') && ((m = b(t.slice(0, -3))) || (m = b(t.slice(0, -3) + 'e')) || (m = b(t.slice(0, -4))))) return m + 'ɪŋ';

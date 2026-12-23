@@ -102,6 +102,8 @@ export function load(): Progress {
     if (o && o.v === 1) {
       const P: Progress = { ...fresh(), ...o, settings: { ...fresh().settings, ...(o.settings || {}) } };
       if ((P.resetAt || 0) < RESET_AT) { const n = freshKeep(P, RESET_AT); persist(n); return n; }
+      // 1 lần: từ bấm "Đã biết" ở Lộ trình bản v1.22 (23/12/2026) bị lưu nhầm là "ôn sau 4 ngày" → chuyển thành đã thuộc
+      if (!P.tips?.mk) { for (const [w, c] of Object.entries(P.srs)) if (c.b === 2 && c.f && !c.k && (c.due === '2026-12-26' || c.due === '2026-12-27')) P.srs[w] = { ...c, b: 5, due: addDays(dayKey(), 3650), k: 1 }; P.tips = { ...(P.tips || {}), mk: 1 }; }
       return P;
     }
   } catch { /* bộ nhớ trình duyệt bị chặn */ }

@@ -5,6 +5,7 @@
 import { firstSense, loadedBankWords, nextBankWords, type BankWord } from '../data/bank';
 import { newWordsToday, tallySkill, today } from '../lib/progress';
 import { sameAs } from '../lib/lex';
+import { markKnown } from '../lib/srs';
 import { speak } from '../lib/speech';
 import { addDays, dayKey, sample, shuffle } from '../lib/util';
 import { addXP, app, emit, save, toast } from './store';
@@ -54,7 +55,7 @@ function nextCard() {
 /** Đã biết từ này: vào thẻ ôn ở mức cao (ôn lại sau 30 ngày) */
 export function knowWord() {
   const W = app.W!, w = W.group[W.i];
-  app.P.srs[w.w] = { b: 5, due: addDays(dayKey(), 3650), f: w.f, k: 1 };
+  markKnown(app.P, w.w, w.f);
   W.known++; countNew(1); save();
   nextCard();
 }

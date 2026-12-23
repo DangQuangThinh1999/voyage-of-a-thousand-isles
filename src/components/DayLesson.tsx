@@ -13,13 +13,14 @@ import { checkGrammar, type GrammarIssue } from '../lib/sentence';
 import { norm } from '../lib/text';
 import { addXPTo, bankLearned, today, type DayRes, type PlanWord, type Progress } from '../lib/progress';
 import { addDays, dayKey, sample, shuffle } from '../lib/util';
-import { promoteWords } from '../lib/srs';
-import { emit, save, useApp } from '../state/store';
+import { markKnown } from '../lib/srs';
+import { emit, save, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { LessonBody } from './GrammarNotes';
 import { RecordBack, SpeakCheck } from './MicRecorder';
 import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
+import { Ipa } from './Ipa';
 import { Bar } from './ui';
 import { LoadBar } from './Progress';
 
@@ -63,9 +64,9 @@ function VocabStep({ R, P, onDone }: { R: DayRes; P: Progress; onDone: (v: numbe
   };
   if (quiz) return <><Teacher>Kiểm tra nhanh 10 từ vừa học. Sai cũng được, từ sai sẽ được hỏi lại ở bài kiểm tra cuối buổi.</Teacher><QuizRun qs={qs} onEnd={finish} /></>;
   const w = words[i];
-  /** "Đã biết": từ vào thẻ ôn ở mức đã thuộc, thay bằng 1 từ mới chưa học để hôm nay vẫn đủ 10 từ thật sự mới */
+  /** "Đã biết": lưu là đã thuộc (không lặp lại ở Từ mới / Ôn từ / Lộ trình), thay bằng 1 từ mới chưa học để hôm nay vẫn đủ 10 từ thật sự mới */
   const known = async () => {
-    promoteWords(P, [w.w]); P.srs[w.w].f = w.f;
+    markKnown(P, w.w, w.f); toast(`Đã lưu “${w.w}” là từ bạn biết: sẽ không hỏi lại`);
     const [nw] = await nextBankWords((x, e) => !!P.srs[x] || e.r <= BASIC || words.some((y) => y.w === x), 1).catch(() => []);
     const ws = nw ? words.map((x) => (x === w ? toPW(nw) : x)) : words.filter((x) => x !== w);
     R.words = ws; save(); setWords(ws); if (!nw && i >= ws.length) setI(Math.max(0, ws.length - 1));
@@ -77,7 +78,7 @@ function VocabStep({ R, P, onDone }: { R: DayRes; P: Progress; onDone: (v: numbe
         <div className="dl-w">{w.w} <AudioButton text={w.w} className="icon" /><AudioButton text={w.w} slow className="icon" label="🐢" title="Đọc chậm" /></div>
         <div className="muted">/{w.ipa.replace(/^\/+|\/+$/g, '')}/ · {w.pos}</div>
         <div className="dl-vi">{w.vi}</div>
-        {w.ex && <div className="dl-ex"><AudioButton text={w.ex} className="icon xs" /> <b>{w.ex}</b><div className="muted small">{w.exvi}</div></div>}
+        {w.ex && <div className="dl-ex"><AudioButton text={w.ex} className="icon xs" /> <b>{w.ex}</b><Ipa text={w.ex} className="ipa small" /><div className="muted small">{w.exvi}</div></div>}
       </div>
       <div className="row" style={{ justifyContent: 'center' }}><button className="btn ghost sm" onClick={known}>✓ Từ này mình biết rồi, đổi từ khác</button></div>
       <div className="dots">{words.map((x, k) => <span key={x.w} className={k === i ? 'on' : k < i ? 'ok' : ''} />)}</div>
@@ -128,6 +129,7 @@ function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: num
       {res ? (
         <div className="dl-check">
           <div>{target.split(/\s+/).map((t, j) => <span key={j} className={res[j] ? 'okc' : 'badc'} style={{ marginRight: 6, textDecoration: res[j] ? undefined : 'underline' }}>{t}</span>)}</div>
+          <Ipa text={target} className="ipa small" />
           <div className="small muted">Đúng {scores[scores.length - 1]}% · chữ gạch chân là chữ bạn nghe sót: bấm 🔊 nghe lại đúng chỗ đó.</div>
           <div className="dl-why"><b>Vì sao khó nghe?</b> Người bản xứ nói các từ dính vào nhau (‿), từ nhỏ đọc rất nhẹ, có âm bị nuốt. Xem phân tích dưới rồi nghe lại:</div>
           <SpeechAnalysis key={target} text={target} compact />
@@ -148,11 +150,11 @@ function SpeakStep({ day, onDone }: { day: PlanDay; onDone: (s?: number) => void
     <>
       <Teacher><b>Phần 1 · Đọc theo:</b> nghe câu mẫu rồi bấm 🎤 đọc to. Máy chấm từng chữ (xanh = rõ). Đạt 80 điểm là tốt.</Teacher>
       {shadow.map((s) => (
-        <div key={s} className="dl-say"><div><AudioButton text={s} className="icon" /> <b>{s}</b></div><SpeakCheck text={s} onScore={(x) => setSc((o) => ({ ...o, [s]: Math.max(o[s] || 0, x) }))} /></div>
+        <div key={s} className="dl-say"><div><AudioButton text={s} className="icon" /> <b>{s}</b><Ipa text={s} className="ipa small" /></div><SpeakCheck text={s} onScore={(x) => setSc((o) => ({ ...o, [s]: Math.max(o[s] || 0, x) }))} /></div>
       ))}
       <Teacher><b>Phần 2 · Trả lời như thi IELTS</b> ({topic?.title}): mỗi câu nói 2–3 câu, dùng ngữ pháp hôm nay. Ghi âm rồi nghe lại.</Teacher>
       {qs.map((q) => (
-        <div key={q} className="dl-say"><div><AudioButton text={q} className="icon" /> <b>{q}</b></div><RecordBack maxMs={30000} label="⏺ Ghi âm câu trả lời" /></div>
+        <div key={q} className="dl-say"><div><AudioButton text={q} className="icon" /> <b>{q}</b><Ipa text={q} className="ipa small" /></div><RecordBack maxMs={30000} label="⏺ Ghi âm câu trả lời" /></div>
       ))}
       <Next onClick={() => onDone(vals.length ? Math.round((vals.reduce((a, x) => a + x, 0) / vals.length) * 100) : undefined)}>Sang Viết →</Next>
     </>

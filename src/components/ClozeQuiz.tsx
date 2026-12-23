@@ -1,4 +1,4 @@
-// ✍️ Điền từ vào câu MỚI (nhớ chủ động): thầy AI soạn mỗi từ 1 câu mới (khác câu ví dụ), người học tự gõ từ vào chỗ trống.
+// ✍️ Điền từ vào câu MỚI (nhớ chủ động): thầy AI soạn mỗi từ 1 đoạn 2 câu kiểu IELTS (khác câu ví dụ), người học tự gõ từ vào chỗ trống.
 // Sai → cuối lượt thầy SOẠN CÂU KHÁC cho đúng các từ sai (có loading) rồi làm lại, tới khi đúng hết (tối đa 3 vòng soạn mới,
 // sau đó dùng câu ví dụ trong kho). KHÔNG hiện danh sách từ (tự nhớ). Vòng 1 quên ≥ 2/10 từ → bắt học lại 10 từ rồi làm đề mới. AI bận / chưa đăng nhập → dùng câu ví dụ của từng từ. Điểm = % đúng ngay lần đầu.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -33,8 +33,10 @@ async function compose(words: PlanWord[], grammar: string, avoid: Record<string,
   } catch { /* AI bận → câu ví dụ */ }
   return words.map((w) => {
     const it = got.find((x) => (x.w || '').toLowerCase() === w.w.toLowerCase());
-    const bad = !it || !it.form || !it.en || findForm(it.en, it.form) < 0 || (avoid[w.w] || []).includes(it.en) || it.en === w.ex;
-    return bad ? (fromExample(w, avoid[w.w] || []) || { w: w.w, form: w.w, en: w.w, vi: w.vi }) : { w: w.w, form: it!.form.trim(), en: it!.en.trim(), vi: it!.vi, ai: true };
+    const en = (it?.en || '').trim(), n = en.split(/\s+/).length, sents = (en.match(/[.!?](\s|$)/g) || []).length;
+    const once = !!it?.form && en.toLowerCase().split(it.form.trim().toLowerCase()).length === 2;
+    const bad = !it || !it.form || !en || findForm(en, it.form) < 0 || !once || sents !== 2 || n < 12 || n > 40 || (avoid[w.w] || []).includes(en) || en === w.ex;
+    return bad ? (fromExample(w, avoid[w.w] || []) || { w: w.w, form: w.w, en: w.w, vi: w.vi }) : { w: w.w, form: it!.form.trim(), en, vi: it!.vi, topic: it!.topic, ai: true };
   });
 }
 
@@ -51,7 +53,7 @@ export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: 
   const used = useRef<Record<string, string[]>>({}), input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!items) compose(words, grammar, {}).then((x) => { setItems(x); onCache(x); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { input.current?.focus(); }, [i, items]);
-  if (!items || busy) return <LoadBar label={busy ? `🧑‍🏫 Thầy đang soạn câu MỚI cho ${wrong.length} từ bạn làm sai…` : '🧑‍🏫 Thầy đang soạn 10 câu mới với các từ bạn vừa học…'} est={busy ? 8 : 12} />;
+  if (!items || busy) return <LoadBar label={busy ? `🧑‍🏫 Thầy đang soạn câu MỚI cho ${wrong.length} từ bạn làm sai…` : '🧑‍🏫 Thầy đang soạn 10 đoạn văn kiểu IELTS với các từ bạn vừa học…'} est={busy ? 8 : 12} />;
   if (gate) return (
     <div className="cz">
       <p className="dl-teacher">🧑‍🏫 Bạn chưa nhớ <b>{gate}/{words.length}</b> từ. Không sao — học lại 10 từ một lượt nữa (nghe, đọc câu ví dụ), rồi thầy soạn <b>đề mới</b> cho bạn làm lại.</p>
@@ -81,8 +83,8 @@ export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: 
   const letters = it.form.split('').map((c, k) => (k === 0 || !/[a-z]/i.test(c) ? c : '_')).join(' ');
   return (
     <div className="cz">
-      <p className="dl-teacher">🧑‍🏫 {round === 1 ? <>Tự nhớ lại từ vừa học và <b>gõ thẳng vào chỗ trống</b> trong câu. Câu mới hoàn toàn nên phải <b>nhớ thật</b> mới làm được. Từ có thể phải chia (thêm -s, -ed…).</> : <>Vòng {round}: câu <b>mới</b> cho các từ bạn làm sai. Cố lên!</>}</p>
-      <div className="row between small muted"><span>Câu {i + 1}/{items.length}{round > 1 ? ` · làm lại vòng ${round}` : ''}</span><span>{it.ai ? '✨ câu mới do thầy soạn' : '📘 câu ví dụ'}</span></div>
+      <p className="dl-teacher">🧑‍🏫 {round === 1 ? <>Tự nhớ lại từ vừa học và <b>gõ thẳng vào chỗ trống</b> trong câu. Mỗi đoạn 2 câu kiểu IELTS, đọc cả đoạn để hiểu ngữ cảnh rồi điền; đoạn mới hoàn toàn nên phải <b>nhớ thật</b> mới làm được. Từ có thể phải chia (thêm -s, -ed…).</> : <>Vòng {round}: câu <b>mới</b> cho các từ bạn làm sai. Cố lên!</>}</p>
+      <div className="row between small muted"><span>Câu {i + 1}/{items.length}{round > 1 ? ` · làm lại vòng ${round}` : ''}</span><span>{it.ai ? `✨ đoạn IELTS${it.topic ? ' · ' + it.topic : ''}` : '📘 câu ví dụ'}</span></div>
       <ProgressBar pct={Math.round((i / items.length) * 100)} thin />
       <form className="cz-q" onSubmit={(e) => { e.preventDefault(); if (!res && txt.trim()) check(); }}>
         <Blank it={it} done={!!res} gap={<input ref={input} className="cz-in" value={txt} onChange={(e) => setTxt(e.target.value)} size={Math.max(6, txt.length + 1)} placeholder="?" autoCapitalize="off" autoComplete="off" spellCheck={false} aria-label="Điền từ" />} />

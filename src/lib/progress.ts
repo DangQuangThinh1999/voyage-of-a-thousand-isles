@@ -29,7 +29,9 @@ export interface Settings { rate: number; voice: string; goalMin: number; wpd: n
 /** 🎯 Lộ trình: 1 từ học trong ngày (lưu kèm nghĩa để ôn ở các ngày sau) */
 export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string }
 /** 🎯 Lộ trình: kết quả 1 ngày — step = số bước đã xong (6 = xong); v từ, g ngữ pháp, l nghe chép, t kiểm tra (%), s nói (điểm), w viết */
-export interface DayRes { step: number; words?: PlanWord[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
+/** câu điền từ (thầy AI soạn hoặc câu ví dụ) — form = dạng từ trong câu */
+export interface ClozeItem { w: string; form: string; en: string; vi: string; ai?: boolean }
+export interface DayRes { step: number; words?: PlanWord[]; cloze?: ClozeItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
 export interface Progress {
   v: 1; xp: number; streak: number; lastDay: string;
   days: Record<string, Day>;

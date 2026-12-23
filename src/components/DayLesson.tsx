@@ -20,6 +20,7 @@ import { LessonBody } from './GrammarNotes';
 import { RecordBack, SpeakCheck } from './MicRecorder';
 import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
+import { ClozeQuiz } from './ClozeQuiz';
 import { Ipa } from './Ipa';
 import { Bar } from './ui';
 import { LoadBar } from './Progress';
@@ -43,26 +44,21 @@ function Teacher({ children }: { children: ReactNode }) { return <p className="d
 /** Người học ~2.0 đã biết 300 từ thông dụng nhất (the, he, and, of…) → lộ trình bắt đầu sau đó; từ nào biết rồi thì bấm "Đã biết" */
 const BASIC = 300;
 const toPW = (b: BankWord): PlanWord => ({ w: b.w, vi: firstSense(b.vi), ipa: b.ipa, ex: b.ex, exvi: b.exvi, f: b.f, pos: b.pos });
-function VocabStep({ R, P, onDone }: { R: DayRes; P: Progress; onDone: (v: number) => void }) {
+function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar: string; onDone: (v: number) => void }) {
   const [words, setWords] = useState<PlanWord[] | null>(R.words || null), [i, setI] = useState(0), [quiz, setQuiz] = useState(false);
   useEffect(() => {
     if (words) return;
     nextBankWords((w, e) => !!P.srs[w] || e.r <= BASIC, 10).then((g) => { const ws = g.map(toPW); R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const qs = useMemo<Q[]>(() => (words || []).map((w, k) => {
-    const o = shuffle([w, ...sample(words!.filter((x) => x.w !== w.w), 2)]);
-    return k % 2 ? { kind: 'listen', ask: 'Nghe rồi chọn từ đúng', audio: w.w, opts: o.map((x) => x.w), ans: o.indexOf(w) }
-      : { kind: 'mean', ask: `“${w.w}” nghĩa là gì?`, audio: w.w, opts: o.map((x) => x.vi), ans: o.indexOf(w) };
-  }), [words]);
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
   if (!words.length) return <><Teacher>Bạn đã học hết kho từ hiện có. Sang bước tiếp nhé.</Teacher><Next onClick={() => onDone(100)}>Tiếp →</Next></>;
-  const finish = (right: number) => {
+  const finish = (right: number) => { // right = % đúng ngay lần đầu
     const due = addDays(dayKey(), 1);
     words.forEach((w) => { if (!P.srs[w.w]) P.srs[w.w] = { b: 0, due, f: w.f }; });
     const d = today(P); d.nw = (d.nw || 0) + words.length;
-    onDone(pct(right, qs.length));
+    onDone(right);
   };
-  if (quiz) return <><Teacher>Kiểm tra nhanh 10 từ vừa học. Sai cũng được, từ sai sẽ được hỏi lại ở bài kiểm tra cuối buổi.</Teacher><QuizRun qs={qs} onEnd={finish} /></>;
+  if (quiz) return <ClozeQuiz words={words} grammar={grammar} cache={R.cloze} onCache={(c) => { R.cloze = c; save(); }} onEnd={finish} onRelearn={() => { R.cloze = undefined; save(); setQuiz(false); setI(0); }} />;
   const w = words[i];
   /** "Đã biết": lưu là đã thuộc (không lặp lại ở Từ mới / Ôn từ / Lộ trình), thay bằng 1 từ mới chưa học để hôm nay vẫn đủ 10 từ thật sự mới */
   const known = async () => {
@@ -83,7 +79,7 @@ function VocabStep({ R, P, onDone }: { R: DayRes; P: Progress; onDone: (v: numbe
       <div className="row" style={{ justifyContent: 'center' }}><button className="btn ghost sm" onClick={known}>✓ Từ này mình biết rồi, đổi từ khác</button></div>
       <div className="dots">{words.map((x, k) => <span key={x.w} className={k === i ? 'on' : k < i ? 'ok' : ''} />)}</div>
       <div className="row between"><button className="btn ghost" disabled={!i} onClick={() => setI(i - 1)}>← Trước</button>
-        {i + 1 < words.length ? <button className="btn" onClick={() => setI(i + 1)}>Từ tiếp →</button> : <button className="btn" onClick={() => setQuiz(true)}>Kiểm tra 10 từ →</button>}</div>
+        {i + 1 < words.length ? <button className="btn" onClick={() => setI(i + 1)}>Từ tiếp →</button> : <button className="btn" onClick={() => setQuiz(true)}>Điền từ vào câu →</button>}</div>
     </>
   );
 }
@@ -243,7 +239,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
           <span>{i < R.step && i !== step ? '✓' : s.ic}</span><small>{s.name}</small></button>
       ))}</div>
       <Card>
-        {step === 0 && <VocabStep R={R} P={P} onDone={(v) => done({ v })} />}
+        {step === 0 && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
         {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}
         {step === 3 && <SpeakStep day={day} onDone={(s) => done({ s })} />}

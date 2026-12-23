@@ -1,5 +1,6 @@
 // Vercel Function: POST /api/chunk — HỌC THEO CỤM (Gemini, gói miễn phí).
 // part "gen": đặt câu (~10 từ) hoặc đoạn ngắn (tối đa 20 từ) dùng các từ người học đang học, kèm bản dịch.
+// part "cloze": điền từ vào câu mới (🎯 Lộ trình, bước Từ vựng).
 // part "grade": chấm bản dịch cả câu/đoạn của người học, sửa trọn vẹn, chỉ ra từng lỗi có giải thích.
 import { gemini, guard, json } from './_gemini.js';
 
@@ -35,6 +36,19 @@ const GRADE_SCHEMA = { type: 'OBJECT', properties: {
 
 const s = (x: unknown, n: number) => String(x ?? '').slice(0, n);
 
+// part "cloze": bài ĐIỀN TỪ cho 🎯 Lộ trình — mỗi từ vừa học 1 câu MỚI, người học tự gõ từ vào chỗ trống (nhớ chủ động)
+const CLOZE_SYS = `Bạn là giáo viên tiếng Anh bản xứ soạn bài ĐIỀN TỪ cho người Việt vừa học xong một nhóm từ mới.
+Với MỖI từ mục tiêu, viết ĐÚNG 1 câu tiếng Anh MỚI:
+- Tự nhiên như người bản xứ nói/viết hằng ngày, đúng ngữ pháp 100%, dài 7–14 từ, trình độ CEFR A2–B1 (các từ khác trong câu phải dễ).
+- Dùng từ mục tiêu ĐÚNG NGHĨA đã cho, và câu phải đủ ngữ cảnh để chỉ từ đó điền vào là hợp lý (không mơ hồ giữa các từ mục tiêu khác).
+- KHÁC HẲN câu ví dụ đã cho (khác tình huống, chủ ngữ).
+- Ưu tiên dùng cấu trúc ngữ pháp của buổi học nếu tự nhiên.
+- form: đúng y nguyên dạng từ xuất hiện trong câu (có thể chia: controls, controlled; danh từ số nhiều…), phải là 1 cụm liên tục có trong en.
+- vi: bản dịch tiếng Việt tự nhiên, đủ dấu, của cả câu.
+- w: từ mục tiêu ở dạng gốc như danh sách. Trả items đúng thứ tự danh sách, đủ số từ.`;
+const CLOZE_SCHEMA = { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+  w: { type: 'STRING' }, form: { type: 'STRING' }, en: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['w', 'form', 'en', 'vi'] } } }, required: ['items'] };
+
 export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req, 120); if (bad) return bad;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,6 +56,12 @@ export async function POST(req: Request): Promise<Response> {
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const cefr = s(b.cefr || 'A2', 4);
   const words = (Array.isArray(b.words) ? b.words : []).slice(0, 100).map((x: unknown) => s(x, 40));
+  if (b.part === 'cloze') {
+    const list = (Array.isArray(b.items) ? b.items : []).slice(0, 12).map((x: { w?: string; vi?: string; ex?: string }) => `- ${s(x.w, 40)} (nghĩa: ${s(x.vi, 80)}; câu ví dụ KHÔNG được lặp: "${s(x.ex, 160)}")`);
+    if (!list.length) return json({ error: 'bad_words' }, 400);
+    const user = `Ngữ pháp của buổi học: ${s(b.grammar, 120) || '(tuỳ)'}.\nTừ mục tiêu (${list.length} từ):\n${list.join('\n')}\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+    return gemini(CLOZE_SYS, user, CLOZE_SCHEMA, 0.5, true);
+  }
   if (b.part === 'gen') {
     const len = Math.min(20, Math.max(6, Number(b.len) || 10));
     const kind = len >= 16 ? 'một ĐOẠN rất ngắn gồm 2 câu liên kết' : 'một CÂU hoàn chỉnh';

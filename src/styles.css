@@ -1479,3 +1479,11 @@ details.card > summary { cursor: pointer; }
 .dl-rrow, .dl-prow { display: grid; grid-template-columns: 7.5rem 1fr 6.5rem; gap: 8px; align-items: center; }
 .dl-prow { width: 100%; background: none; border: 0; color: inherit; padding: 4px 0; cursor: pointer; text-align: left; }
 .dl-why { background: var(--card); border-left: 3px solid var(--pri); padding: 6px 10px; font-size: .9rem; }
+
+/* ✍️ Điền từ vào câu (ClozeQuiz) */
+.cz { display: grid; gap: 10px; }
+.cz-q { font-size: 1.25rem; line-height: 1.6; margin-top: 6px; }
+.cz-gap { display: inline-block; min-width: 4.5em; border-bottom: 2px solid var(--pri); text-align: center; color: var(--pri); padding: 0 4px; }
+.cz-gap.on { color: var(--good); border-color: var(--good); }
+.cz-in { font: inherit; color: inherit; background: transparent; border: 0; outline: none; text-align: center; padding: 0; min-width: 4ch; }
+.cz-res { display: grid; gap: 6px; }

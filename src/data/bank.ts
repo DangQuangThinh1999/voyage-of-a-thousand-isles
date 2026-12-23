@@ -36,13 +36,13 @@ export const isRare = (e: BankEntry) => /^\((cổ|văn chương|lóng|từ cổ)
 
 /** n từ tiếp theo chưa học, theo thứ tự từ thông dụng nhất (từ ít dùng thực tế để cuối).
  *  doneIn(f) = số từ của file f đã học: file đã học hết thì bỏ qua, không cần tải. */
-export async function nextBankWords(skip: (w: string) => boolean, n: number, doneIn: (f: string) => number = () => 0): Promise<BankWord[]> {
+export async function nextBankWords(skip: (w: string, e: BankEntry) => boolean, n: number, doneIn: (f: string) => number = () => 0): Promise<BankWord[]> {
   const out: BankWord[] = [];
   for (const rarePass of [false, true]) {
     for (const { f, n: size } of BANK_FILES) {
       if (doneIn(f) >= size) continue;
       for (const e of await loadBankFile(f)) {
-        if (skip(e.w) || isRare(e) !== rarePass || out.includes(e)) continue;
+        if (skip(e.w, e) || isRare(e) !== rarePass || out.includes(e)) continue;
         out.push(e);
         if (out.length >= n) return out;
       }

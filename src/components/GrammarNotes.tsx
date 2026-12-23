@@ -40,7 +40,7 @@ export function TryQuiz({ quiz, onRight }: { quiz: Quiz; onRight?: () => void })
 }
 
 /** Nội dung một bài ngữ pháp (dùng ở tab Ngữ pháp) */
-export function LessonBody({ name, onRight }: { name: string; onRight?: () => void }) {
+export function LessonBody({ name, onRight, onDrill }: { name: string; onRight?: () => void; onDrill?: (score: number, total: number) => void }) {
   const L = lessonFor(name);
   if (!L) return null;
   return (
@@ -53,14 +53,14 @@ export function LessonBody({ name, onRight }: { name: string; onRight?: () => vo
       </div>
       {L.note && <p className="note">⚠️ {L.note}</p>}
       {L.quiz && <TryQuiz quiz={L.quiz} onRight={onRight} />}
-      {hasDrill(name) && <DrillToggle name={name} />}
+      {hasDrill(name) && <DrillToggle name={name} onDone={onDrill} />}
     </>
   );
 }
 
-function DrillToggle({ name }: { name: string }) {
+function DrillToggle({ name, onDone }: { name: string; onDone?: (score: number, total: number) => void }) {
   const [open, setOpen] = useState(false);
-  return open ? <Drill name={name} /> : <button className="btn mt-2" onClick={() => setOpen(true)}>🏋️ Luyện 20 câu cho nhuần nhuyễn</button>;
+  return open ? <Drill name={name} onDone={onDone} /> : <button className="btn mt-2" onClick={() => setOpen(true)}>🏋️ Luyện 20 câu cho nhuần nhuyễn</button>;
 }
 
 /** Một điểm ngữ pháp: công thức → hiểu đơn giản → đúng/sai → lưu ý → thử ngay */

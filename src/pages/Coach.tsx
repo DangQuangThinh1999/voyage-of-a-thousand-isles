@@ -4,22 +4,20 @@
 // Lưu điểm từng buổi (P.zero) → bảng "Tiến bộ từng ngày". Xong 10 buổi → chuyển sang Tuần 1 (trang Học).
 import { useEffect, useMemo, useState } from 'react';
 import { ZERO, ZERO_PASS, zeroPassed as passed, type ZDay } from '../data/zero';
-import { BLOCKS, MONTH1, PHASES, planDone, tasksOf } from '../data/plan2';
+import { MONTH1, PHASES } from '../data/plan2';
+import { DayLesson, STEPS as DAY_STEPS } from '../components/DayLesson';
 import { Card } from '../components/Card';
 import { AudioButton } from '../components/AudioButton';
 import { SpeakCheck } from '../components/MicRecorder';
-import { ChoiceList } from '../components/ChoiceList';
-import { TileBuilder } from '../components/TileBuilder';
-import { ProgressBar } from '../components/ProgressBar';
+import { QuizRun, type Q } from '../components/QuizRun';
 import { Bar } from '../components/ui';
 import { loadLex, wordIpa } from '../lib/lex';
-import { addXPTo, streakNow, type Progress } from '../lib/progress';
+import { addXPTo, bankLearned, streakNow, type Progress } from '../lib/progress';
 import { dayKey, sample, shuffle } from '../lib/util';
 import { useRouteNum } from '../lib/route';
-import { emit, openPath, save, toast, useApp } from '../state/store';
+import { emit, save, toast, useApp } from '../state/store';
 
 const STEPS = ['Ôn bài cũ', 'Thầy giảng', 'Học từ', 'Nghe & nói theo', 'Kiểm tra'];
-type Q = { kind: 'mean' | 'en' | 'listen' | 'build'; ask: string; audio?: string; opts: string[]; ans: number; bank?: string[]; target?: string };
 
 
 /** Tạo câu hỏi từ từ + câu của các buổi (chỉ dùng thứ đã học) */
@@ -39,39 +37,6 @@ function makeQuiz(days: ZDay[], n: number): Q[] {
     else { const o = shuffle([s, ...sample(sents.filter((x) => x[0] !== s[0] && x[1] !== s[1]), 2)]); qs.push({ kind: 'listen', ask: 'Nghe câu rồi chọn nghĩa đúng', audio: s[0], opts: o.map((x) => x[1]), ans: o.indexOf(s) }); }
   });
   return shuffle(qs);
-}
-
-/** Một câu hỏi: trắc nghiệm hoặc xếp câu. onDone(đúng?) */
-function QuizItem({ q, onDone }: { q: Q; onDone: (ok: boolean) => void }) {
-  const [picked, setPicked] = useState<number[]>([]), [pick, setPick] = useState(-1), [done, setDone] = useState(false);
-  const built = q.bank ? picked.map((i) => q.bank![i]).join(' ') : '';
-  const finish = (ok: boolean) => { setDone(true); setTimeout(() => onDone(ok), ok ? 700 : 1800); };
-  return (
-    <div>
-      <p><b>{q.ask}</b> {q.audio && <AudioButton text={q.audio} className="icon" />}</p>
-      {q.kind === 'build' ? (
-        <>
-          <TileBuilder bank={q.bank!} picked={picked} answered={done} onTile={(b) => setPicked([...picked, b])} onUnpick={(n) => setPicked(picked.filter((_, k) => k !== n))} />
-          {!done && <button className="btn" disabled={picked.length !== q.bank!.length} onClick={() => finish(built === q.target)}>Kiểm tra</button>}
-          {done && (built === q.target ? <p className="okc">✅ Đúng rồi!</p> : <p className="bad">❌ Câu đúng: <b>{q.target}</b> <AudioButton text={q.target!} className="icon" /></p>)}
-        </>
-      ) : (
-        <ChoiceList items={q.opts} answered={done} correctIdx={q.ans} pickedIdx={pick} onPick={(i) => { if (done) return; setPick(i); finish(i === q.ans); }} />
-      )}
-    </div>
-  );
-}
-
-/** Chạy một loạt câu hỏi, trả số câu đúng */
-function QuizRun({ qs, onEnd }: { qs: Q[]; onEnd: (right: number) => void }) {
-  const [i, setI] = useState(0), [right, setRight] = useState(0);
-  return (
-    <div>
-      <div className="row between small muted"><span>Câu {i + 1}/{qs.length}</span><span>Đúng {right}</span></div>
-      <ProgressBar pct={Math.round((i / qs.length) * 100)} thin />
-      <QuizItem key={i} q={qs[i]} onDone={(ok) => { const r = right + (ok ? 1 : 0); setRight(r); if (i + 1 < qs.length) setI(i + 1); else onEnd(r); }} />
-    </div>
-  );
 }
 
 function Lesson({ day, P, onExit }: { day: ZDay; P: Progress; onExit: () => void }) {
@@ -184,83 +149,66 @@ function ProgressBoard({ P }: { P: Progress }) {
   );
 }
 
-/** 🎯 Lộ trình 2 giờ/ngày từ ~2.0: giai đoạn, lịch cố định, việc cụ thể từng ngày (tick từng khối) */
-function PlanView({ P }: { P: Progress }) {
-  const done = P.plan || {}, target = parseFloat(P.settings.target) || 7;
-  const cur = MONTH1.find((d) => !planDone(done, d.n)) || null;
-  const [sel, setSel] = useRouteNum('ngay', 0);
-  const day = MONTH1.find((d) => d.n === sel) || cur || MONTH1[MONTH1.length - 1];
-  const T = tasksOf(day), have = done[day.n] || [], nDone = MONTH1.filter((d) => planDone(done, d.n)).length;
-  const drillOk = day.gram.every((x) => (P.drill?.[x] || 0) >= 16);
-  const toggle = (i: number) => {
-    const was = planDone(done, day.n), list = have.includes(i) ? have.filter((x) => x !== i) : [...have, i];
-    (P.plan ||= {})[day.n] = list;
-    if (!was && planDone(P.plan, day.n)) { addXPTo(P, 40); toast(`🎉 Xong ngày ${day.n}! +40 XP`); }
-    save(); emit();
-  };
-  // khối ngữ pháp tự tick khi mọi bài luyện 20 câu của ngày đều ≥ 16
-  useEffect(() => { if (drillOk && !have.includes(1)) toggle(1); }, [drillOk, day.n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const phases = PHASES.filter((ph) => parseFloat(ph.from) < target);
+/** 🎯 Trang Lộ trình: GỌN — 1 thẻ "Hôm nay" + nút lớn, tiến bộ 7 ngày gần nhất; lộ trình dài hạn gập lại */
+function PlanView({ P, open }: { P: Progress; open: (n: number) => void }) {
+  const R = P.planR || {}, target = P.settings.target;
+  const cur = MONTH1.find((d) => (R[d.n]?.step || 0) < 6) || null, r = cur ? R[cur.n] : undefined, st = r?.step || 0;
+  const doneDays = MONTH1.filter((d) => (R[d.n]?.step || 0) >= 6), last = doneDays.slice(-7);
+  const phases = PHASES.filter((ph) => parseFloat(ph.from) < (parseFloat(target) || 7));
   return (
     <>
-      <h2>🎯 Lộ trình kèm 1-1: 2.0 → IELTS {P.settings.target}</h2>
-      <Card>
-        <p>🧑‍🏫 <b>Thầy:</b> Bạn đã biết hiện tại đơn, quá khứ đơn, tiếp diễn, nên mình đi tiếp từ đó. Mỗi ngày <b>2 giờ</b>, <b>6 ngày/tuần</b>, nghỉ 1 ngày. Ngày nào cũng đủ 6 khối dưới đây, theo đúng thứ tự.</p>
-        <div className="ptime">{BLOCKS.map((b) => <span key={b.k} className="chip3">{b.ic} {b.name} · {b.min}′</span>)}</div>
-        <div className="row between small" style={{ marginTop: 8 }}><span>Tháng 1: <b>{nDone}/{MONTH1.length}</b> ngày học</span><span className="muted">🔥 chuỗi {streakNow(P)} ngày</span></div>
-        <ProgressBar pct={Math.round((nDone / MONTH1.length) * 100)} />
-      </Card>
+      {cur ? (
+        <Card className="dl-hero">
+          <div className="muted small">Ngày {cur.n}/{MONTH1.length} · Tuần {cur.week}{cur.test ? ' · 📝 ngày kiểm tra' : ''}</div>
+          <h2 className="m-0">{cur.title}</h2>
+          <div className="dl-steps mini">{DAY_STEPS.map((s, i) => <span key={s.name} className={(i < st ? 'ok ' : '') + (i === st ? 'on' : '')}><span>{i < st ? '✓' : s.ic}</span><small>{s.name}</small></span>)}</div>
+          <button className="btn big" onClick={() => open(cur.n)}>{st ? `▶ Học tiếp · bước ${st + 1}: ${DAY_STEPS[st].name}` : '▶ Bắt đầu buổi học'}</button>
+          <div className="muted small">6 bước · khoảng 1,5–2 giờ · bước nào cũng tự chấm · dừng giữa chừng lần sau học tiếp</div>
+        </Card>
+      ) : <Card className="dl-hero"><h2>🎉 Xong tháng 1!</h2><p>Vào 🏁 Thi IELTS làm Listening + Reading để biết band hiện tại, rồi mình xếp tháng 2 theo kết quả.</p></Card>}
 
-      <Card className="pday">
-        <div className="row between wrap gap"><h3 style={{ margin: 0 }}>📅 Ngày {day.n} · Tuần {day.week}: {day.title}</h3>{day.test && <span className="chip3 now">📝 Ngày kiểm tra</span>}</div>
-        {day !== cur && cur && <p className="small muted">Ngày đang học là ngày {cur.n}. <button className="btn ghost sm" onClick={() => setSel(cur.n)}>Về ngày {cur.n}</button></p>}
-        {BLOCKS.map((b, i) => { const t = T[b.k], ok = have.includes(i); return (
-          <div key={b.k} className={'pblock' + (ok ? ' ok' : '')}>
-            <div className="row between gap"><b>{b.ic} {b.name} <span className="muted small">· {b.min} phút</span></b>
-              <button className={ok ? 'btn sm' : 'btn ghost sm'} onClick={() => toggle(i)}>{ok ? '✓ Đã xong' : 'Đánh dấu xong'}</button></div>
-            <div className="small">{t.task}</div>
-            {b.k === 'gram' && <div className="small muted">{day.gram.map((x) => `${x}: ${P.drill?.[x] != null ? P.drill[x] + '/20' : 'chưa làm'}`).join(' · ')}</div>}
-            <div className="row gap wrap" style={{ marginTop: 6 }}>{t.links.map(([path, label]) => <button key={path} className="btn ghost sm" onClick={() => openPath(path)}>{label} →</button>)}</div>
-          </div>
+      <Card>
+        <div className="row between"><h3 className="m-0">📈 Tiến bộ</h3><span className="small muted">🔥 {streakNow(P)} ngày liên tiếp · 📚 {bankLearned(P)} từ</span></div>
+        {!last.length ? <p className="small muted">Học xong ngày 1 sẽ thấy điểm từng ngày ở đây, ngày sau so với ngày trước.</p> : last.map((d) => { const x = R[d.n]; return (
+          <button key={d.n} className="dl-prow" onClick={() => open(d.n)}><span className="small">Ngày {d.n}</span><Bar pct={x.t || 0} color={(x.t || 0) >= 80 ? 'var(--good)' : '#f59e0b'} />
+            <span className="small"><b>{x.t ?? '–'}%</b> <span className="muted">· nghe {x.l ?? '–'}%</span></span></button>
         ); })}
-        {planDone(done, day.n) && day.n < MONTH1.length && <button className="btn" onClick={() => setSel(day.n + 1)}>Sang ngày {day.n + 1} →</button>}
-        {planDone(done, day.n) && day.n === MONTH1.length && <p>🎉 Xong tháng 1! Làm 🏁 Thi IELTS (phần Listening + Reading) để xem band, rồi mình xếp tháng 2 theo kết quả.</p>}
       </Card>
 
-      <Card>
-        <h3>🗓️ Tháng 1: 24 ngày học</h3>
+      <details className="card">
+        <summary><b>🗓️ Tháng 1: 24 ngày học</b> <span className="muted small">· xong {doneDays.length}/{MONTH1.length}</span></summary>
         {[1, 2, 3, 4].map((w) => (
           <div key={w} className="pweek"><span className="small muted">Tuần {w}</span>
-            <div className="pdays">{MONTH1.filter((d) => d.week === w).map((d) => (
-              <button key={d.n} className={'pd' + (planDone(done, d.n) ? ' ok' : '') + (d === day ? ' on' : '')} title={d.title} onClick={() => setSel(d.n)}>
-                <b>{planDone(done, d.n) ? '✓' : d.test ? '📝' : d.n}</b><small>{d.title}</small></button>
-            ))}</div>
+            <div className="pdays">{MONTH1.filter((d) => d.week === w).map((d) => { const ok = (R[d.n]?.step || 0) >= 6, can = ok || d === cur || !!R[d.n];
+              return <button key={d.n} className={'pd' + (ok ? ' ok' : '') + (d === cur ? ' on' : '')} disabled={!can} title={d.title} onClick={() => open(d.n)}>
+                <b>{ok ? '✓' : can ? (d.test ? '📝' : d.n) : '🔒'}</b><small>{d.title}</small></button>; })}</div>
           </div>
         ))}
-      </Card>
+      </details>
 
-      <Card>
-        <h3>🧭 Cả lộ trình</h3>
+      <details className="card">
+        <summary><b>🧭 Cả lộ trình 2.0 → IELTS {target}</b></summary>
         {phases.map((ph, i) => (
           <div key={ph.name} className={'pphase' + (i === 0 ? ' now' : '')}>
             <div className="row between wrap"><b>{i + 1}. {ph.name}: {ph.from} → {ph.to}</b><span className="small muted">{ph.months} · {ph.cefr}</span></div>
             <ul className="small">{ph.focus.map((f) => <li key={f}>{f}</li>)}</ul>
           </div>
         ))}
-        <p className="small muted">Nói thật: thời gian là ước tính, khoảng 200 giờ học cho mỗi bậc (A2 → B1 → B2 → C1). Học đều 2 giờ × 6 ngày thì khoảng 9 tháng lên 5.5, 15 tháng lên 6.5, khoảng 2 năm lên 7.5–8.0. Học dồn hay bỏ ngày sẽ lâu hơn. Cuối mỗi tháng có bài kiểm tra để chỉnh lộ trình.</p>
-      </Card>
+        <p className="small muted">Thời gian là ước tính, khoảng 200 giờ học cho mỗi bậc. Học đều 2 giờ × 6 ngày/tuần thì khoảng 9 tháng lên 5.5, 15 tháng lên 6.5, khoảng 2 năm lên 7.5–8.0.</p>
+      </details>
     </>
   );
 }
 
 export function Coach() {
   const { P } = useApp();
-  const [n, setN] = useRouteNum('buoi', 0);
-  const day = ZERO.find((d) => d.n === n), np = passed(P);
+  const [n, setN] = useRouteNum('buoi', 0), [pn, setPn] = useRouteNum('ngay', 0);
+  const day = ZERO.find((d) => d.n === n), pday = MONTH1.find((d) => d.n === pn), np = passed(P);
+  if (pday) return <DayLesson key={pday.n} day={pday} onExit={() => { setPn(0); window.scrollTo({ top: 0 }); }} />;
   if (day) return <Lesson key={day.id} day={day} P={P} onExit={() => setN(0)} />;
   return (
     <>
-      <PlanView P={P} />
+      <PlanView P={P} open={setPn} />
       <details className="card">
         <summary><b>🧱 Ôn nền tảng (tuỳ chọn): 10 buổi ngắn</b> <span className="muted small">· đã qua {np}/{ZERO.length} · chào hỏi, to be, a/an, tính từ…</span></summary>
         <p className="small muted">Bạn đã ở mức 2.0 nên không bắt buộc. Thấy chỗ nào hổng (vd a/an, to be) thì vào buổi đó làm bài kiểm tra 8 câu.</p>

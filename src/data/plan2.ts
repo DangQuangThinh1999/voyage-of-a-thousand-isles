@@ -1,5 +1,5 @@
 // 🎯 Lộ trình kèm 1-1 từ IELTS ~2.0 (đã biết hiện tại đơn, quá khứ đơn, tiếp diễn) → band mục tiêu.
-// 2 giờ/ngày · 6 ngày/tuần · nghỉ 1 ngày. Mỗi ngày 6 khối cố định; mỗi khối có VIỆC CỤ THỂ + mở thẳng đúng bài trong app.
+// 2 giờ/ngày · 6 ngày/tuần · nghỉ 1 ngày. Mỗi ngày học liền mạch 6 bước trong components/DayLesson.tsx.
 // Ước tính thời gian: ~200 giờ học có hướng dẫn cho mỗi bậc CEFR (A1→A2→B1→B2→C1); 2 giờ × 6 ngày ≈ 50 giờ/tháng.
 
 export interface Phase { name: string; from: string; to: string; months: string; cefr: string; focus: string[] }
@@ -10,16 +10,6 @@ export const PHASES: Phase[] = [
   { name: 'IELTS nâng cao', from: '6.5', to: '7.5–8.0', months: 'Tháng 16–24', cefr: 'C1', focus: ['Độ chính xác: câu phức không lỗi', 'Từ vựng ít gặp, dùng tự nhiên', 'Phân tích lỗi sai từng đề thi thử', 'Thi thử full đề mỗi tuần'] },
 ];
 
-/** Lịch cố định mỗi ngày (phút) */
-export const BLOCKS = [
-  { k: 'vocab', ic: '📗', name: 'Từ vựng', min: 20 },
-  { k: 'gram', ic: '📐', name: 'Ngữ pháp', min: 25 },
-  { k: 'listen', ic: '🎧', name: 'Nghe', min: 25 },
-  { k: 'speak', ic: '🗣️', name: 'Nói', min: 20 },
-  { k: 'rw', ic: '📖', name: 'Đọc / Viết', min: 20 },
-  { k: 'review', ic: '🔁', name: 'Ôn & sổ lỗi', min: 10 },
-] as const;
-
 export interface PlanDay {
   n: number; week: number; title: string;
   /** bài ngữ pháp trong Thư viện (đúng tên) */
@@ -28,12 +18,11 @@ export interface PlanDay {
   speak: number;
   /** ngày lẻ đọc, ngày chẵn viết; task = đề cụ thể */
   rw: { kind: 'read' | 'write'; task: string };
-  listen: 'ladder' | 'listen';
   test?: boolean;
 }
 
 const g = (n: number, week: number, title: string, gram: string[], speak: number, rw: PlanDay['rw'], test = false): PlanDay =>
-  ({ n, week, title, gram, speak, rw, listen: n % 2 ? 'ladder' : 'listen', test });
+  ({ n, week, title, gram, speak, rw, test });
 const R = (task = '1 bài đọc hiểu mức A2: đọc lướt lấy ý chính trước, rồi mới làm câu hỏi'): PlanDay['rw'] => ({ kind: 'read', task });
 const W = (task: string): PlanDay['rw'] => ({ kind: 'write', task });
 
@@ -64,23 +53,3 @@ export const MONTH1: PlanDay[] = [
   g(23, 4, 'Quá khứ tiếp diễn · quá khứ hoàn thành', ['Quá khứ tiếp diễn', 'Quá khứ hoàn thành'], 6, R()),
   g(24, 4, 'Kiểm tra tháng 1', ['Hiện tại hoàn thành', 'Câu bị động', 'Câu điều kiện loại 2'], 2, W('Viết 120 từ: giới thiệu bản thân, công việc và kế hoạch học tiếng Anh của bạn'), true),
 ];
-
-/** Việc cụ thể của từng khối trong ngày d → [mô tả, đường dẫn mở bài, nhãn nút][] */
-export function tasksOf(d: PlanDay): Record<string, { task: string; links: [path: string, label: string][] }> {
-  const sp = `/giao-tiep/de-cua-thay?de=${d.speak}`;
-  return {
-    vocab: { task: 'Học 10 từ mới (1 nhóm), mỗi từ đặt 1 câu của riêng bạn. Rồi ôn các từ đến hạn.', links: [['/tu-moi/hoc-tu', '📗 Học từ'], ['/on-tu', '🔁 Ôn từ']] },
-    gram: { task: d.n === 1 ? 'Mỗi bài: đọc lại công thức, làm phần luyện 20 câu. Dưới 16/20 thì học lại bài đó trước khi đi tiếp.' : 'Đọc bài: công thức → câu đúng / câu sai. Làm phần luyện 20 câu, cần đúng ≥ 16/20. Rồi tự đặt 3 câu về bạn.',
-      links: d.gram.map((x) => [`/ngu-phap/thu-vien?l=${encodeURIComponent(x)}`, '📐 ' + x]) },
-    listen: d.listen === 'ladder'
-      ? { task: 'Nghe theo cụm: nghe → nói lại từng cụm, lên thêm ít nhất 2 bậc. Chưa nghe rõ thì bấm 🐢 chậm.', links: [['/ky-nang/nghe-theo-cum', '🎧 Nghe theo cụm']] }
-      : { task: '1 bài nghe hiểu mức A2: nghe 2 lần KHÔNG nhìn chữ, trả lời câu hỏi, rồi mới mở lời thoại xem nghe sót chữ nào.', links: [['/ky-nang/nghe-hieu', '🎧 Nghe hiểu']] },
-    speak: { task: `Đề của thầy số ${d.speak}: đọc bài mẫu to 2 lần, rồi ghi âm tự trả lời 3 câu Part 1 (mỗi câu 2–3 câu). Nghe lại, ghi lỗi vào sổ.`, links: [[sp, `🗣️ Đề ${d.speak}`]] },
-    rw: d.rw.kind === 'read' ? { task: d.rw.task, links: [['/ky-nang/doc-hieu', '📖 Đọc hiểu'], ['/ky-nang/doc-bao', '📰 Đọc báo']] }
-      : { task: d.rw.task + '. Dùng ngữ pháp hôm nay. Nộp để máy chấm, sửa hết lỗi rồi chép lại bản đúng.', links: [['/viet/viet-bai', '✍️ Viết & chấm']] },
-    review: { task: d.test ? 'Ngày kiểm tra: làm lại phần luyện 20 câu của các bài trong tuần (không xem bài). Bài nào < 16/20 → tuần sau học lại.' : 'Ôn lại từ hôm nay + xem sổ lỗi sai, tự sửa lại 3 lỗi.', links: [['/ngu-phap/so-loi-sai', '📒 Sổ lỗi sai'], ['/on-tu', '🔁 Ôn từ']] },
-  };
-}
-
-/** Ngày học hiện tại = ngày đầu tiên chưa xong đủ 6 khối */
-export const planDone = (done: Record<string, number[]> | undefined, n: number) => (done?.[n] || []).length >= BLOCKS.length;

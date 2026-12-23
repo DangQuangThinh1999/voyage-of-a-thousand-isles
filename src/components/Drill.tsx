@@ -17,7 +17,8 @@ export const hasDrill = (name: string) => { const f = fileOf(name); return !!f &
 const okTyped = (it: DrillItem, v: string) => String(it.a).split('|').some((x) => norm(x) === norm(v));
 const TNAME = { mcq: '🔘 Chọn đáp án', type: '⌨️ Điền từ', fix: '🛠️ Sửa câu sai' };
 
-export function Drill({ name }: { name: string }) {
+/** onDone(số câu đúng ngay lần đầu, tổng) khi làm xong 1 lượt */
+export function Drill({ name, onDone }: { name: string; onDone?: (score: number, total: number) => void }) {
   const [items, setItems] = useState<DrillItem[] | null>(null);
   const [q, setQ] = useState<number[]>([]), [i, setI] = useState(0);
   const [pick, setPick] = useState<number | null>(null), [typed, setTyped] = useState(''), [checked, setChecked] = useState<boolean | null>(null);
@@ -56,7 +57,7 @@ export function Drill({ name }: { name: string }) {
     if (i + 1 >= q.length) {
       const P = app.P; P.drill = P.drill || {};
       const best = Math.max(score, P.drill[name] || 0); P.drill[name] = best;
-      addXP(5 + score);
+      addXP(5 + score); onDone?.(score, items ? items.length : 20);
     }
     setI(i + 1);
   };

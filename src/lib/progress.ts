@@ -26,6 +26,10 @@ export interface JournalEntry { id: number; d: string; u: string; t: string }
 export interface TestResult { best: number; passed: boolean; date?: string }
 /** wpd = số từ mới mỗi ngày */
 export interface Settings { rate: number; voice: string; goalMin: number; wpd: number; target: string; theme: 'dark' | 'light'; /** giọng AI chuẩn IELTS cho câu/cụm (mặc định bật) */ aiVoice?: boolean }
+/** 🎯 Lộ trình: 1 từ học trong ngày (lưu kèm nghĩa để ôn ở các ngày sau) */
+export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string }
+/** 🎯 Lộ trình: kết quả 1 ngày — step = số bước đã xong (6 = xong); v từ, g ngữ pháp, l nghe chép, t kiểm tra (%), s nói (điểm), w viết */
+export interface DayRes { step: number; words?: PlanWord[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
 export interface Progress {
   v: 1; xp: number; streak: number; lastDay: string;
   days: Record<string, Day>;
@@ -69,8 +73,9 @@ export interface Progress {
   mist?: { id: number; d: string; wrong: string; right: string; why: string; ok: number }[];
   /** các lần luyện nói / viết có chấm */
   /** 🎓 Học kèm 1-1 từ số 0: điểm từng buổi (best/first %, ngày qua, số lần làm) */
-  /** 🎯 Lộ trình 2 giờ/ngày: ngày học → các khối đã xong (chỉ số trong BLOCKS) */
+  /** 🎯 Lộ trình: ngày học đã xong → [0..5] (giữ để tương thích; chi tiết ở planR) */
   plan?: Record<string, number[]>;
+  planR?: Record<string, DayRes>;
   zero?: Record<string, { best: number; first: number; d: string; tries: number }>;
   coach?: { d: string; k: 'speak' | 'write'; band: number; words: number; err: number }[];
 }
@@ -207,6 +212,7 @@ export function mergeProgress(P: Progress, r: Progress | null | undefined): Prog
   m.t2 = (P.t2?.at || 0) >= (r.t2?.at || 0) ? P.t2 : r.t2;
   if (P.ladder || r.ladder) m.ladder = (P.ladder?.best || 0) >= (r.ladder?.best || 0) ? P.ladder : r.ladder;
   m.plan = { ...(r.plan || {}) }; for (const [k, v] of Object.entries(P.plan || {})) m.plan[k] = [...new Set([...(m.plan[k] || []), ...v])];
+  m.planR = { ...(older.planR || {}) }; for (const [k, v] of Object.entries(newer.planR || {})) { const o = m.planR[k]; m.planR[k] = !o || v.step >= o.step ? { ...o, ...v } : o; }
   m.zero = { ...(r.zero || {}) }; for (const [k, v] of Object.entries(P.zero || {})) { const o = m.zero[k]; m.zero[k] = !o ? v : { best: Math.max(v.best, o.best), first: o.first, d: [v.d, o.d].filter(Boolean).sort()[0] || '', tries: Math.max(v.tries, o.tries) }; }
   m.ld = { ...(r.ld || {}) }; for (const [k, v] of Object.entries(P.ld || {})) m.ld[k] = Math.max(v, m.ld[k] || 0);
   { const byId = new Map<number, NonNullable<Progress['mist']>[number]>(); for (const x of [...(older.mist || []), ...(newer.mist || [])]) { const o = byId.get(x.id); if (!o || x.ok >= o.ok) byId.set(x.id, x); } m.mist = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 300); }

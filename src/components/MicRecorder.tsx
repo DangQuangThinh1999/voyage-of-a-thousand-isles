@@ -67,7 +67,7 @@ export function ListenBack({ audio, text, maxMs, label = '▶️ Nghe lại gi�
 
 /** Đọc theo câu/từ mẫu: 🎤 máy chấm từng từ (+ cộng kỹ năng Nói) rồi nghe lại giọng mình.
  *  Máy tính: bản ghi có sẵn sau khi chấm. Điện thoại / trình duyệt không nhận giọng: nút ⏺ Ghi âm riêng. */
-export function SpeakCheck({ text, label = '🎤 Đọc cho máy chấm', silenceMs = 1500, maxMs = 8000, timed = false }: { text: string; label?: string; silenceMs?: number; maxMs?: number; /** hiện thời gian đọc (bài nói dài) */ timed?: boolean }) {
+export function SpeakCheck({ text, label = '🎤 Đọc cho máy chấm', silenceMs = 1500, maxMs = 8000, timed = false, onScore }: { text: string; label?: string; silenceMs?: number; maxMs?: number; /** điểm 0–1 sau mỗi lần đọc */ onScore?: (s: number) => void; /** hiện thời gian đọc (bài nói dài) */ timed?: boolean }) {
   const [busy, setBusy] = useState(false), [sec, setSec] = useState(0);
   const [r, setR] = useState<(SpeechScore & { audio: string | null }) | { err: string } | null>(null);
   useEffect(() => () => stopListening(), []);
@@ -78,7 +78,7 @@ export function SpeakCheck({ text, label = '🎤 Đọc cho máy chấm', silenc
     try {
       const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs, maxMs });
       setSec(Math.max(0, Math.round((Date.now() - t0 - silenceMs) / 1000)));
-      const s = scoreSpeech(text, h.alts); setR({ ...s, audio: h.audio });
+      const s = scoreSpeech(text, h.alts); setR({ ...s, audio: h.audio }); onScore?.(s.score);
       tallySkill(app.P, 'speak', s.score >= 0.8); if (s.score >= 0.8) addXP(1); else save();
     } catch (e) { setR({ err: micErr(e) }); }
     setBusy(false); micLive.reset();

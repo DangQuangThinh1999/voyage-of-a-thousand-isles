@@ -89,7 +89,7 @@ export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: 
       <form className="cz-q" onSubmit={(e) => { e.preventDefault(); if (!res && txt.trim()) check(); }}>
         <Blank it={it} done={!!res} gap={<input ref={input} className="cz-in" value={txt} onChange={(e) => setTxt(e.target.value)} size={Math.max(6, txt.length + 1)} placeholder="?" autoCapitalize="off" autoComplete="off" spellCheck={false} aria-label="Điền từ" />} />
       </form>
-      <div className="muted">{it.vi}</div>
+      {(hint || res) && <div className="muted">🇻🇳 {it.vi}</div>}
       {!res && <div className="row gap"><button className="btn" disabled={!txt.trim()} onClick={() => check()}>Kiểm tra</button><button className="btn ghost sm" onClick={() => setHint(true)}>💡 Gợi ý</button><button className="btn ghost sm" onClick={() => check(true)}>🤔 Mình không nhớ</button><button className="btn ghost sm" onClick={onRelearn}>📖 Học lại 10 từ</button></div>}
       {hint && !res && <span className="small muted"> {letters} ({it.form.length} chữ cái)</span>}
       {res && (

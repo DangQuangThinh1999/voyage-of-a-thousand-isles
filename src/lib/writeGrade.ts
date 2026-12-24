@@ -8,11 +8,16 @@ export interface WriteGrade { ai: Assess | null; rule: CoachResult | null }
 export const asGrade = (g?: WriteGrade | CoachResult | null): WriteGrade | null => !g ? null : 'ai' in g || 'rule' in g ? g as WriteGrade : { ai: null, rule: g as CoachResult };
 export const gradeBand = (g?: WriteGrade | null): number | undefined => { const x = asGrade(g); return x?.ai?.overall ?? x?.rule?.band; };
 
-export async function gradeWriting(task: string, text: string, minWords: number, chart?: unknown): Promise<WriteGrade> {
+/** Chỉ AI chấm (api/assess writing); lỗi / bận → null */
+export async function assessWriting(task: string, text: string, minWords: number, chart?: unknown): Promise<Assess | null> {
   try {
     const r = await aiFetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'writing', task, text, minWords, data: chart ? JSON.stringify(chart) : undefined }) });
     const d = await r.json();
-    if (!r.ok || d.error || !Array.isArray(d.bands) || typeof d.overall !== 'number') throw new Error('ai');
-    return { ai: d, rule: null };
-  } catch { return { ai: null, rule: await coachWriting(text, minWords) }; }
+    return r.ok && !d.error && Array.isArray(d.bands) && typeof d.overall === 'number' ? d : null;
+  } catch { return null; }
+}
+
+export async function gradeWriting(task: string, text: string, minWords: number, chart?: unknown): Promise<WriteGrade> {
+  const ai = await assessWriting(task, text, minWords, chart);
+  return ai ? { ai, rule: null } : { ai: null, rule: await coachWriting(text, minWords) };
 }

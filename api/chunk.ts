@@ -1,5 +1,6 @@
 // Vercel Function: POST /api/chunk — HỌC THEO CỤM (Gemini, gói miễn phí).
 // part "gen": đặt câu (~10 từ) hoặc đoạn ngắn (tối đa 20 từ) dùng các từ người học đang học, kèm bản dịch.
+// part "listen": đoạn nghe 3 câu kiểu IELTS, giấu câu đầu/cuối.
 // part "cloze": điền từ vào đoạn 2 câu kiểu IELTS (🎯 Lộ trình, bước Từ vựng).
 // part "grade": chấm bản dịch cả câu/đoạn của người học, sửa trọn vẹn, chỉ ra từng lỗi có giải thích.
 import { gemini, guard, json } from './_gemini.js';
@@ -51,6 +52,18 @@ Với MỖI từ mục tiêu, viết 1 ĐOẠN NGẮN ĐÚNG 2 CÂU tiếng Anh,
 const CLOZE_SCHEMA = { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
   w: { type: 'STRING' }, topic: { type: 'STRING' }, form: { type: 'STRING' }, en: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['w', 'topic', 'form', 'en', 'vi'] } } }, required: ['items'] };
 
+// part "listen": bước Nghe 🎯 Lộ trình — đoạn 3 câu kiểu IELTS Listening, giấu câu ĐẦU hoặc CUỐI để chép chính tả có ngữ cảnh
+const LISTEN_SYS = `Bạn là người soạn đề IELTS Listening (Cambridge, giọng Anh-Anh) cho người Việt trình độ A2–B1.
+Viết các đoạn nghe NGẮN, mỗi đoạn ĐÚNG 3 câu do 1 người nói, như trích từ bài thi IELTS Listening thật:
+- Bối cảnh xoay vòng các Part: Part 1 (đặt phòng, đăng ký khoá học, hỏi thông tin dịch vụ), Part 2 (hướng dẫn viên, giới thiệu cơ sở, thông báo), Part 3 (sinh viên bàn bài tập), Part 4 (bài giảng ngắn). Ghi vào ctx, ví dụ "Part 2 · A museum guide" (tiếng Anh, ngắn).
+- Văn NÓI tự nhiên như băng thật: có dạng rút gọn (I'm, it's, we'll, don't), có từ nối (so, but, actually, by the way), ĐÚNG NGỮ PHÁP 100%, chính tả Anh-Anh.
+- 3 câu liên kết chặt: câu kia phải cho đủ ngữ cảnh để đoán được ý câu bị giấu.
+- Câu bị giấu (gap = 0 là câu đầu, gap = 2 là câu cuối; xen kẽ giữa các đoạn) dài 6–14 từ, từ vựng dễ, có ít nhất một chỗ nối âm tự nhiên (phụ âm cuối + nguyên âm đầu: "look at it", "a lot of", "turn it off"). Không có số, tên riêng khó đánh vần.
+- Dùng tự nhiên cấu trúc ngữ pháp của buổi học và một vài từ của buổi học nếu hợp.
+- lines: đúng 3 câu, mỗi câu có dấu câu cuối. vi: bản dịch tiếng Việt tự nhiên, đủ dấu, của cả đoạn.`;
+const LISTEN_SCHEMA = { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+  ctx: { type: 'STRING' }, lines: { type: 'ARRAY', items: { type: 'STRING' } }, gap: { type: 'INTEGER' }, vi: { type: 'STRING' } }, required: ['ctx', 'lines', 'gap', 'vi'] } } }, required: ['items'] };
+
 export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req, 120); if (bad) return bad;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,6 +71,11 @@ export async function POST(req: Request): Promise<Response> {
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const cefr = s(b.cefr || 'A2', 4);
   const words = (Array.isArray(b.words) ? b.words : []).slice(0, 100).map((x: unknown) => s(x, 40));
+  if (b.part === 'listen') {
+    const n = Math.min(6, Math.max(1, Number(b.n) || 5));
+    const user = `Số đoạn: ${n}.\nNgữ pháp của buổi học: ${s(b.grammar, 120) || '(tuỳ)'}.\nTừ của buổi học: ${(Array.isArray(b.words) ? b.words : []).slice(0, 12).map((x: unknown) => s(x, 30)).join(', ') || '(tuỳ)'}.\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+    return gemini(LISTEN_SYS, user, LISTEN_SCHEMA, 0.5, true);
+  }
   if (b.part === 'cloze') {
     const list = (Array.isArray(b.items) ? b.items : []).slice(0, 12).map((x: { w?: string; vi?: string; ex?: string }) => `- ${s(x.w, 40)} (nghĩa: ${s(x.vi, 80)}; câu ví dụ KHÔNG được lặp: "${s(x.ex, 160)}")`);
     if (!list.length) return json({ error: 'bad_words' }, 400);

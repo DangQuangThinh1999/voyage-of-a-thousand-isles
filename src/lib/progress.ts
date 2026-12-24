@@ -31,7 +31,9 @@ export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi
 /** 🎯 Lộ trình: kết quả 1 ngày — step = số bước đã xong (6 = xong); v từ, g ngữ pháp, l nghe chép, t kiểm tra (%), s nói (điểm), w viết */
 /** câu điền từ (thầy AI soạn hoặc câu ví dụ) — form = dạng từ trong câu */
 export interface ClozeItem { w: string; form: string; en: string; vi: string; topic?: string; ai?: boolean }
-export interface DayRes { step: number; words?: PlanWord[]; cloze?: ClozeItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
+/** Đoạn nghe 3 câu kiểu IELTS, giấu câu lines[gap] (0 = đầu, 2 = cuối); ctx = bối cảnh (Part 2 · A museum guide) */
+export interface ListenItem { ctx: string; lines: string[]; gap: number; vi: string; ai?: boolean }
+export interface DayRes { step: number; words?: PlanWord[]; cloze?: ClozeItem[]; listen?: ListenItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
 export interface Progress {
   v: 1; xp: number; streak: number; lastDay: string;
   days: Record<string, Day>;

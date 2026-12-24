@@ -1487,3 +1487,7 @@ details.card > summary { cursor: pointer; }
 .cz-gap.on { color: var(--good); border-color: var(--good); }
 .cz-in { font: inherit; color: inherit; background: transparent; border: 0; outline: none; text-align: center; padding: 0; min-width: 4ch; }
 .cz-res { display: grid; gap: 6px; }
+
+.dl-pass { font-size: 1.08rem; line-height: 1.7; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.dl-ctxline { color: var(--text, #e5e7eb); }
+.dl-gapline { display: inline; font-weight: 700; color: var(--pri); }

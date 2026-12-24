@@ -1513,3 +1513,4 @@ details.card > summary { cursor: pointer; }
 .pb-play { width: 46px; height: 46px; border-radius: 50%; border: 3px solid transparent; font-size: 1.15rem; color: #fff; cursor: pointer;
   background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(135deg, #ff8a00, #e52e71, #9b2fff) border-box; }
 .pb-rate { border: 1px solid var(--line); background: none; color: inherit; font-size: .75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; cursor: pointer; }
+.dl-blank { color: var(--pri); font-weight: 800; letter-spacing: 1px; }

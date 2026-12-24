@@ -112,16 +112,34 @@ async function composeListen(day: PlanDay, R: DayRes): Promise<ListenItem[]> {
   let got: ListenItem[] = [];
   try {
     const r = await aiFetch('/api/chunk', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ part: 'listen', n: 5, grammar: day.gram.join(', '), words: (R.words || []).map((w) => w.w) }) });
+      body: JSON.stringify({ part: 'listen', n: 5, gapMin: day.n < 14 ? 8 : 6, grammar: day.gram.join(', '), words: (R.words || []).map((w) => w.w) }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(d.items)) got = d.items;
   } catch { /* AI bận → câu lẻ */ }
   const good = got.filter((it) => Array.isArray(it.lines) && it.lines.length === 3 && it.lines.every((l) => typeof l === 'string' && /[.!?]["']?$/.test(l.trim()))
-    && (it.gap === 0 || it.gap === 2) && !/\d/.test(it.lines[it.gap]) && ((n) => n >= 5 && n <= 16)(it.lines[it.gap].trim().split(/\s+/).length))
+    && (it.gap === 0 || it.gap === 2) && !/\d/.test(it.lines[it.gap]) && ((n) => n >= (day.n < 14 ? Math.min(8, gapWords(day.n) + 2) : 5) && n <= 16)(it.lines[it.gap].trim().split(/\s+/).length))
     .map((it) => ({ ctx: String(it.ctx || '').slice(0, 60), lines: it.lines.map((l) => l.trim()), gap: it.gap, vi: String(it.vi || ''), ai: true }));
   const g = day.gram.flatMap((x) => LESSONS[x]?.ok || []), ex = (R.words || []).map((w) => w.ex).filter((x) => x && x.split(' ').length <= 12);
   const solo = [...sample(g, 3), ...sample(ex, 1), ...sample(LINK_REAL, 1).map((x) => x.s)].map((x) => ({ ctx: '', lines: [x], gap: 0, vi: '' }));
   return [...good, ...solo].slice(0, 5);
+}
+
+/** Lộ trình nghe 14 ngày: số từ phải nghe điền tăng dần đều, ngày 14 trở đi chép CẢ CÂU */
+export const GAP_WORDS = [1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 6];
+export const gapWords = (n: number) => (n >= 14 ? 99 : GAP_WORDS[Math.max(0, n - 1)]);
+const FUNC = new Set(['a', 'an', 'the', 'i', 'you', 'he', 'she', 'it', 'we', 'they', 'is', 'am', 'are', 'was', 'to', 'of', 'and', 'in', 'on', 'at', 'for', 'my', 'your']);
+const clean = (w: string) => w.replace(/[^A-Za-z']/g, '').toLowerCase();
+/** Chọn k từ LIỀN NHAU trong câu để giấu: ưu tiên từ có nghĩa (không phải a/the/is…), tránh từ đầu câu; cố định theo câu */
+function hideSpan(target: string, k: number): [number, number] {
+  const T = target.split(/\s+/); if (k >= T.length) return [0, T.length];
+  let h = 0; for (const c of target) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  let best = -1e9, bi = 0;
+  for (let a = 0; a + k <= T.length; a++) {
+    const w = T.slice(a, a + k).map(clean);
+    const sc = w.filter((x) => x.length >= 3 && !FUNC.has(x) && !x.includes("'")).reduce((n, x) => n + 10 + Math.min(x.length, 8) * 0.5, 0) - (a === 0 ? 5 : 0) - (FUNC.has(w[0]) || FUNC.has(w[k - 1]) ? 3 : 0) + ((h + a * 7) % 10) / 10;
+    if (sc > best) { best = sc; bi = a; }
+  }
+  return [bi, bi + k];
 }
 
 function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: number) => void }) {
@@ -131,37 +149,43 @@ function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: num
   if (!items) return <LoadBar label="🎧 Thầy đang soạn 5 đoạn nghe kiểu IELTS cho bạn…" est={12} />;
   const it = items[i];
   if (!it) return <Next onClick={() => onDone(0)}>Tiếp →</Next>;
-  const target = it.lines[it.gap], all = it.lines.join(' ');
+  const target = it.lines[it.gap], all = it.lines.join(' '), T = target.split(/\s+/);
+  const k = gapWords(day.n), [a, b] = hideSpan(target, k), whole = b - a >= T.length, nw = b - a;
   const check = () => {
-    const have = norm(txt).split(' '), T = target.split(/\s+/), hit = T.map((t) => { const n = norm(t); return !n || n.split(' ').every((x) => have.includes(x)); }); // I'm = i am
-    setRes(hit); setScores([...scores, pct(hit.filter(Boolean).length, T.length)]);
+    const have = norm(txt).split(' '), hit = T.slice(a, b).map((t) => { const n = norm(t); return !n || n.split(' ').every((x) => have.includes(x)); }); // I'm = i am
+    setRes(hit); setScores([...scores, pct(hit.filter(Boolean).length, nw)]);
   };
-  const next = () => { if (i + 1 < items.length) { setI(i + 1); setTxt(''); setRes(null); } else onDone(Math.round(scores.reduce((a, x) => a + x, 0) / scores.length)); };
+  const next = () => { if (i + 1 < items.length) { setI(i + 1); setTxt(''); setRes(null); } else onDone(Math.round(scores.reduce((x, y) => x + y, 0) / scores.length)); };
   const multi = it.lines.length > 1;
+  // câu cần nghe: chữ thường + chỗ trống (chưa chấm) / chữ xanh-đỏ (đã chấm)
+  const gapLine = whole && !res ? <>✍️ ______________ (cả câu){' '}</>
+    : <>{T.map((t, q) => q < a || q >= b ? <span key={q}>{t} </span>
+      : res ? <span key={q} className={res[q - a] ? 'okc' : 'badc'} style={{ fontWeight: 800, textDecoration: res[q - a] ? undefined : 'underline' }}>{t} </span>
+      : <span key={q} className="dl-blank">{'_'.repeat(Math.max(4, Math.min(8, t.length)))}{' '}</span>)}</>;
   return (
     <>
-      <Teacher>{multi ? <>Như băng <b>IELTS Listening</b>: giọng Anh-Anh, tốc độ thật, có nối âm. Đọc câu gợi ý để <b>đoán ngữ cảnh</b>, bấm 🔊 nghe cả đoạn rồi <b>gõ lại câu bị giấu</b> ✍️. Nghe tối đa 3 lần; khó quá mới bấm 🐢.</>
-        : <>Giọng Anh-Anh, <b>tốc độ thật như băng IELTS</b>, có nối âm. Nghe rồi <b>gõ lại đúng những gì nghe được</b>. Nghe tối đa 3 lần; nghe mãi không ra mới bấm 🐢.</>} Đoạn {i + 1}/{items.length}.</Teacher>
+      <Teacher>
+        {multi ? <>Như băng <b>IELTS Listening</b>: giọng Anh-Anh, tốc độ thật, có nối âm. Đọc câu gợi ý để <b>đoán ngữ cảnh</b>, bấm 🔊 nghe cả đoạn. </>
+          : <>Giọng Anh-Anh, <b>tốc độ thật như băng IELTS</b>, có nối âm. </>}
+        Hôm nay (ngày {day.n}) nghe và điền <b>{whole ? 'CẢ CÂU' : `${nw} từ còn thiếu`}</b> ✍️. Nghe tối đa 3 lần; khó quá mới bấm 🐢. Đoạn {i + 1}/{items.length}.
+        <div className="small muted">Lộ trình nghe: ngày 1–3 điền 1 từ → tăng dần mỗi 2–3 ngày → ngày 14 chép cả câu.</div>
+      </Teacher>
       {it.ctx && <div className="small muted">🎧 {it.ctx}</div>}
-      {multi && (
-        <div className="dl-pass">
-          {it.lines.map((l, j) => j === it.gap
-            ? <span key={j} className="dl-gapline">{res ? target.split(/\s+/).map((t, k) => <span key={k} className={res[k] ? 'okc' : 'badc'} style={{ marginRight: 5, textDecoration: res[k] ? undefined : 'underline' }}>{t}</span>) : '✍️ ______________ (câu cần chép)'}{' '}</span>
-            : <span key={j} className="dl-ctxline">{l} </span>)}
-        </div>
-      )}
+      <div className="dl-pass">
+        {it.lines.map((l, j) => j === it.gap ? <span key={j} className="dl-gapline">{gapLine}</span> : <span key={j} className="dl-ctxline">{l} </span>)}
+      </div>
       <div className="row gap" style={{ justifyContent: 'center' }}>
         <AudioButton text={all} className="btn" label={multi ? '🔊 Nghe cả đoạn' : '🔊 Nghe'} />
-        {multi && <AudioButton text={target} className="btn ghost" label="🔁 Câu cần chép" />}
+        {multi && <AudioButton text={target} className="btn ghost" label="🔁 Câu cần nghe" />}
         <AudioButton text={target} slow className="btn ghost" label="🐢 Chậm" />
       </div>
-      <textarea className="dl-input" rows={2} value={txt} disabled={!!res} placeholder={multi ? 'Gõ câu bị giấu ✍️…' : 'Gõ câu bạn nghe được…'} onChange={(e) => setTxt(e.target.value)} />
+      <textarea className="dl-input" rows={whole ? 2 : 1} value={txt} disabled={!!res} placeholder={whole ? 'Gõ cả câu bạn nghe được ✍️…' : `Gõ ${nw} từ còn thiếu ✍️…`} onChange={(e) => setTxt(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!res && txt.trim()) check(); } }} />
       {res ? (
         <div className="dl-check">
-          {!multi && <div>{target.split(/\s+/).map((t, j) => <span key={j} className={res[j] ? 'okc' : 'badc'} style={{ marginRight: 6, textDecoration: res[j] ? undefined : 'underline' }}>{t}</span>)}</div>}
           <Ipa text={target} className="ipa small" />
           {it.vi && <div className="small muted">🇻🇳 {it.vi}</div>}
-          <div className="small muted">Đúng {scores[scores.length - 1]}% · chữ gạch chân là chữ bạn nghe sót: bấm 🔁 nghe lại đúng chỗ đó.</div>
+          <div className="small muted">Đúng {scores[scores.length - 1]}% · chữ đỏ gạch chân là chữ bạn nghe sót: bấm 🔁 nghe lại đúng chỗ đó.</div>
           <div className="dl-why"><b>Vì sao khó nghe?</b> Người bản xứ nói các từ dính vào nhau (‿), từ nhỏ đọc rất nhẹ, có âm bị nuốt. Xem phân tích dưới rồi nghe lại:</div>
           <SpeechAnalysis key={target} text={target} compact />
           <Next onClick={next}>{i + 1 < items.length ? 'Đoạn tiếp →' : 'Sang Nói →'}</Next>

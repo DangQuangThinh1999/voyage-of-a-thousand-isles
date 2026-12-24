@@ -15,8 +15,8 @@ let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 export const canResume = () => !!cur && (long || isLongMode());
 export const isHeld = () => held;
 /** Pause: đang phát thì dừng giữ chỗ; đang chuyển đoạn (chưa có âm thanh) thì đoạn sau mở ra ở trạng thái dừng */
-export function pauseAI() { held = true; if (cur && !cur.paused) cur.pause(); }
-export function resumeAI() { if (!held) return; held = false; if (cur) cur.play().catch(() => {}); }
+export function pauseAI() { held = true; if (cur && !cur.paused) cur.pause(); pEmit({ paused: true }); }
+export function resumeAI() { if (!held) return; held = false; if (cur) cur.play().catch(() => {}); pEmit({ paused: false }); }
 onStopSpeaking(() => { seq++; held = false; if (cur) { const a = cur; cur = null; a.pause(); a.dispatchEvent(new Event('ended')); } });
 
 /** Đang chờ tải giọng AI (chưa có trong máy) → nút nghe hiện "⏳ Đang tải giọng…" và khoá */
@@ -92,13 +92,32 @@ async function server(key: string, lines: Line[], accent: string, my: number, wa
   } catch { failed.set(key, Date.now()); return null; }
 }
 
+// ---- Thanh tua (PlayerBar): bài đang phát dài → kéo / lùi 5s / tới 5s để nghe lại đúng chỗ chưa nghe được ----
+export interface PlayerState { on: boolean; t: number; dur: number; paused: boolean; marks: number[]; rate: number }
+let pst: PlayerState = { on: false, t: 0, dur: 0, paused: false, marks: [], rate: 1 };
+let marks: number[] = []; // giây bắt đầu từng CÂU trong file đang phát (để ⏮ / ⏭ nhảy câu)
+const pSubs = new Set<(s: PlayerState) => void>();
+const pEmit = (x: Partial<PlayerState>) => { pst = { ...pst, ...x }; pSubs.forEach((f) => f(pst)); };
+export function onPlayer(cb: (s: PlayerState) => void) { pSubs.add(cb); cb(pst); return () => { pSubs.delete(cb); }; }
+/** Tua tới giây t của file đang phát (giữ nguyên đang phát / đang dừng) */
+export function seekAI(t: number) { if (!cur || !isFinite(cur.duration)) return; cur.currentTime = Math.max(0, Math.min(cur.duration - 0.05, t)); pEmit({ t: cur.currentTime }); }
+export const skipAI = (d: number) => { if (cur) seekAI(cur.currentTime + d); };
+/** ⏮ về đầu câu đang nghe (đã nghe > 1.2s thì về đầu câu này, không thì câu trước) · ⏭ sang câu sau */
+export function prevLineAI() { if (!cur) return; const t = cur.currentTime; const m = [...marks].reverse().find((x) => x < t - 1.2); seekAI(m ?? 0); }
+export function nextLineAI() { if (!cur) return; const m = marks.find((x) => x > cur!.currentTime + 0.2); if (m !== undefined) seekAI(m); }
+export function setRateAI(r: number) { if (cur) cur.playbackRate = r; pEmit({ rate: r }); }
+export function togglePlayAI() { if (!cur) return; if (held || cur.paused) { held = true; resumeAI(); } else pauseAI(); pEmit({ paused: held }); }
+onStopSpeaking(() => pEmit({ on: false, paused: false }));
+
 /** Phát 1 file; trả true khi phát hết (hoặc bị bấm dừng), false nếu lỗi */
 function playBlob(blob: Blob, rate: number, onReady?: () => void, at = 0, onTime?: (t: number) => void): Promise<boolean> {
   const url = URL.createObjectURL(blob), a = new Audio(url); cur = a; a.playbackRate = rate;
   if (at > 0) a.currentTime = at;
-  if (onTime) a.ontimeupdate = () => onTime(a.currentTime);
+  const bar = () => { if (cur === a && isFinite(a.duration)) pEmit({ on: a.duration > 8, t: a.currentTime, dur: a.duration, paused: held || a.paused, marks, rate: a.playbackRate }); };
+  a.onloadedmetadata = bar; a.onplay = bar;
+  a.ontimeupdate = () => { onTime?.(a.currentTime); bar(); };
   return new Promise((res) => {
-    const end = (ok: boolean) => { URL.revokeObjectURL(url); if (cur === a) cur = null; res(ok); };
+    const end = (ok: boolean) => { URL.revokeObjectURL(url); if (cur === a) { cur = null; pEmit({ on: false }); } res(ok); };
     a.onended = () => end(true); a.onerror = () => end(false); a.onpause = () => { if (!a.ended && !held) end(true); };
     if (held) return; // đang Pause từ trước → chờ bấm Play (resumeAI)
     a.play().then(() => onReady?.()).catch(() => end(false));
@@ -157,6 +176,8 @@ async function speakScriptAI0(lines: Line[], accent = '', onReady?: () => void, 
     const k0 = i === startPart ? Math.max(0, (o.from || 0) - first[i]) : 0;
     let lastL = -1; const onTime = o.onLine && starts.length ? (t: number) => { let L = 0; while (L + 1 < starts.length && starts[L + 1] <= t + 0.05) L++; if (L !== lastL) { lastL = L; o.onLine!(first[i] + L); } } : undefined;
     if (o.onLine) { lastL = k0; o.onLine(first[i] + k0); }
+    // mốc đầu từng CÂU (cả câu trong cùng 1 lượt thoại) cho nút ⏮ ⏭ của thanh tua
+    marks = []; if (T) { let w = 0; for (const l of parts[i]) for (const sen of l.text.match(/[^.!?]+[.!?]*/g) || [l.text]) { const at = T[w]?.[0]; if (at !== undefined && sen.trim()) marks.push(at); w += spokenCount(sen); } }
     const ok = await playBlob(blob, rate, i === 0 ? onReady : undefined, k0 && starts[k0] ? Math.max(0, starts[k0] - 0.1) : 0, onTime);
     if (my !== seq) return true;
     if (!ok && i === 0) return false;

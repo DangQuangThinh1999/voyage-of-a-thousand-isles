@@ -5,7 +5,7 @@ import { canResume, isHeld, isVoiceLoading, onVoiceLoading, pauseAI, resumeAI } 
 
 const PLAY_RE = /^\s*(🔊|▶|🐢|🔁\s*Nghe|🔎\s*Nghe|🤖\s*Giọng|🎧\s*Nghe|Nghe\b)/u;
 // Bỏ qua nút điều hướng (tab, thanh chọn, menu thả xuống, đóng/dừng)
-const NAV = 'nav, .pills, .dd, [role="tab"], [data-act="tab"], .crumbs';
+const NAV = 'nav, .pills, .dd, [role="tab"], [data-act="tab"], .crumbs, .plbar'; // .plbar = thanh tua (components/PlayerBar)
 const isPlayBtn = (b: Element) => !b.closest(NAV) && (b.matches('[data-act="say"], .play') || PLAY_RE.test(b.textContent || '')) && !/⏹|Dừng/.test(b.textContent || '');
 let src: HTMLButtonElement | null = null, lastClick: { b: HTMLButtonElement; t: number } | null = null;
 const locked = new Set<HTMLButtonElement>();

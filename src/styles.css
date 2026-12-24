@@ -1494,3 +1494,22 @@ details.card > summary { cursor: pointer; }
 .ac { display: grid; gap: 8px; margin-top: 6px; }
 .ac-fb { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); }
 .ac-better { display: grid; gap: 4px; border-left: 3px solid var(--good); padding-left: 10px; }
+.plbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 6; width: min(720px, calc(100% - 12px));
+  display: grid; gap: 4px; padding: 8px 14px 6px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0,0,0,.4); }
+.pb-top { display: flex; align-items: center; gap: 10px; }
+.pb-time { font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 34px; text-align: center; }
+.pb-track { position: relative; flex: 1; display: flex; align-items: center; }
+.pb-range { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 4px; margin: 0; cursor: pointer;
+  background: linear-gradient(to right, var(--pri) var(--p), rgba(255,255,255,.18) var(--p)); }
+.pb-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #ff5a1f; border: 2px solid #fff; box-shadow: 0 0 0 3px rgba(255,90,31,.25); }
+.pb-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #ff5a1f; border: 2px solid #fff; }
+.pb-mark { position: absolute; top: 50%; width: 2px; height: 10px; margin-top: -5px; background: rgba(255,255,255,.35); pointer-events: none; }
+.pb-ctl { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.pb-btn { border: 0; background: none; color: inherit; font-size: 1.05rem; padding: 4px 6px; border-radius: 8px; display: inline-flex; align-items: center; gap: 1px; cursor: pointer; }
+.pb-btn:hover:not(:disabled) { background: rgba(255,255,255,.08); }
+.pb-btn:disabled { opacity: .35; }
+.pb-btn small { font-size: .62rem; font-weight: 700; }
+.pb-ic { font-size: 1.25rem; line-height: 1; }
+.pb-play { width: 46px; height: 46px; border-radius: 50%; border: 3px solid transparent; font-size: 1.15rem; color: #fff; cursor: pointer;
+  background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(135deg, #ff8a00, #e52e71, #9b2fff) border-box; }
+.pb-rate { border: 1px solid var(--line); background: none; color: inherit; font-size: .75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; cursor: pointer; }

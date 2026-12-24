@@ -1,4 +1,4 @@
-import { aiFetch } from '../lib/ai';
+import { askExaminer, isEcho, type Talk } from '../lib/examiner';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { LoadBar } from '../components/Progress';
 const IeltsTest = lazy(() => import('./IeltsTest'));
@@ -52,21 +52,6 @@ function Phrases() {
 }
 
 type Part = '1' | '2' | '3';
-interface Talk { echo: boolean; reply: string; feedback_vi: string; better: string; better_vi: string; errors: { wrong: string; right: string; why: string }[] }
-/** Người học chỉ đọc lại câu hỏi? (≥70% từ của câu trả lời nằm trong câu hỏi) */
-function isEcho(q: string, a: string) {
-  const w = (s: string) => s.toLowerCase().replace(/what's/g, 'what is').replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean);
-  const Q = new Set(w(q)), A = w(a);
-  return A.length > 0 && A.filter((x) => Q.has(x)).length / A.length >= 0.7;
-}
-/** Hỏi giám khảo AI (Gemini). Không có mạng / chưa cài khóa → null */
-async function askExaminer(question: string, answer: string, cefr: string, part: string): Promise<Talk | null> {
-  if (!answer.trim()) return null;
-  try {
-    const r = await aiFetch('/api/talk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, answer, cefr, part }) });
-    const d = await r.json(); return r.ok && d.reply ? d : null;
-  } catch { return null; }
-}
 function questionsFor(part: Part, lv: number): { q: string; vi: string; points?: string[] }[] {
   if (lv === 0) return part === '1' ? BASIC_PART1.map(([q, vi]) => ({ q, vi })) : questionsFor(part, 1);
   const L = LEVELS[lv - 1];

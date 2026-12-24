@@ -1491,3 +1491,6 @@ details.card > summary { cursor: pointer; }
 .dl-pass { font-size: 1.08rem; line-height: 1.7; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); }
 .dl-ctxline { color: var(--text, #e5e7eb); }
 .dl-gapline { display: inline; font-weight: 700; color: var(--pri); }
+.ac { display: grid; gap: 8px; margin-top: 6px; }
+.ac-fb { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.ac-better { display: grid; gap: 4px; border-left: 3px solid var(--good); padding-left: 10px; }

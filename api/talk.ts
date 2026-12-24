@@ -24,10 +24,12 @@ const SCHEMA = {
 
 export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req); if (bad) return bad;
-  let b: { question?: string; answer?: string; cefr?: string; part?: string };
+  let b: { question?: string; answer?: string; cefr?: string; part?: string; sample?: boolean };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const q = String(b.question || '').slice(0, 400), a = String(b.answer || '').slice(0, 2000);
-  if (!q || !a.trim()) return json({ error: 'empty' }, 400);
-  const user = `Trình độ: ${String(b.cefr || 'A2').slice(0, 4)}. IELTS Speaking Part ${String(b.part || '1').slice(0, 1)}.\nCâu hỏi: "${q}"\nNgười học trả lời (máy nghe được): "${a}"`;
+  if (!q || (!a.trim() && !b.sample)) return json({ error: 'empty' }, 400);
+  const head = `Trình độ: ${String(b.cefr || 'A2').slice(0, 4)}. IELTS Speaking Part ${String(b.part || '1').slice(0, 1)}.\nCâu hỏi: "${q}"\n`;
+  // sample: người học chưa trả lời, cần CÂU TRẢ LỜI MẪU (echo false, errors rỗng, better = câu mẫu 2–3 câu đúng trình độ, feedback_vi = cách trả lời: ý chính → lý do → ví dụ)
+  const user = !a.trim() ? head + 'Người học CHƯA trả lời, xin câu trả lời mẫu: echo false, errors rỗng, better = câu trả lời mẫu 2–3 câu tự nhiên đúng trình độ, feedback_vi = gợi ý cách trả lời (ý chính → lý do → ví dụ), reply = lời giám khảo ngắn.' : head + `Người học trả lời (máy nghe được): "${a}"`;
   return gemini(SYSTEM, user, SCHEMA, 0.5, true);
 }

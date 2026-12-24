@@ -166,13 +166,13 @@ export function AssessView({ r, writing = false }: { r: Assess; writing?: boolea
           ))}</div>
         )}
       </Section>
-      <Section>
+      {(!writing || r.upgrade_vocab.length > 0) && <Section>
         <h3 className="m-0">📗 Từ vựng</h3>
         {!writing && <div className="small mt-1">✅ Đã dùng: {r.used_vocab.length ? r.used_vocab.join(', ') : <span className="muted">chưa dùng từ gợi ý nào</span>}</div>}
         {!writing && r.missed_vocab.length > 0 && <div className="small mt-1">⬜ Chưa dùng: {r.missed_vocab.join(', ')}</div>}
         {r.upgrade_vocab.length > 0 && <><b className="small block mt-3">🚀 Nâng cấp từ vựng</b><div className="vgrid">{r.upgrade_vocab.map((v) => (
           <div key={v.w} className="vchip"><span className="small muted">thay cho “{v.replaces}”</span><b>{v.w}</b> <AudioButton text={v.w} className="icon xs" /><span className="muted small">{v.ipa}</span><span className="small">{v.vi}</span><span className="small">“{v.example}”</span></div>))}</div></>}
-      </Section>
+      </Section>}
       <Section>
         <div className="pills"><button className={show === 'fix' ? 'on' : ''} onClick={() => setShow('fix')}>✅ Bài đã sửa</button><button className={show === 'model' ? 'on' : ''} onClick={() => setShow('model')}>⭐ Bài mẫu nâng cấp</button></div>
         <div className="model-text" style={writing ? { whiteSpace: 'pre-wrap' } : undefined}>{show === 'fix' ? r.corrected : r.model} <AudioButton text={show === 'fix' ? r.corrected : r.model} className="icon xs" /></div>

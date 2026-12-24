@@ -17,13 +17,16 @@ import { markKnown, seenWord } from '../lib/srs';
 import { emit, save, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { LessonBody } from './GrammarNotes';
-import { RecordBack, SpeakCheck } from './MicRecorder';
+import { SpeakCheck } from './MicRecorder';
 import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
 import { ClozeQuiz } from './ClozeQuiz';
+import { AnswerCoach } from './AnswerCoach';
+import { AssessView } from './TopicTalk';
+import { gradeWriting, type WriteGrade } from '../lib/writeGrade';
 import { aiFetch } from '../lib/ai';
 import { Ipa } from './Ipa';
-import { Bar } from './ui';
+import { Bar, CoachReport } from './ui';
 import { LoadBar } from './Progress';
 
 export const STEPS = [
@@ -180,9 +183,9 @@ function SpeakStep({ day, onDone }: { day: PlanDay; onDone: (s?: number) => void
       {shadow.map((s) => (
         <div key={s} className="dl-say"><div><AudioButton text={s} className="icon" /> <b>{s}</b><Ipa text={s} className="ipa small" /></div><SpeakCheck text={s} onScore={(x) => setSc((o) => ({ ...o, [s]: Math.max(o[s] || 0, x) }))} /></div>
       ))}
-      <Teacher><b>Phần 2 · Trả lời như thi IELTS</b> ({topic?.title}): mỗi câu nói 2–3 câu, dùng ngữ pháp hôm nay. Ghi âm rồi nghe lại.</Teacher>
+      <Teacher><b>Phần 2 · Trả lời như thi IELTS</b> ({topic?.title}): mỗi câu nói 2–3 câu, dùng ngữ pháp hôm nay. Bấm 🎤 trả lời, thầy sẽ <b>sửa lỗi và đưa câu trả lời tốt hơn</b> để bạn đọc theo. Bí ý thì bấm 💡 xem câu mẫu.</Teacher>
       {qs.map((q) => (
-        <div key={q} className="dl-say"><div><AudioButton text={q} className="icon" /> <b>{q}</b><Ipa text={q} className="ipa small" /></div><RecordBack maxMs={30000} label="⏺ Ghi âm câu trả lời" /></div>
+        <div key={q} className="dl-say"><div><AudioButton text={q} className="icon" /> <b>{q}</b><Ipa text={q} className="ipa small" /></div><AnswerCoach q={q} /></div>
       ))}
       <Next onClick={() => onDone(vals.length ? Math.round((vals.reduce((a, x) => a + x, 0) / vals.length) * 100) : undefined)}>Sang Viết →</Next>
     </>
@@ -193,20 +196,29 @@ function SpeakStep({ day, onDone }: { day: PlanDay; onDone: (s?: number) => void
 function WriteStep({ day, onDone }: { day: PlanDay; onDone: (w: { n: number; e: number }) => void }) {
   const task = day.rw.kind === 'write' ? day.rw.task : `Viết 5 câu về chính bạn, dùng: ${day.gram.join(', ')}`;
   const need = day.rw.kind === 'write' ? +(task.match(/(\d+) từ/)?.[1] || 60) : 30;
-  const [txt, setTxt] = useState(''), [iss, setIss] = useState<GrammarIssue[] | null>(null), [busy, setBusy] = useState(false), [off, setOff] = useState(false);
+  const [txt, setTxt] = useState(''), [iss, setIss] = useState<GrammarIssue[] | null>(null), [busy, setBusy] = useState(false), [off, setOff] = useState(false), [ai, setAi] = useState<WriteGrade | null>(null);
   const n = txt.trim() ? txt.trim().split(/\s+/).length : 0;
-  const grade = async () => { setBusy(true); setOff(false); try { setIss(await checkGrammar(txt)); } catch { setOff(true); } setBusy(false); };
+  const grade = async () => {
+    setBusy(true); setOff(false); setAi(null);
+    // máy soát lỗi (LanguageTool) + thầy AI chấm & viết bài đã sửa / bài mẫu (api/assess); AI bận → máy chấm cơ bản
+    const [lt, g] = await Promise.all([checkGrammar(txt).catch(() => null), gradeWriting(task, txt, need)]);
+    if (lt) setIss(lt); else if (g.ai) setIss([]); else setOff(true);
+    setAi(g); setBusy(false);
+  };
+  const errs = ai?.ai ? ai.ai.errors.length : iss?.length ?? 0;
   return (
     <>
       <Teacher>Đề: <b>{task}</b>. Viết câu ngắn, đúng ngữ pháp là được; không cần từ khó. Khoảng {need} từ.</Teacher>
-      <textarea className="dl-input" rows={7} value={txt} onChange={(e) => { setTxt(e.target.value); setIss(null); }} placeholder="Viết ở đây…" />
-      <div className="row between small"><span className={n >= need ? 'okc' : 'muted'}>{n}/{need} từ</span>{iss && <b className={iss.length ? 'badc' : 'okc'}>{iss.length ? `${iss.length} lỗi cần sửa` : '✅ Không thấy lỗi'}</b>}</div>
-      {iss && iss.length > 0 && <ul className="dl-iss">{iss.map((x, j) => <li key={j}><s className="badc">{x.bad}</s> → <b className="okc">{x.fix[0] || '?'}</b> <span className="muted small">{x.msg}</span></li>)}</ul>}
-      {iss && iss.length > 0 && <p className="small muted">Sửa trực tiếp trong ô rồi bấm chấm lại. Chép lại bản đúng vào vở sẽ nhớ lâu hơn.</p>}
+      <textarea className="dl-input" rows={7} value={txt} onChange={(e) => { setTxt(e.target.value); setIss(null); setAi(null); }} placeholder="Viết ở đây…" />
+      <div className="row between small"><span className={n >= need ? 'okc' : 'muted'}>{n}/{need} từ</span>{iss && <b className={errs ? 'badc' : 'okc'}>{errs ? `${errs} lỗi cần sửa` : '✅ Không thấy lỗi'}</b>}</div>
+      {iss && iss.length > 0 && !ai?.ai && <ul className="dl-iss">{iss.map((x, j) => <li key={j}><s className="badc">{x.bad}</s> → <b className="okc">{x.fix[0] || '?'}</b> <span className="muted small">{x.msg}</span></li>)}</ul>}
+      {ai?.ai && <><p className="small muted">🧑‍🏫 Thầy đã chấm: xem từng lỗi, rồi đọc <b>✅ Bài đã sửa</b> và <b>⭐ Bài mẫu nâng cấp</b> bên dưới (bấm 🔊 nghe). Chép lại bài mẫu vào vở.</p><AssessView r={ai.ai} writing /></>}
+      {ai && !ai.ai && ai.rule && <><p className="note small">Thầy AI đang bận nên máy chấm cơ bản. Bấm chấm lại sau ít phút để có bài đã sửa và bài mẫu.</p><CoachReport r={ai.rule} title="Nhận xét" /></>}
+      {iss && errs > 0 && <p className="small muted">Sửa trực tiếp trong ô rồi bấm chấm lại. Chép lại bản đúng vào vở sẽ nhớ lâu hơn.</p>}
       {off && <p className="note small">⚠️ Chưa chấm được (mạng chậm hoặc máy chấm bận). Bấm chấm lại, hoặc tự đọc lại từng câu: có chủ ngữ chưa? động từ đúng thì chưa? he/she thêm -s chưa?</p>}
       {off && <button className="btn ghost sm" onClick={() => onDone({ n, e: -1 })}>Bỏ qua chấm, sang bước sau</button>}
       {!iss ? <Next disabled={n < Math.min(need, 15) || busy} onClick={grade}>{busy ? 'Đang chấm…' : '📝 Chấm bài'}</Next>
-        : <Next onClick={() => onDone({ n, e: iss.length })}>Sang Kiểm tra →</Next>}
+        : <Next onClick={() => onDone({ n, e: errs })}>Sang Kiểm tra →</Next>}
     </>
   );
 }

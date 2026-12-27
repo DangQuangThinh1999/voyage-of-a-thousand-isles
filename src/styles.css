@@ -1574,3 +1574,7 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .ac-bnum { font-size: 1.6rem; font-weight: 900; color: var(--pri); min-width: 52px; text-align: center; }
 .sp-frame { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(139,92,246,.08); border: 1px solid rgba(139,92,246,.3); font-size: .9rem; }
 .sp-words { display: flex; flex-wrap: wrap; gap: 6px; }
+/* 🔒 Màn hình khoá (components/LockGate) */
+.lock-gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.lock-card { max-width: 420px; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.lock-logo { border-radius: 22px; box-shadow: 0 0 40px #2563eb88; }

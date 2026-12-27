@@ -1,9 +1,24 @@
 // Vercel Function: /api/admin — GET: lượt AI hôm nay của người đang đăng nhập (+ danh sách người học nếu là admin).
 // POST (chỉ admin): { action: 'limit', uid, limit } đổi hạn mức một người; { action: 'unlock', uid, unlock } mở/khoá các mốc 7.5+ cho người đó; { action: 'remove', uid } xoá người khỏi danh sách.
+import { createHmac } from 'node:crypto';
 import { json } from './_gemini.js';
 import { db, IDLE_DAYS, quotaReason, LIMIT, MAX_USERS, members, ptDay, quotaOn, TOTAL_FREE, usage, who } from './_quota.js';
 
+/** chìa khoá giải mã nội dung bài học (cùng công thức với tools/vaultPlugin.ts lúc build) */
+const contentKey = () => { const s = process.env.CONTENT_SECRET || process.env.GEMINI_API_KEY || ''; return s ? createHmac('sha256', s).update('ht-content-v1').digest('base64') : ''; };
+const ckHits = new Map<string, { n: number; t: number }>();
+
 export async function GET(req: Request): Promise<Response> {
+  // ?ck → cấp chìa khoá mở bài học, CHỈ cho người đã đăng nhập Google (vé Firebase hợp lệ); giới hạn 30 lần/giờ/IP
+  if (new URL(req.url).searchParams.has('ck')) {
+    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown', now = Date.now(), h = ckHits.get(ip);
+    if (!h || now - h.t > 3600_000) ckHits.set(ip, { n: 1, t: now }); else if (++h.n > 30) return json({ error: 'rate_limited' }, 429);
+    const u = quotaOn() ? await who(req) : null;
+    if (!u) return json({ error: 'login_required' }, 401);
+    const k = contentKey();
+    if (!k) return json({ error: 'not_configured' }, 503);
+    return new Response(JSON.stringify({ k }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store, private' } });
+  }
   if (!quotaOn()) return json({ enabled: false, reason: quotaReason, adminEmailSet: !!process.env.ADMIN_EMAIL });
   const u = await who(req);
   if (!u) return json({ enabled: true, login: false, adminEmailSet: !!process.env.ADMIN_EMAIL });

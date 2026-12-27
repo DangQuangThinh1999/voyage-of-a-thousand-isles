@@ -20,6 +20,7 @@ import { SpeakCheck } from './MicRecorder';
 import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
 import { ClozeQuiz } from './ClozeQuiz';
+import { hasMiss, ReviewMistakes } from './ReviewMistakes';
 import { AnswerCoach } from './AnswerCoach';
 import { AssessView, type Assess } from './TopicTalk';
 import { assessWriting } from '../lib/writeGrade';
@@ -56,7 +57,8 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
   if (!words.length) return <><Teacher>Bạn đã học hết kho từ hiện có. Sang bước tiếp nhé.</Teacher><Next onClick={() => onDone(100)}>Tiếp →</Next></>;
-  const finish = (right: number) => { // right = % đúng ngay lần đầu
+  const finish = (right: number, missed: string[] = []) => { // right = % đúng ngay lần đầu; missed = từ sai lần đầu → ôn đầu buổi sau
+    (R.miss ||= {}).w = missed;
     const due = addDays(dayKey(), 1);
     words.forEach((w) => { if (!P.srs[w.w]) P.srs[w.w] = { b: 0, due, f: w.f }; });
     const d = today(P); d.nw = (d.nw || 0) + words.length;
@@ -154,6 +156,7 @@ function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: num
   const check = () => {
     const have = norm(txt).split(' '), hit = T.slice(a, b).map((t) => { const n = norm(t); return !n || n.split(' ').every((x) => have.includes(x)); }); // I'm = i am
     setRes(hit); setScores([...scores, pct(hit.filter(Boolean).length, nw)]);
+    if (hit.some((x) => !x)) { const m = (R.miss ||= {}); m.l = [...new Set([...(m.l || []), target])].slice(-5); save(); }
   };
   const next = () => { if (i + 1 < items.length) { setI(i + 1); setTxt(''); setRes(null); } else onDone(Math.round(scores.reduce((x, y) => x + y, 0) / scores.length)); };
   const multi = it.lines.length > 1;
@@ -217,7 +220,7 @@ function SpeakStep({ day, onDone }: { day: PlanDay; onDone: (s?: number) => void
 }
 
 // ⑤ VIẾT ────────────────────────────────────────────────────────────────
-function WriteStep({ day, onDone }: { day: PlanDay; onDone: (w: { n: number; e: number }) => void }) {
+function WriteStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (w: { n: number; e: number }) => void }) {
   const task = day.rw.kind === 'write' ? day.rw.task : `Viết 5 câu về chính bạn, dùng: ${day.gram.join(', ')}`;
   const need = day.rw.kind === 'write' ? +(task.match(/(\d+) từ/)?.[1] || 60) : 30;
   const [txt, setTxt] = useState(''), [ai, setAi] = useState<Assess | null>(null), [busy, setBusy] = useState(false), [wait, setWait] = useState<[number, number] | null>(null);
@@ -230,6 +233,7 @@ function WriteStep({ day, onDone }: { day: PlanDay; onDone: (w: { n: number; e: 
     const r = await untilOk(() => assessWriting(task, txt, need), (k, sec) => setWait([k, sec]), () => run.current === id);
     if (run.current !== id) return;
     setAi(r); setBusy(false); setWait(null);
+    if (r) { (R.miss ||= {}).wr = r.errors.slice(0, 5).map((e) => ({ o: e.original, c: e.corrected, why: e.explain_vi })); save(); }
   };
   const edit = (v: string) => { setTxt(v); if (busy) { run.current++; setBusy(false); setWait(null); } setAi(null); };
   return (
@@ -289,7 +293,10 @@ function Report({ day, R, P, onExit }: { day: PlanDay; R: DayRes; P: Progress; o
 export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void }) {
   const { P } = useApp();
   const R = resOf(P, day.n);
-  const [step, setStep] = useState(Math.min(R.step, 6));
+  const [step, setStep] = useState(Math.min(R.step, 6)), [, force] = useState(0);
+  // buổi trước (đã xong) có lỗi sai → ôn 3–5 phút đầu buổi này (1 lần)
+  const prev = MONTH1.filter((d) => d.n < day.n).map((d) => P.planR?.[d.n]).filter((x): x is DayRes => !!x?.d).pop();
+  const warm = step === 0 && R.step === 0 && !R.rev && !!prev && hasMiss(prev);
   const done = (patch: Partial<DayRes>) => {
     Object.assign(R, patch); const nx = step + 1; R.step = Math.max(R.step, nx);
     if (nx === 6 && !R.d) { R.d = dayKey(); (P.plan ||= {})[day.n] = [0, 1, 2, 3, 4, 5]; addXPTo(P, 40); }
@@ -305,11 +312,12 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
           <span>{i < R.step && i !== step ? '✓' : s.ic}</span><small>{s.name}</small></button>
       ))}</div>
       <Card>
-        {step === 0 && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
+        {warm && <ReviewMistakes prev={prev!} onDone={() => { R.rev = 1; save(); emit(); force((x) => x + 1); }} />}
+        {step === 0 && !warm && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
         {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}
         {step === 3 && <SpeakStep day={day} onDone={(s) => done({ s })} />}
-        {step === 4 && <WriteStep day={day} onDone={(w) => done({ w })} />}
+        {step === 4 && <WriteStep day={day} R={R} onDone={(w) => done({ w })} />}
         {step === 5 && <TestStep day={day} R={R} P={P} onDone={(t) => done({ t })} />}
         {step >= 6 && <Report day={day} R={R} P={P} onExit={onExit} />}
       </Card>

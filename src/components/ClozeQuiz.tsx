@@ -47,7 +47,7 @@ function Blank({ it, done, gap }: { it: ClozeItem; done: boolean; gap: ReactNode
   return <b className="cz-sent">{it.en.slice(0, at)}<span className={'cz-gap' + (done ? ' on' : '')}>{done ? it.form : gap}</span>{it.en.slice(at + it.form.length)}</b>;
 }
 
-export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: { words: PlanWord[]; grammar: string; cache?: ClozeItem[]; onCache: (it: ClozeItem[]) => void; onEnd: (firstPct: number) => void; onRelearn: () => void }) {
+export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: { words: PlanWord[]; grammar: string; cache?: ClozeItem[]; onCache: (it: ClozeItem[]) => void; onEnd: (firstPct: number, missed: string[]) => void; onRelearn: () => void }) {
   const [items, setItems] = useState<ClozeItem[] | null>(cache?.length ? cache : null);
   const [i, setI] = useState(0), [txt, setTxt] = useState(''), [res, setRes] = useState<'ok' | 'base' | 'bad' | null>(null), [hint, setHint] = useState(false);
   const [round, setRound] = useState(1), [wrong, setWrong] = useState<string[]>([]), [first, setFirst] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState(false), [gate, setGate] = useState(0);
@@ -74,7 +74,7 @@ export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: 
     if (i + 1 < items.length) { setI(i + 1); return; }
     const firstOk = Object.values({ ...first }).filter(Boolean).length;
     if (round === 1 && words.length - firstOk >= 2) { setGate(words.length - firstOk); return; }
-    if (!wrong.length) { onEnd(Math.round((firstOk / words.length) * 100)); return; }
+    if (!wrong.length) { onEnd(Math.round((firstOk / words.length) * 100), Object.keys(first).filter((w) => !first[w])); return; }
     // còn từ sai → soạn câu KHÁC cho đúng các từ đó rồi làm lại
     const ws = words.filter((w) => wrong.includes(w.w));
     setBusy(true);

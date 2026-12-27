@@ -5,7 +5,7 @@
 import { ProgressChart } from '../components/ProgressChart';
 import { useEffect, useMemo, useState } from 'react';
 import { ZERO, ZERO_PASS, zeroPassed as passed, type ZDay } from '../data/zero';
-import { MONTH1, PHASES } from '../data/plan2';
+import { MONTHS, PLAN, PHASES, resolveDay } from '../data/plan2';
 import { DayLesson, STEPS as DAY_STEPS } from '../components/DayLesson';
 import { Card } from '../components/Card';
 import { AudioButton } from '../components/AudioButton';
@@ -153,20 +153,20 @@ function ProgressBoard({ P }: { P: Progress }) {
 /** 🎯 Trang Lộ trình: GỌN — 1 thẻ "Hôm nay" + nút lớn, tiến bộ 7 ngày gần nhất; lộ trình dài hạn gập lại */
 function PlanView({ P, open }: { P: Progress; open: (n: number) => void }) {
   const R = P.planR || {}, target = P.settings.target;
-  const cur = MONTH1.find((d) => (R[d.n]?.step || 0) < 6) || null, r = cur ? R[cur.n] : undefined, st = r?.step || 0;
-  const doneDays = MONTH1.filter((d) => (R[d.n]?.step || 0) >= 6), last = doneDays;
+  const cur = PLAN.find((d) => (R[d.n]?.step || 0) < 6) || null, r = cur ? R[cur.n] : undefined, st = r?.step || 0;
+  const doneDays = PLAN.filter((d) => (R[d.n]?.step || 0) >= 6), last = doneDays;
   const phases = PHASES.filter((ph) => parseFloat(ph.from) < (parseFloat(target) || 7));
   return (
     <>
       {cur ? (
         <Card className="dl-hero">
-          <div className="muted small">Ngày {cur.n}/{MONTH1.length} · Tuần {cur.week}{cur.test ? ' · 📝 ngày kiểm tra' : ''}</div>
+          <div className="muted small">Tháng {cur.n > 24 ? 2 : 1} · Ngày {cur.n}/{PLAN.length} · Tuần {cur.week}{cur.test ? ' · 📝 ngày kiểm tra' : ''}</div>
           <h2 className="m-0">{cur.title}</h2>
           <div className="dl-steps mini">{DAY_STEPS.map((s, i) => <span key={s.name} className={(i < st ? 'ok ' : '') + (i === st ? 'on' : '')}><span>{i < st ? '✓' : s.ic}</span><small>{s.name}</small></span>)}</div>
           <button className="btn big" onClick={() => open(cur.n)}>{st ? `▶ Học tiếp · bước ${st + 1}: ${DAY_STEPS[st].name}` : '▶ Bắt đầu buổi học'}</button>
           <div className="muted small">6 bước · khoảng 1,5–2 giờ · bước nào cũng tự chấm · dừng giữa chừng lần sau học tiếp</div>
         </Card>
-      ) : <Card className="dl-hero"><h2>🎉 Xong tháng 1!</h2><p>Vào 🏁 Thi IELTS làm Listening + Reading để biết band hiện tại, rồi mình xếp tháng 2 theo kết quả.</p></Card>}
+      ) : <Card className="dl-hero"><h2>🎉 Xong tháng 1 và tháng 2!</h2><p>Vào 🏁 Thi IELTS làm Listening + Reading để biết band hiện tại. Tháng 3 sẽ xếp theo kết quả đó.</p></Card>}
 
       <Card>
         <div className="row between"><h3 className="m-0">📈 Tiến bộ</h3><span className="small muted">🔥 {streakNow(P)} ngày liên tiếp · 📚 {bankLearned(P)} từ</span></div>
@@ -174,16 +174,19 @@ function PlanView({ P, open }: { P: Progress; open: (n: number) => void }) {
           : <ProgressChart days={doneDays.map((d) => ({ n: d.n, r: R[d.n] }))} open={open} />}
       </Card>
 
-      <details className="card">
-        <summary><b>🗓️ Tháng 1: 24 ngày học</b> <span className="muted small">· xong {doneDays.length}/{MONTH1.length}</span></summary>
-        {[1, 2, 3, 4].map((w) => (
-          <div key={w} className="pweek"><span className="small muted">Tuần {w}</span>
-            <div className="pdays">{MONTH1.filter((d) => d.week === w).map((d) => { const ok = (R[d.n]?.step || 0) >= 6, can = ok || d === cur || !!R[d.n];
-              return <button key={d.n} className={'pd' + (ok ? ' ok' : '') + (d === cur ? ' on' : '')} disabled={!can} title={d.title} onClick={() => open(d.n)}>
-                <b>{ok ? '✓' : can ? (d.test ? '📝' : d.n) : '🔒'}</b><small>{d.title}</small></button>; })}</div>
-          </div>
-        ))}
-      </details>
+      {MONTHS.map(({ m, days, weeks }) => { const ok = days.filter((d) => (R[d.n]?.step || 0) >= 6).length;
+        return (
+        <details key={m} className="card" open={!!cur && days.includes(cur)}>
+          <summary><b>🗓️ Tháng {m}: {days.length} ngày học</b> <span className="muted small">· xong {ok}/{days.length}{m === 2 ? ' · A2 → B1, có ngày ôn điểm yếu' : ''}</span></summary>
+          {weeks.map((w) => (
+            <div key={w} className="pweek"><span className="small muted">Tuần {w}</span>
+              <div className="pdays">{days.filter((d) => d.week === w).map((d) => { const ok = (R[d.n]?.step || 0) >= 6, can = ok || d === cur || !!R[d.n];
+                return <button key={d.n} className={'pd' + (ok ? ' ok' : '') + (d === cur ? ' on' : '')} disabled={!can} title={d.title} onClick={() => open(d.n)}>
+                  <b>{ok ? '✓' : can ? (d.test ? '📝' : d.weak ? '🎯' : d.n) : '🔒'}</b><small>{d.title}</small></button>; })}</div>
+            </div>
+          ))}
+        </details>
+      ); })}
 
       <details className="card">
         <summary><b>🧭 Cả lộ trình 2.0 → IELTS {target}</b></summary>
@@ -202,7 +205,7 @@ function PlanView({ P, open }: { P: Progress; open: (n: number) => void }) {
 export function Coach() {
   const { P } = useApp();
   const [n, setN] = useRouteNum('buoi', 0), [pn, setPn] = useRouteNum('ngay', 0);
-  const day = ZERO.find((d) => d.n === n), pday = MONTH1.find((d) => d.n === pn), np = passed(P);
+  const day = ZERO.find((d) => d.n === n), pd0 = PLAN.find((d) => d.n === pn), pday = pd0 && resolveDay(pd0, P.drill, P.planR), np = passed(P);
   if (pday) return <DayLesson key={pday.n} day={pday} onExit={() => { setPn(0); window.scrollTo({ top: 0 }); }} />;
   if (day) return <Lesson key={day.id} day={day} P={P} onExit={() => setN(0)} />;
   return (

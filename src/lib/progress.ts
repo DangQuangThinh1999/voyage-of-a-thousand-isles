@@ -35,7 +35,7 @@ export interface ClozeItem { w: string; form: string; en: string; vi: string; to
 export interface ListenItem { ctx: string; lines: string[]; gap: number; vi: string; ai?: boolean }
 /** Lỗi sai của 1 buổi (ôn lại đầu buổi sau): w = từ điền sai lần đầu, l = câu nghe sót, wr = câu viết sai → câu đúng */
 export interface DayMiss { w?: string[]; l?: string[]; wr?: { o: string; c: string; why: string }[] }
-export interface DayRes { step: number; miss?: DayMiss; /** đã ôn lỗi buổi trước */ rev?: 1; words?: PlanWord[]; cloze?: ClozeItem[]; listen?: ListenItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
+export interface DayRes { step: number; miss?: DayMiss; /** đã ôn lỗi buổi trước */ rev?: 1; /** ngày ôn điểm yếu: bài ngữ pháp đã chốt */ wg?: string[]; words?: PlanWord[]; cloze?: ClozeItem[]; listen?: ListenItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
 export interface Progress {
   v: 1; xp: number; streak: number; lastDay: string;
   days: Record<string, Day>;

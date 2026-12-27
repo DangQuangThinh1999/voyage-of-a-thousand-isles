@@ -19,10 +19,12 @@ export interface PlanDay {
   /** ngày lẻ đọc, ngày chẵn viết; task = đề cụ thể */
   rw: { kind: 'read' | 'write'; task: string };
   test?: boolean;
+  /** ngày ôn điểm yếu: bài ngữ pháp chọn tự động từ điểm thấp nhất (1 = trong tháng 1, 2 = mọi bài đã học) */
+  weak?: 1 | 2;
 }
 
-const g = (n: number, week: number, title: string, gram: string[], speak: number, rw: PlanDay['rw'], test = false): PlanDay =>
-  ({ n, week, title, gram, speak, rw, test });
+const g = (n: number, week: number, title: string, gram: string[], speak: number, rw: PlanDay['rw'], test = false, weak?: 1 | 2): PlanDay =>
+  ({ n, week, title, gram, speak, rw, test, weak });
 const R = (task = '1 bài đọc hiểu mức A2: đọc lướt lấy ý chính trước, rồi mới làm câu hỏi'): PlanDay['rw'] => ({ kind: 'read', task });
 const W = (task: string): PlanDay['rw'] => ({ kind: 'write', task });
 
@@ -53,3 +55,52 @@ export const MONTH1: PlanDay[] = [
   g(23, 4, 'Quá khứ tiếp diễn · quá khứ hoàn thành', ['Quá khứ tiếp diễn', 'Quá khứ hoàn thành'], 6, R()),
   g(24, 4, 'Kiểm tra tháng 1', ['Hiện tại hoàn thành', 'Câu bị động', 'Câu điều kiện loại 2'], 2, W('Viết 120 từ: giới thiệu bản thân, công việc và kế hoạch học tiếng Anh của bạn'), true),
 ];
+
+const RB = (task = '1 bài đọc mức A2–B1: đọc lướt lấy ý chính, gạch chân từ nối (although, however, first, then…)'): PlanDay['rw'] => ({ kind: 'read', task });
+const WEAK: string[] = [];
+
+/** Tháng 2: ngày 25–48 (tuần 5–8). Tăng dần A2 → B1, 1 bài mới/ngày. Ngày "Ôn điểm yếu" tự chọn 3 bài điểm thấp nhất. */
+export const MONTH2: PlanDay[] = [
+  g(25, 5, 'Tính từ -ed / -ing', ['Tính từ đuôi -ed / -ing'], 1, RB()),
+  g(26, 5, 'Trạng từ cách thức', ['Trạng từ cách thức'], 1, W('Viết 100 từ: một ngày làm việc của bạn (dùng quickly, carefully, well…)')),
+  g(27, 5, 'too / enough', ['too / enough'], 5, RB()),
+  g(28, 5, 'some / any', ['some / any', 'much / a little + danh từ không đếm được'], 5, W('Viết 100 từ: trong tủ lạnh / căn bếp nhà bạn có gì (some, any, much, a little)')),
+  g(29, 5, 'Hiện tại hoàn thành tiếp diễn', ['Hiện tại hoàn thành tiếp diễn'], 6, RB()),
+  g(30, 5, 'Ôn tuần 5 + kiểm tra', ['Tính từ đuôi -ed / -ing', 'too / enough', 'Hiện tại hoàn thành tiếp diễn'], 6, W('Viết 120 từ: bạn đã học tiếng Anh bao lâu rồi, có gì thú vị / chán (I have been learning…, interesting, bored)'), true),
+  g(31, 6, 'Ôn điểm yếu tháng 1', WEAK, 2, RB(), false, 1),
+  g(32, 6, 'although / however', ['although / however'], 2, W('Viết 100 từ: ưu và nhược điểm khi sống ở thành phố (although, however)')),
+  g(33, 6, 'so / such … that', ['so / such … that'], 8, RB()),
+  g(34, 6, 'V-ing làm chủ ngữ', ['Danh động từ làm chủ ngữ'], 8, W('Viết 100 từ: sở thích của bạn (Reading is…, Playing football helps me…)')),
+  g(35, 6, 'Bị động với can / must / should', ['Câu bị động với động từ khuyết thiếu'], 10, RB()),
+  g(36, 6, 'Ôn tuần 6 + kiểm tra', ['although / however', 'so / such … that', 'Câu bị động với động từ khuyết thiếu'], 10, W('Viết 120 từ: ô nhiễm ở thành phố bạn, cần làm gì (should be reduced, although…)'), true),
+  g(37, 7, 'Câu tường thuật', ['Câu tường thuật'], 3, RB()),
+  g(38, 7, 'Câu hỏi gián tiếp', ['Câu hỏi gián tiếp'], 3, W('Viết 100 từ: kể lại một cuộc nói chuyện với đồng nghiệp (He said that…, She asked me if…)')),
+  g(39, 7, 'Câu điều kiện loại 3', ['Câu điều kiện loại 3'], 4, RB()),
+  g(40, 7, 'Câu ước với wish', ['Câu ước với wish'], 4, W('Viết 100 từ: 3 điều bạn ước (I wish I had…, I wish I had studied…)')),
+  g(41, 7, 'Nêu ý kiến: I think that…', ['Mệnh đề that sau think / believe'], 7, RB()),
+  g(42, 7, 'Ôn tuần 7 + kiểm tra', ['Câu tường thuật', 'Câu điều kiện loại 3', 'Câu ước với wish'], 7, W('Viết 120 từ: một quyết định trong quá khứ, nếu làm khác thì sao (If I had…, I wish…)'), true),
+  g(43, 8, 'Ôn điểm yếu', WEAK, 9, RB(), false, 2),
+  g(44, 8, 'Từ nối trình tự', ['Từ nối trình tự'], 9, W('Viết 120 từ: cách nấu một món ăn Việt Nam (First, Then, After that, Finally)')),
+  g(45, 8, 'So sánh kép', ['So sánh kép'], 1, RB()),
+  g(46, 8, 'Mệnh đề quan hệ có dấu phẩy', ['Mệnh đề quan hệ không xác định'], 1, W('Viết 120 từ: giới thiệu quê bạn (Huế, which is…; my mother, who…)')),
+  g(47, 8, 'Ôn điểm yếu tháng 2', WEAK, 5, RB(), false, 2),
+  g(48, 8, 'Kiểm tra tháng 2', ['Hiện tại hoàn thành tiếp diễn', 'although / however', 'Câu điều kiện loại 3'], 2, W('Viết 150 từ: Some people prefer to live in the countryside. Do you agree? (although, I believe that…, if…)'), true),
+];
+
+/** Cả lộ trình đã soạn (tháng 1 + tháng 2) */
+export const PLAN: PlanDay[] = [...MONTH1, ...MONTH2];
+export const MONTHS = [{ m: 1, days: MONTH1, weeks: [1, 2, 3, 4] }, { m: 2, days: MONTH2, weeks: [5, 6, 7, 8] }];
+export const monthOf = (n: number) => (n > 24 ? 2 : 1);
+
+/** Bài ngữ pháp yếu nhất trước ngày này: điểm luyện 20 câu (P.drill) thấp nhất; chưa luyện thì lấy điểm ngữ pháp của buổi học bài đó */
+export function weakGram(day: PlanDay, drill: Record<string, number> = {}, planR: Record<number, { g?: number } | undefined> = {}, k = 3): string[] {
+  const pool = PLAN.filter((d) => d.n < day.n && !d.weak && (day.weak === 2 || d.n <= 24) && (day.n !== 47 || d.n > 24));
+  const score = new Map<string, number>();
+  for (const d of pool) for (const x of d.gram) if (!score.has(x)) score.set(x, drill[x] !== undefined ? drill[x] * 5 : planR[d.n]?.g ?? 50);
+  return [...score.entries()].sort((a, b) => a[1] - b[1]).slice(0, k).map((e) => e[0]);
+}
+/** Ngày học đã gắn bài ngữ pháp thật (ngày ôn điểm yếu: dùng danh sách đã chốt khi bắt đầu, nếu có) */
+export function resolveDay(day: PlanDay, drill?: Record<string, number>, planR?: Record<number, { g?: number; wg?: string[] } | undefined>): PlanDay {
+  if (!day.weak) return day;
+  return { ...day, gram: planR?.[day.n]?.wg || weakGram(day, drill, planR) };
+}

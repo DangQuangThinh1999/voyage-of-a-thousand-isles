@@ -3,7 +3,7 @@
 // ④ Nói: đọc theo + trả lời câu hỏi Part 1 ⑤ Viết (máy chấm lỗi) ⑥ Kiểm tra cuối buổi (có từ các ngày trước = ôn ngắt quãng)
 // → Báo cáo hôm nay so với hôm qua. Kết quả lưu P.planR[ngày]; dừng giữa chừng thì lần sau học tiếp đúng bước.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MONTH1, type PlanDay } from '../data/plan2';
+import { PLAN, monthOf, type PlanDay } from '../data/plan2';
 import { TEACHER_TOPICS } from '../data/teacherSpeaking';
 import { firstSense, nextBankWords, type BankWord } from '../data/bank';
 import { LESSONS } from '../lib/grammarLessons';
@@ -252,7 +252,7 @@ function WriteStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (w: { 
 // ⑥ KIỂM TRA CUỐI BUỔI ──────────────────────────────────────────────────
 function TestStep({ day, R, P, onDone }: { day: PlanDay; R: DayRes; P: Progress; onDone: (t: number) => void }) {
   const qs = useMemo<Q[]>(() => {
-    const old = MONTH1.filter((d) => d.n < day.n).flatMap((d) => P.planR?.[d.n]?.words || []);
+    const old = PLAN.filter((d) => d.n < day.n).flatMap((d) => P.planR?.[d.n]?.words || []);
     const pool = [...sample(R.words || [], 4), ...sample(old, 2)], all = [...(R.words || []), ...old];
     const wq: Q[] = pool.map((w, k) => { const o = shuffle([w, ...sample(all.filter((x) => x.w !== w.w), 2)]);
       return k % 2 ? { kind: 'en', ask: `“${w.vi}” trong tiếng Anh là gì?`, opts: o.map((x) => x.w), ans: o.indexOf(w) }
@@ -266,8 +266,8 @@ function TestStep({ day, R, P, onDone }: { day: PlanDay; R: DayRes; P: Progress;
 
 // BÁO CÁO ───────────────────────────────────────────────────────────────
 function Report({ day, R, P, onExit }: { day: PlanDay; R: DayRes; P: Progress; onExit: () => void }) {
-  const prev = MONTH1.filter((d) => d.n < day.n).map((d) => P.planR?.[d.n]).filter((x): x is DayRes => !!x && x.step >= 6).pop();
-  const nextDay = MONTH1.find((d) => d.n === day.n + 1);
+  const prev = PLAN.filter((d) => d.n < day.n).map((d) => P.planR?.[d.n]).filter((x): x is DayRes => !!x && x.step >= 6).pop();
+  const nextDay = PLAN.find((d) => d.n === day.n + 1);
   const row = (ic: string, name: string, v: number | undefined, pv: number | undefined, unit = '%') => (
     <div className="dl-rrow"><span>{ic} {name}</span>{v === undefined ? <span className="muted small">chưa có</span> : <Bar pct={v} color={v >= 80 ? 'var(--good)' : v >= 60 ? '#f59e0b' : 'var(--bad)'} />}
       <span className="small"><b>{v ?? '–'}{v !== undefined ? unit : ''}</b>{pv !== undefined && v !== undefined && v !== pv ? <span className={v > pv ? 'okc' : 'badc'}> {v > pv ? '↑' : '↓'}{Math.abs(v - pv)}</span> : null}</span></div>
@@ -293,9 +293,10 @@ function Report({ day, R, P, onExit }: { day: PlanDay; R: DayRes; P: Progress; o
 export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void }) {
   const { P } = useApp();
   const R = resOf(P, day.n);
+  if (day.weak && !R.wg) R.wg = day.gram; // chốt danh sách ôn điểm yếu, lưu cùng bước đầu tiên
   const [step, setStep] = useState(Math.min(R.step, 6)), [, force] = useState(0);
   // buổi trước (đã xong) có lỗi sai → ôn 3–5 phút đầu buổi này (1 lần)
-  const prev = MONTH1.filter((d) => d.n < day.n).map((d) => P.planR?.[d.n]).filter((x): x is DayRes => !!x?.d).pop();
+  const prev = PLAN.filter((d) => d.n < day.n).map((d) => P.planR?.[d.n]).filter((x): x is DayRes => !!x?.d).pop();
   const warm = step === 0 && R.step === 0 && !R.rev && !!prev && hasMiss(prev);
   const done = (patch: Partial<DayRes>) => {
     Object.assign(R, patch); const nx = step + 1; R.step = Math.max(R.step, nx);
@@ -305,8 +306,9 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
   };
   return (
     <div className="dl">
-      <div className="row between"><button className="btn ghost sm" onClick={onExit}>← Lộ trình</button><span className="muted small">Ngày {day.n}/{MONTH1.length} · Tuần {day.week}</span></div>
+      <div className="row between"><button className="btn ghost sm" onClick={onExit}>← Lộ trình</button><span className="muted small">Tháng {monthOf(day.n)} · Ngày {day.n}/{PLAN.length} · Tuần {day.week}</span></div>
       <h2 className="m-0">{day.title}</h2>
+      {day.weak && <p className="small muted m-0">🎯 Ôn {day.gram.length} bài bạn đang điểm thấp nhất: <b>{day.gram.join(' · ')}</b></p>}
       <div className="dl-steps">{STEPS.map((s, i) => (
         <button key={s.name} className={(i === step ? 'on ' : '') + (i < R.step ? 'ok' : '')} disabled={i > R.step} onClick={() => setStep(i)} title={s.name}>
           <span>{i < R.step && i !== step ? '✓' : s.ic}</span><small>{s.name}</small></button>

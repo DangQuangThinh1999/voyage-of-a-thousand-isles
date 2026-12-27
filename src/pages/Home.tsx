@@ -14,7 +14,7 @@ import { LoadBar } from '../components/Progress';
 import { CourseSeed } from '../components/CourseSeed';
 import { ReviewToday } from '../components/ReviewToday';
 import { tab, useApp } from '../state/store';
-import { MONTH1 } from '../data/plan2';
+import { PLAN } from '../data/plan2';
 
 function WeekBadge({ w, P }: { w: number; P: Progress }) {
   const WG = roadmap(P);
@@ -37,12 +37,12 @@ function VocabRow({ w, P }: { w: number; P: Progress }) {
 
 /** 🎯 Lộ trình: nút vào buổi học hôm nay (tới khi xong tháng 1) */
 function ZeroCard({ P }: { P: Progress }) {
-  const cur = MONTH1.find((d) => (P.planR?.[d.n]?.step || 0) < 6);
+  const cur = PLAN.find((d) => (P.planR?.[d.n]?.step || 0) < 6);
   if (!cur) return null;
   const st = P.planR?.[cur.n]?.step || 0;
   return (
     <Card className="zcard">
-      <div className="row between wrap gap"><div><b>🎯 Hôm nay · Ngày {cur.n}/{MONTH1.length}: {cur.title}</b>
+      <div className="row between wrap gap"><div><b>🎯 Hôm nay · Ngày {cur.n}/{PLAN.length}: {cur.title}</b>
         <div className="muted small">{st ? `Đã xong ${st}/6 bước` : '6 bước liền mạch · tự chấm · khoảng 1,5–2 giờ'}</div></div>
         <button className="btn" data-act="tab" data-tab="coach" onClick={() => tab('coach')}>{st ? '▶ Học tiếp' : '▶ Bắt đầu'}</button></div>
     </Card>

@@ -27,6 +27,7 @@ const GROUPS: [string, string, string[]][] = [
   ['⚙️', 'Động từ đặc biệt', ['Động từ khuyết thiếu', 'have to + V', 'Động từ + to V', 'Động từ + V-ing', 'Giới từ + V-ing', 'to V chỉ mục đích', 'Câu bị động']],
   ['⚖️', 'So sánh', ['So sánh hơn', 'So sánh nhất', 'So sánh bằng']],
   ['🔗', 'Câu phức (cần cho IELTS 5.5+)', ['Liên từ', 'Liên từ: when', 'Câu điều kiện loại 0', 'Câu điều kiện loại 1', 'Câu điều kiện loại 2', 'Mệnh đề quan hệ', 'Mệnh đề quan hệ với that']],
+  ['🚀', 'Tháng 2: A2 → B1', ['Tính từ đuôi -ed / -ing', 'Trạng từ cách thức', 'too / enough', 'some / any', 'Hiện tại hoàn thành tiếp diễn', 'although / however', 'so / such … that', 'Danh động từ làm chủ ngữ', 'Câu bị động với động từ khuyết thiếu', 'Câu tường thuật', 'Câu hỏi gián tiếp', 'Câu điều kiện loại 3', 'Câu ước với wish', 'Mệnh đề that sau think / believe', 'Từ nối trình tự', 'So sánh kép', 'Mệnh đề quan hệ không xác định']],
 ];
 const ALL = GROUPS.flatMap((g) => g[2]).filter((n) => LESSONS[n]);
 

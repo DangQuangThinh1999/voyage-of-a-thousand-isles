@@ -21,6 +21,8 @@ import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
 import { ClozeQuiz } from './ClozeQuiz';
 import { AnswerCoach } from './AnswerCoach';
+import { IeltsListenMini } from './IeltsListenMini';
+import type { Test } from './IeltsParts';
 import { AssessView, type Assess } from './TopicTalk';
 import { assessWriting } from '../lib/writeGrade';
 import { untilOk } from '../lib/retry';
@@ -30,7 +32,7 @@ import { Bar } from './ui';
 import { LoadBar } from './Progress';
 
 export const STEPS = [
-  { ic: '📗', name: 'Từ vựng', min: 20 }, { ic: '📐', name: 'Ngữ pháp', min: 25 }, { ic: '🎧', name: 'Nghe', min: 20 },
+  { ic: '📗', name: 'Từ vựng', min: 20 }, { ic: '📐', name: 'Ngữ pháp', min: 20 }, { ic: '🎧', name: 'Nghe', min: 30 },
   { ic: '🗣️', name: 'Nói', min: 20 }, { ic: '✍️', name: 'Viết', min: 20 }, { ic: '✅', name: 'Kiểm tra', min: 10 },
 ] as const;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -112,7 +114,7 @@ async function composeListen(day: PlanDay, R: DayRes): Promise<ListenItem[]> {
   let got: ListenItem[] = [];
   try {
     const r = await aiFetch('/api/chunk', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ part: 'listen', n: 5, gapMin: day.n < 14 ? 8 : 6, grammar: day.gram.join(', '), words: (R.words || []).map((w) => w.w) }) });
+      body: JSON.stringify({ part: 'listen', n: 3, gapMin: day.n < 14 ? 8 : 6, grammar: day.gram.join(', '), words: (R.words || []).map((w) => w.w) }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(d.items)) got = d.items;
   } catch { /* AI bận → câu lẻ */ }
@@ -121,7 +123,7 @@ async function composeListen(day: PlanDay, R: DayRes): Promise<ListenItem[]> {
     .map((it) => ({ ctx: String(it.ctx || '').slice(0, 60), lines: it.lines.map((l) => l.trim()), gap: it.gap, vi: String(it.vi || ''), ai: true }));
   const g = day.gram.flatMap((x) => LESSONS[x]?.ok || []), ex = (R.words || []).map((w) => w.ex).filter((x) => x && x.split(' ').length <= 12);
   const solo = [...sample(g, 3), ...sample(ex, 1), ...sample(LINK_REAL, 1).map((x) => x.s)].map((x) => ({ ctx: '', lines: [x], gap: 0, vi: '' }));
-  return [...good, ...solo].slice(0, 5);
+  return [...good, ...solo].slice(0, 3);
 }
 
 /** Lộ trình nghe 14 ngày: số từ phải nghe điền tăng dần đều, ngày 14 trở đi chép CẢ CÂU */
@@ -146,7 +148,7 @@ function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: num
   const [items, setItems] = useState<ListenItem[] | null>(R.listen?.length ? R.listen : null);
   useEffect(() => { if (!items) composeListen(day, R).then((x) => { R.listen = x; save(); setItems(x); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(0), [txt, setTxt] = useState(''), [res, setRes] = useState<boolean[] | null>(null), [scores, setScores] = useState<number[]>([]);
-  if (!items) return <LoadBar label="🎧 Thầy đang soạn 5 đoạn nghe kiểu IELTS cho bạn…" est={12} />;
+  if (!items) return <LoadBar label="🎧 Thầy đang soạn 3 đoạn chép chính tả cho bạn…" est={12} />;
   const it = items[i];
   if (!it) return <Next onClick={() => onDone(0)}>Tiếp →</Next>;
   const target = it.lines[it.gap], all = it.lines.join(' '), T = target.split(/\s+/);
@@ -167,7 +169,7 @@ function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: num
       <Teacher>
         {multi ? <>Như băng <b>IELTS Listening</b>: giọng Anh-Anh, tốc độ thật, có nối âm. Đọc câu gợi ý để <b>đoán ngữ cảnh</b>, bấm 🔊 nghe cả đoạn. </>
           : <>Giọng Anh-Anh, <b>tốc độ thật như băng IELTS</b>, có nối âm. </>}
-        Hôm nay (ngày {day.n}) nghe và điền <b>{whole ? 'CẢ CÂU' : `${nw} từ còn thiếu`}</b> ✍️. Nghe tối đa 3 lần; khó quá mới bấm 🐢. Đoạn {i + 1}/{items.length}.
+        <b>Phần B · Chép chính tả.</b> Hôm nay (ngày {day.n}) nghe và điền <b>{whole ? 'CẢ CÂU' : `${nw} từ còn thiếu`}</b> ✍️. Nghe tối đa 3 lần; khó quá mới bấm 🐢. Đoạn {i + 1}/{items.length}.
         <div className="small muted">Lộ trình nghe: ngày 1–3 điền 1 từ → tăng dần mỗi 2–3 ngày → ngày 14 chép cả câu.</div>
       </Teacher>
       {it.ctx && <div className="small muted">🎧 {it.ctx}</div>}
@@ -193,6 +195,13 @@ function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: num
       ) : <Next disabled={!txt.trim()} onClick={check}>Kiểm tra</Next>}
     </>
   );
+}
+
+/** Bước Nghe = Phần A (đề IELTS Part 1 thật) + Phần B (chép chính tả tăng dần); điểm = trung bình 2 phần */
+function ListenStep({ day, R, save: sv, onDone }: { day: PlanDay; R: DayRes; save: () => void; onDone: (l: number) => void }) {
+  const [a, setA] = useState<number | undefined>(R.la);
+  if (a === undefined) return <IeltsListenMini band={day.n <= 12 ? '4.0' : '4.5'} cache={R.ielts as Test | undefined} onCache={(t) => { R.ielts = t; sv(); }} onDone={(x) => { R.la = x; sv(); setA(x); }} />;
+  return <DictStep day={day} R={R} onDone={(b) => onDone(Math.round((a + b) / 2))} />;
 }
 
 // ④ NÓI ─────────────────────────────────────────────────────────────────
@@ -307,7 +316,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
       <Card>
         {step === 0 && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
-        {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}
+        {step === 2 && <ListenStep day={day} R={R} save={save} onDone={(l) => done({ l })} />}
         {step === 3 && <SpeakStep day={day} onDone={(s) => done({ s })} />}
         {step === 4 && <WriteStep day={day} onDone={(w) => done({ w })} />}
         {step === 5 && <TestStep day={day} R={R} P={P} onDone={(t) => done({ t })} />}

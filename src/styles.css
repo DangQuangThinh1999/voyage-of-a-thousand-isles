@@ -1533,3 +1533,5 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .ask-page { display: flex; align-items: center; gap: 6px; padding: 0 12px; }
 .ask-form { display: flex; gap: 8px; padding: 10px 12px 12px; align-items: flex-end; }
 .ask-form textarea { flex: 1; resize: none; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: inherit; padding: 8px 10px; font: inherit; }
+.ask-menu { display: grid; gap: 6px; margin-top: 10px; }
+.ask-link { border: 0; background: rgba(34,211,238,.14); color: var(--pri); font: inherit; font-weight: 800; padding: 1px 8px; border-radius: 8px; cursor: pointer; }

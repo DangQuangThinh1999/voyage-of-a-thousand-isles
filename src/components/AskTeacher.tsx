@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { aiFetch } from '../lib/ai';
 import { untilOk } from '../lib/retry';
 import { LoadBar } from './Progress';
+import { TABS } from './Tabs';
+import { SLUG, SUB, type Screen } from '../state/store';
 
 interface Msg { r: 'u' | 'a'; t: string; follow?: string[] }
 const KEY = 'ht-ask-v2', TTL = 24 * 3600e3;
@@ -28,11 +30,38 @@ export const AskIcon = ({ size = 30 }: { size?: number }) => (
     <circle cx="32.5" cy="26.5" r="2" fill="#fff" opacity=".85" /><circle cx="16" cy="26" r="1.4" fill="#fff" opacity=".7" />
   </svg>
 );
-const STARTERS = ['Giải thích câu mình đang làm trên màn hình', 'Khi nào dùng hiện tại hoàn thành?', 'Phân biệt "say" và "tell"', 'Làm sao nghe IELTS tốt hơn?'];
+/** Menu gợi ý khi bắt đầu cuộc trò chuyện MỚI (đang chat thì không hiện) */
+const MENU: [string, string[]][] = [
+  ['🧭 Tìm chức năng', ['Muốn luyện nghe IELTS thì vào đâu?', 'Học từ vựng mỗi ngày ở trang nào?', 'Thi thử IELTS đủ 4 kỹ năng ở đâu?']],
+  ['📝 Bài đang làm', ['Giải thích câu mình đang làm trên màn hình', 'Vì sao đáp án của mình bị sai?']],
+  ['📐 Ngữ pháp', ['Khi nào dùng hiện tại hoàn thành?', 'Phân biệt "say" và "tell"']],
+  ['🎧 Nghe · 🗣️ Nói · ✍️ Viết', ['Làm sao nghe IELTS tốt hơn?', 'Mẹo trả lời Speaking Part 1', 'Cách viết mở bài Writing Task 2']],
+];
+
+/** Tên các trang (ngoài thanh tab) để thầy chỉ đường */
+const NAMES: Partial<Record<Screen, string>> = { review: '🔁 Ôn từ', speak: '🗣️ Giao tiếp / Speaking', journal: '✍️ Viết / Writing', settings: '⚙️ Cài đặt', mic: '🎤 Test micro', exam: '📄 Đề thi', ielts: '📝 Đề IELTS từng phần', mock: '🏁 Thi IELTS thử đủ 4 kỹ năng', skills: '🎯 Luyện tập kỹ năng (nghe, đọc)' };
+/** Bản đồ website (lấy từ chính bảng đường dẫn của app → luôn khớp): "/duong-dan — tên" mỗi dòng. Bỏ trang quản lý. */
+export function siteMap(): string {
+  const name = (s: Screen) => NAMES[s] || TABS.find(([t]) => t === s)?.slice(1).join(' ') || s;
+  const out = ['/ — 🏠 Trang chủ: bài học theo tuần (Tuần 1, 2…), thẻ "Hôm nay"', '/hoc-kem — 🎯 Lộ trình 1-1: mỗi ngày 1 buổi 6 bước (Từ vựng → Ngữ pháp → Nghe → Nói → Viết → Kiểm tra), xem tiến bộ', '/hoc-kem?ngay=N — buổi học ngày N của Lộ trình 1-1'];
+  (Object.entries(SLUG) as [Screen, string][]).forEach(([s, slug]) => {
+    if (s === 'admin' || s === 'coach') return;
+    out.push(`/${slug} — ${name(s)}`);
+    Object.values(SUB[s] || {}).forEach(([sub, label]) => out.push(`/${slug}/${sub} — ${name(s)} › ${label}`));
+  });
+  return out.join('\n');
+}
+const okPath = (p: string) => { const base = p.split('?')[0]; return base === '/' || base === '/hoc-kem' || siteMap().split('\n').some((l) => l.startsWith(base + ' ')) ; };
+/** Chuyển trang trong app (như bấm link): đổi URL rồi để router đọc lại */
+const goPath = (p: string) => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate')); };
 
 /** **đậm** + dòng "- " thành gạch đầu dòng */
 function Rich({ t }: { t: string }) {
-  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((x, i) => (x.startsWith('**') && x.endsWith('**') ? <b key={i}>{x.slice(2, -2)}</b> : x));
+  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^)\s]*\))/g).map((x, i) => {
+    if (x.startsWith('**') && x.endsWith('**')) return <b key={i}>{x.slice(2, -2)}</b>;
+    const m = x.match(/^\[([^\]]+)\]\((\/[^)\s]*)\)$/);
+    return m ? (okPath(m[2]) ? <button key={i} className="ask-link" onClick={() => goPath(m[2])}>{m[1]} →</button> : <b key={i}>{m[1]}</b>) : x;
+  });
   const out: ReactNode[] = []; let ul: ReactNode[] = [];
   const flush = () => { if (ul.length) { out.push(<ul key={'u' + out.length}>{ul}</ul>); ul = []; } };
   t.split('\n').forEach((l, i) => {
@@ -46,7 +75,7 @@ function Rich({ t }: { t: string }) {
 
 /** Chữ trên trang đang mở (bỏ khung chat, thanh tab) để thầy biết bạn đang làm câu nào */
 const pageText = () => {
-  const m = document.getElementById('main'); if (!m) return '';
+  const m = document.getElementById('main'); if (!m || location.pathname.startsWith('/quan-ly')) return ''; // trang quản lý: không gửi
   return (m.innerText || '').replace(/\n{2,}/g, '\n').slice(0, 3000);
 };
 
@@ -64,7 +93,7 @@ export function AskTeacher() {
     // thầy bận / lỗi mạng → tự hỏi lại; chưa đăng nhập / hết lượt → dừng, báo rõ
     const r = await untilOk<{ answer?: string; follow?: string[]; stop?: string }>(async () => {
       try {
-        const res = await aiFetch('/api/talk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'ask', msgs: next.map(({ r, t }) => ({ r, t })), page }) });
+        const res = await aiFetch('/api/talk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'ask', msgs: next.map(({ r, t }) => ({ r, t })), page, site: siteMap(), at: location.pathname + location.search }) });
         const d = await res.json().catch(() => ({}));
         if (res.ok && d.answer) return d;
         if ([401, 403].includes(res.status) || d.error === 'daily_limit') return { stop: d.error === 'daily_limit' ? 'Hôm nay đã hết lượt hỏi AI, mai hỏi tiếp nhé.' : 'Cần 💾 Đăng nhập Google để hỏi thầy.' };
@@ -78,7 +107,6 @@ export function AskTeacher() {
   }
   const stop = () => { run.current++; setBusy(false); setWait(null); };
   if (!open) return <button className="ask-fab" onClick={() => setOpen(true)} title="Hỏi thầy AI" aria-label="Hỏi thầy AI"><AskIcon /><span>Hỏi thầy</span></button>;
-  const last = msgs[msgs.length - 1];
   return (
     <div className="ask-panel" role="dialog" aria-label="Hỏi thầy AI">
       <div className="ask-head">
@@ -87,12 +115,11 @@ export function AskTeacher() {
         <button className="btn ghost sm" onClick={() => setOpen(false)} aria-label="Thu nhỏ">✕</button>
       </div>
       <div className="ask-body" ref={box}>
-        {!msgs.length && <div className="ask-empty"><p className="small muted">Hỏi bất cứ điều gì về tiếng Anh / IELTS. Đang làm bài thì hỏi luôn “câu này sao sai?”, thầy xem được màn hình bạn đang mở.</p>
-          <div className="ask-chips">{STARTERS.map((s) => <button key={s} className="chip3" onClick={() => send(s)}>{s}</button>)}</div></div>}
+        {!msgs.length && <div className="ask-empty"><p className="small muted">Chào bạn 👋 Hỏi thầy mọi thứ về tiếng Anh / IELTS, hoặc cần tìm chức năng nào của web. Đang làm bài thì hỏi luôn “câu này sao sai?”, thầy xem được màn hình bạn đang mở.</p>
+          {MENU.map(([h, qs]) => <div key={h} className="ask-menu"><b className="small">{h}</b><div className="ask-chips">{qs.map((q) => <button key={q} className="chip3" onClick={() => send(q)}>{q}</button>)}</div></div>)}</div>}
         {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.r}>{m.r === 'a' ? <Rich t={m.t} /> : m.t}</div>)}
         {busy && <LoadBar key={wait ? 'w' + wait[0] : 'g'} label={wait ? `Thầy đang bận, tự hỏi lại sau ${wait[1]}s (lần ${wait[0] + 1})…` : 'Thầy đang trả lời…'} est={wait ? wait[1] : 8} />}
         {err && <p className="note small">{err}</p>}
-        {!busy && last?.r === 'a' && last.follow?.length ? <div className="ask-chips">{last.follow.map((s) => <button key={s} className="chip3" onClick={() => send(s)}>{s}</button>)}</div> : null}
       </div>
       <label className="ask-page small muted"><input type="checkbox" checked={withPage} onChange={(e) => setWithPage(e.target.checked)} /> Gửi kèm nội dung trang đang mở</label>
       <form className="ask-form" onSubmit={(e) => { e.preventDefault(); send(txt); }}>

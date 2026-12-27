@@ -1,0 +1,21 @@
+{
+  "name": "Hải Trình 9.0 · Học IELTS",
+  "short_name": "Hải Trình",
+  "description": "Lộ trình học IELTS 1-1: từ vựng, ngữ pháp, nghe, nói, viết mỗi ngày.",
+  "lang": "vi",
+  "start_url": "/?src=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060d24",
+  "theme_color": "#060d24",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Học hôm nay", "url": "/hoc-kem", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Từ mới", "url": "/tu-moi", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

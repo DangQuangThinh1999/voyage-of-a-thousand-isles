@@ -22,7 +22,7 @@ const TILES: [Screen, string, string, string, string][] = [
   ['skills', '🎧', 'Nghe & Đọc', 'Bài luyện có giải thích', 'from-violet-500 to-purple-700'],
   ['journal', '✍️', 'Viết', 'Chấm bài 4 tiêu chí', 'from-pink-500 to-rose-600'],
   ['stats', '🏆', 'Thành tựu', 'Cấp độ, huy hiệu, xếp hạng', 'from-yellow-400 to-amber-600'],
-  ['plan', '🗺️', 'Lộ trình', 'Kế hoạch mỗi ngày', 'from-slate-500 to-slate-700'],
+  ['plan', '🗺️', 'Kế hoạch tuần', 'Giáo trình từng tuần', 'from-slate-500 to-slate-700'],
 ];
 
 export function Dashboard({ P }: { P: Progress }) {

@@ -1583,3 +1583,5 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .fr-rows { display: grid; gap: 6px; }
 .fr-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); }
 .fr-row > span { display: grid; gap: 2px; } .fr-row > b { font-size: 1.15rem; font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }
+.drw-grp { display: grid; gap: 2px; } .drw-grp + .drw-grp { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.drw-gh { padding: 2px 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: .7rem; }

@@ -12,19 +12,29 @@ import { Bar } from './ui';
 export const openDrawer = () => { app.drawer = true; emit(); };
 const close = () => { app.drawer = false; emit(); };
 
-const ITEMS: [Screen, string, string, string][] = [
-  ['home', '🏠', 'Trang chính', 'Tổng quan, học tiếp'],
-  ['coach', '🎯', 'Lộ trình 1-1', '2 giờ/ngày: việc cụ thể từng ngày, từ 2.0 trở lên'],
-  ['words', '📗', 'Từ vựng', 'Từ mới, theo cụm, mốc 100 từ'],
-  ['grammar', '📐', 'Ngữ pháp', 'Thư viện, sửa lỗi'],
-  ['ipa', '🔊', 'IPA', 'Bảng âm, trọng âm, nối âm, phân tích câu nói'],
-  ['ielts', '📝', 'Đề IELTS', 'Luyện từng phần đúng format, nghe lại thoải mái'],
-  ['mock', '🏁', 'Thi IELTS', 'Thi thử đầy đủ như thật: nghe 1 lần, tính giờ, ra band'],
-  ['skills', '🎯', 'Luyện tập', 'Đọc · Nghe · Nói · Viết · Ôn từ'],
-  ['habits', '📅', 'Thói quen', 'Bảng tích thói quen mỗi ngày'],
-  ['fun', '🎮', 'Giải trí', 'Trò chơi từ vựng, điền từ theo ảnh'],
-  ['stats', '🏆', 'Thành tựu', 'Cấp độ, xếp hạng'],
-  ['plan', '🗺️', 'Lộ trình', 'Kế hoạch từng tuần'],
+// Gom theo nhóm cho dễ tìm (không bỏ mục nào): học mỗi ngày → học liệu → luyện & thi → khác
+const GROUPS: [string, [Screen, string, string, string][]][] = [
+  ['Học mỗi ngày', [
+    ['coach', '🎯', 'Lộ trình 1-1', '2 giờ/ngày: việc cụ thể từng ngày, từ 2.0 trở lên'],
+    ['review', '🔁', 'Ôn tập', 'Gom mọi lỗi sai + từ đến hạn ôn'],
+    ['home', '🏠', 'Trang chính', 'Tổng quan, học tiếp'],
+  ]],
+  ['Học liệu', [
+    ['words', '📗', 'Từ vựng', 'Từ mới, theo cụm, mốc 100 từ'],
+    ['grammar', '📐', 'Ngữ pháp', 'Thư viện, sửa lỗi'],
+    ['ipa', '🔊', 'Phát âm (IPA)', 'Bảng âm, trọng âm, nối âm, phân tích câu nói'],
+  ]],
+  ['Luyện & thi', [
+    ['skills', '🏋️', 'Luyện tập', 'Đọc · Nghe · Nói · Viết · Ôn từ'],
+    ['ielts', '📝', 'Đề IELTS', 'Luyện từng phần đúng format, nghe lại thoải mái'],
+    ['mock', '🏁', 'Thi IELTS', 'Thi thử đầy đủ như thật: nghe 1 lần, tính giờ, ra band'],
+  ]],
+  ['Khác', [
+    ['habits', '📅', 'Thói quen', 'Bảng tích thói quen mỗi ngày'],
+    ['fun', '🎮', 'Giải trí', 'Trò chơi từ vựng, điền từ theo ảnh'],
+    ['stats', '🏆', 'Thành tựu', 'Cấp độ, xếp hạng'],
+    ['plan', '🗺️', 'Kế hoạch tuần', 'Kế hoạch học từng tuần (giáo trình A1 → B1)'],
+  ]],
 ];
 
 export function Drawer() {
@@ -55,9 +65,13 @@ export function Drawer() {
             </div>
             <button className="drw-search" onClick={() => { close(); openSearch(); }}>🔍 Tìm từ, bài học…</button>
             <nav className="drw-nav">
-              {ITEMS.filter(([s]) => visible(s)).map(([s, ic, n, d]) => (
-                <button key={s} className={s === scr ? 'on' : ''} onClick={() => goTo(s)}><span className="ic">{ic}</span><span><b>{n}</b><small>{d}</small></span></button>
-              ))}
+              {GROUPS.map(([g, items]) => { const list = items.filter(([s]) => visible(s)); return !list.length ? null : (
+                <div key={g} className="drw-grp"><small className="drw-gh">{g}</small>
+                  {list.map(([s, ic, n, d]) => (
+                    <button key={s} className={s === scr ? 'on' : ''} onClick={() => goTo(s)}><span className="ic">{ic}</span><span><b>{n}</b><small>{d}</small></span></button>
+                  ))}
+                </div>
+              ); })}
             </nav>
             <div className="drw-foot">
               <button onClick={() => setTheme(P.settings.theme === 'light' ? 'dark' : 'light')}>{P.settings.theme === 'light' ? '🌙 Giao diện tối' : '☀️ Giao diện sáng'}</button>

@@ -9,6 +9,7 @@ const RATES = [1, 0.85, 0.7];
 export function PlayerBar() {
   const [s, setS] = useState<PlayerState | null>(null);
   useEffect(() => onPlayer(setS), []);
+  useEffect(() => { document.body.classList.toggle('has-plbar', !!s?.on); }, [s?.on]); // nút Hỏi thầy nhích lên trên thanh tua
   if (!s?.on) return null;
   const pct = s.dur ? (s.t / s.dur) * 100 : 0;
   return (

@@ -1,4 +1,5 @@
 import { PlayerBar } from './components/PlayerBar';
+import { AskTeacher } from './components/AskTeacher';
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { startChunkQueue } from './lib/chunkQueue';
 import { installAudioLock } from './lib/audioLock';
@@ -67,6 +68,7 @@ export default function App() {
         <motion.main id="main" key={scr + nav} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}><ErrorBoundary k={scr + nav}><Page /></ErrorBoundary></motion.main>
       </AnimatePresence>
       <PlayerBar />
+      <AskTeacher />
       <Tabs />
       <Toast />
       <VoicePackBar />

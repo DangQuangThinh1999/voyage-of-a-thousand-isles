@@ -44,9 +44,10 @@ const SCHEMA = {
   required: ['status', 'correction', 'better', 'explanation', 'errors', 'meaning', 'tip', 'usesWordCorrectly', 'analysis', 'fixes', 'rules', 'notes', 'conclusion', 'lessons'],
 };
 
+import { sealed } from './_seal.js';
 import { gemini, guard, json } from './_gemini.js';
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req); if (bad) return bad;
   let body: { sentence?: string; word?: string; meaning?: string; context?: string; lessons?: string[] };
   try { body = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -57,3 +58,6 @@ export async function POST(req: Request): Promise<Response> {
   const list = (Array.isArray(body.lessons) ? body.lessons : []).slice(0, 60).map((x) => String(x).slice(0, 60));
   return gemini(SYSTEM, user + (list.length ? `\nDanh sách bài ngữ pháp có sẵn (chọn "lessons" trong đây): ${list.join(' | ')}` : ''), SCHEMA);
 }
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const POST = sealed(POST_);

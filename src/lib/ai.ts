@@ -1,6 +1,7 @@
 // Gọi API AI của app: tự gửi kèm vé đăng nhập (để máy chủ đếm lượt theo người) và báo rõ khi chưa đăng nhập / hết lượt / đủ người.
 import { Cloud } from './cloud';
 import { perm } from './perm';
+import { canSeal, seal, unseal } from './vault';
 import { emit, toast } from '../state/store';
 
 let lastWarn = 0;
@@ -10,7 +11,15 @@ export async function aiFetch(url: string, init: RequestInit = {}): Promise<Resp
   if (!Cloud.resolved) await Cloud.ready();
   const t = await Cloud.token();
   if (t) headers.set('Authorization', 'Bearer ' + t);
-  const r = await fetch(url, { ...init, headers });
+  // 🔒 che nội dung: thân gửi đi + phản hồi JSON đều mã hoá (api/_seal.ts) → tab Network chỉ thấy {"s":"…"}
+  let body = init.body;
+  const sealOn = canSeal() && (body === undefined || body === null || typeof body === 'string');
+  if (sealOn) { headers.set('x-seal', '1'); if (typeof body === 'string') { body = JSON.stringify({ s: await seal(body) }); headers.set('Content-Type', 'application/json'); } }
+  let r = await fetch(url, { ...init, headers, body });
+  if (sealOn && r.headers.get('x-seal') === '1') {
+    const j = await r.json() as { s: string; z?: number }, hd = new Headers(r.headers); hd.delete('x-seal');
+    r = new Response(await unseal(j.s, j.z), { status: r.status, statusText: r.statusText, headers: hd });
+  }
   if ([401, 403, 429].includes(r.status)) {
     const d = await r.clone().json().catch(() => ({} as { error?: string; msg?: string }));
     // chỉ nhắc đăng nhập khi thật sự chưa đăng nhập

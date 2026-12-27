@@ -1,6 +1,7 @@
 // Vercel Function: POST /api/exam — soạn ĐỀ KIỂM TRA mới mỗi lần (Gemini, gói miễn phí) và CHẤM bài một lần khi nộp.
 // part: lr (Nghe + Đọc) | vg (Từ vựng + Ngữ pháp) | ws (đề Viết + Nói, kèm bài mẫu) | grade (chấm Viết + Nói, sửa trọn bài)
 // Đề soạn theo đúng vốn từ người học đã học, trình độ hiện tại và mức IELTS cần đạt; mọi câu có đáp án + căn cứ + giải thích.
+import { sealed } from './_seal.js';
 import { gemini, guard, json } from './_gemini.js';
 import { db, quotaOn } from './_quota.js';
 
@@ -93,7 +94,7 @@ const GRADE_SCHEMA = { type: 'OBJECT', properties: {
 const COUNTRIES = ['the UK', 'Australia', 'Canada', 'the USA', 'New Zealand', 'Ireland', 'Singapore', 'India', 'South Africa', 'Scotland', 'Japan (international school)', 'Germany (international company)'];
 const s = (x: unknown, n: number) => String(x ?? '').slice(0, n);
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let b: any;
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -132,3 +133,6 @@ Bối cảnh gợi ý cho lần soạn này: ${country}. Mã ngẫu nhiên: ${Ma
 ${spec.rule}`;
   return gemini(BASE, user, spec.schema, 0.85, false, 60_000, 160_000);
 }
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const POST = sealed(POST_);

@@ -1,5 +1,6 @@
 // Vercel Function: POST /api/gen — tạo bài luyện MỚI mỗi lần (Gemini, gói miễn phí) theo kỹ năng, cấp độ, chủ đề IELTS.
 // kind: reading | listening | speaking | writing. Đáp án phải có căn cứ trong bài; giải thích bằng tiếng Việt.
+import { sealed } from './_seal.js';
 import { gemini, guard, json } from './_gemini.js';
 import { db, quotaOn } from './_quota.js';
 
@@ -63,7 +64,7 @@ vocab: 5–8 từ/cụm hay trong bài có phiên âm Anh /.../ và nghĩa.`,
   schema: { type: 'OBJECT', properties: { sample: { type: 'STRING' }, vi: { type: 'STRING' }, notes: { type: 'ARRAY', items: { type: 'STRING' } }, vocab: VOCAB }, required: ['sample', 'vi', 'notes', 'vocab'] },
 };
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 60); if (bad) return bad;
   let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -115,7 +116,7 @@ const BANDS: Record<string, string> = { A1: '2.0–3.0', A2: '3.5–4.0', B1: '4
 const vnHour = () => { const d = new Date(Date.now() + 7 * 3600_000); return d.toISOString().slice(0, 13).replace('T', '-'); };
 const making = new Map<string, Promise<unknown>>();
 
-export async function GET(req: Request): Promise<Response> {
+async function GET_(req: Request): Promise<Response> {
   const u = new URL(req.url), kind = String(u.searchParams.get('kind')), cefr = String(u.searchParams.get('cefr') || 'B1').slice(0, 2);
   if (!u.searchParams.has('hourly') || !SPEC[kind] || kind === 'sample' || !BANDS[cefr]) return json({ error: 'bad_request' }, 400);
   if (!quotaOn()) return json({ error: 'not_configured' }, 503);
@@ -141,3 +142,7 @@ export async function GET(req: Request): Promise<Response> {
   try { const data = await making.get(id); return json({ slot, ...(data as object) }); }
   catch (e) { return json({ error: (e as Error).message === 'quota' ? 'quota' : 'busy' }, 503); }
 }
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const GET = sealed(GET_);
+export const POST = sealed(POST_);

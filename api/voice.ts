@@ -1,12 +1,13 @@
 // Vercel Function: POST /api/voice — đọc bài nghe bằng GIỌNG AI THẦN KINH (Gemini TTS) cho giống đề IELTS:
 // hội thoại 2 người 2 giọng (nam/nữ), giọng Anh/Úc/Mỹ theo đề, tốc độ tự nhiên, đúng trọng âm, nối âm, ngữ điệu.
 // body: { lines: [{ g: 'f'|'m', text }], accent?: string }  →  audio/wav. Trình duyệt lưu lại (Cache API) nên nghe lại không tốn lượt.
+import { sealed } from './_seal.js';
 import { guard, json } from './_gemini.js';
 
 const MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'];
 const VOICE = { f: 'Kore', m: 'Charon' } as const;
 /** GET /api/voice → cho biết đang cấu hình giọng nào (để kiểm tra, không lộ khoá) */
-export async function GET(): Promise<Response> {
+async function GET_(): Promise<Response> {
   const now = Date.now();
   return json({ order: ENGINES, engines: ENGINES.map((e) => ({ id: e, on: on(e), resting: (rest[e] || 0) > now })) });
 }
@@ -20,7 +21,7 @@ function wav(pcm: Uint8Array, rate = 24000): Uint8Array {
   const out = new Uint8Array(44 + pcm.length); out.set(new Uint8Array(h.buffer), 0); out.set(pcm, 44); return out;
 }
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   // giọng đọc không trừ lượt AI của người học (cost 0), chỉ giới hạn chống lạm dụng theo IP
   const bad = await guard(req, 300, 0); if (bad) return bad;
   let b: { lines?: { g?: string; text?: string }[]; accent?: string; engine?: string };
@@ -245,3 +246,7 @@ async function deepgramTTS(lines: L[], accent: string): Promise<Response | strin
   return typeof r === 'string' ? r : audio(r, 'audio/mpeg', 'deepgram');
 }
 const RUN: Record<string, (l: L[], a: string) => Promise<Response | string>> = { elevenlabs: elevenTTS, deepgram: deepgramTTS, cartesia: cartesiaTTS, gemini: geminiTTS };
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const GET = sealed(GET_);
+export const POST = sealed(POST_);

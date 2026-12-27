@@ -3,6 +3,7 @@
 // part "listen": đoạn nghe 3 câu kiểu IELTS, giấu câu đầu/cuối.
 // part "cloze": điền từ vào đoạn 2 câu kiểu IELTS (🎯 Lộ trình, bước Từ vựng).
 // part "grade": chấm bản dịch cả câu/đoạn của người học, sửa trọn vẹn, chỉ ra từng lỗi có giải thích.
+import { sealed } from './_seal.js';
 import { gemini, guard, json } from './_gemini.js';
 
 const GEN_SYS = `Bạn là giáo viên tiếng Anh bản xứ dạy người Việt, soạn bài HỌC TỪ VỰNG THEO CỤM.
@@ -64,7 +65,7 @@ Viết các đoạn nghe NGẮN, mỗi đoạn ĐÚNG 3 câu do 1 người nói,
 const LISTEN_SCHEMA = { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
   ctx: { type: 'STRING' }, lines: { type: 'ARRAY', items: { type: 'STRING' } }, gap: { type: 'INTEGER' }, vi: { type: 'STRING' } }, required: ['ctx', 'lines', 'gap', 'vi'] } } }, required: ['items'] };
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 120); if (bad) return bad;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let b: any;
@@ -160,3 +161,6 @@ summary_vi: nhận xét chung + 2–3 việc cần luyện.`;
   }
   return json({ error: 'bad_part' }, 400);
 }
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const POST = sealed(POST_);

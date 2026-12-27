@@ -1,6 +1,7 @@
 // Vercel Function: POST /api/talk — giám khảo IELTS (Gemini) đáp lại câu trả lời nói của người học:
 // mode 'ask' = 🧑‍🏫 Hỏi thầy (khung chat nổi): trả lời câu hỏi tự do của người học, có thể kèm nội dung bài đang mở.
 // lời đáp tự nhiên + câu hỏi tiếp, nhận xét tiếng Việt, câu trả lời tốt hơn dựa trên ý của người học, phát hiện đọc lại câu hỏi.
+import { sealed } from './_seal.js';
 import { gemini, guard, json } from './_gemini.js';
 
 const SYSTEM = `Bạn là giám khảo IELTS Speaking thân thiện, đang luyện nói với người Việt (trình độ được cho).
@@ -43,7 +44,7 @@ const ASK_SCHEMA = { type: 'OBJECT', properties: {
     examples: { type: 'ARRAY', items: { type: 'OBJECT', properties: { en: { type: 'STRING' }, ipa: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['en', 'vi'] } } }, required: ['h', 'points'] } },
 }, required: ['intro', 'blocks', 'tip', 'follow'] };
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req); if (bad) return bad;
   let b: { question?: string; answer?: string; cefr?: string; part?: string; sample?: boolean; use?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -74,3 +75,6 @@ export async function POST(req: Request): Promise<Response> {
   const user = !a.trim() ? head + 'Người học CHƯA trả lời, xin câu trả lời mẫu: echo false, errors rỗng, better = câu trả lời mẫu 2–3 câu tự nhiên đúng trình độ, feedback_vi = gợi ý cách trả lời (ý chính → lý do → ví dụ), reply = lời giám khảo ngắn.' : head + `Người học trả lời (máy nghe được): "${a}"`;
   return gemini(SYSTEM, user, SCHEMA, 0.5, true);
 }
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const POST = sealed(POST_);

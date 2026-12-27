@@ -127,7 +127,7 @@ export async function poolIds(key: string, force = false): Promise<string[]> {
   const base = baseOf(key), c = pool[base];
   if (c && !force && Date.now() - c.at < 180_000) return c.ids;
   try {
-    const r = await fetch('/api/bank?base=' + encodeURIComponent(base)), d = await r.json();
+    const r = await aiFetch('/api/bank?base=' + encodeURIComponent(base)), d = await r.json();
     const ids = (d.items || []).map((x: { id: string }) => 'db:' + x.id);
     pool[base] = { at: Date.now(), ids }; return ids;
   } catch { return c?.ids || []; }
@@ -139,7 +139,7 @@ export const bankDone = (id: string) => (app.P.exd || []).includes(id);
 export async function openBankExam(key: string, sid: string) {
   let m: { cefr: string; band: string; exam: Exam };
   try {
-    if (sid.startsWith('db:')) { const r = await fetch('/api/bank?id=' + encodeURIComponent(sid.slice(3))); if (!r.ok) throw new Error(); m = await r.json(); }
+    if (sid.startsWith('db:')) { const r = await aiFetch('/api/bank?id=' + encodeURIComponent(sid.slice(3))); if (!r.ok) throw new Error(); m = await r.json(); }
     else m = (await BANK[`../../data/exams/${sid}.json`]()).default;
   } catch { toast('⚠️ Không tải được đề này, thử đề khác'); return; }
   const ids = await bankIdsAll(key), ctx = await contextOf(key), X = JSON.parse(JSON.stringify(m.exam)) as Exam;

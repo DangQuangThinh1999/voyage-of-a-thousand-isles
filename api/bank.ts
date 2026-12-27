@@ -2,13 +2,14 @@
 // GET ?base=w03        → danh sách id đề của nhóm (tuần 1–12: wNN, các tuần sau theo band: b6.5…) + số lượng
 // GET ?id=XXX          → nội dung một đề
 // POST { base, cefr, band, exam } (cần đăng nhập) → lưu đề, trả id. Không tốn lượt AI. Mỗi nhóm chỉ giữ 3 đề mới nhất.
+import { sealed } from './_seal.js';
 import { json } from './_gemini.js';
 import { db, quotaOn, who } from './_quota.js';
 
 const COL = 'exbank', KEEP = 3;
 const okBase = (b: string) => /^(w\d{2}|b\d\.\d|u[a-z0-9-]{1,40})$/.test(b);
 
-export async function GET(req: Request): Promise<Response> {
+async function GET_(req: Request): Promise<Response> {
   if (!quotaOn()) return json({ items: [] });
   const u = new URL(req.url), base = u.searchParams.get('base') || '', id = u.searchParams.get('id') || '';
   if (id) {
@@ -28,7 +29,7 @@ export async function GET(req: Request): Promise<Response> {
   return json({ items: s.docs.map((d) => ({ id: d.id, created: d.get('created') })).sort((a, b) => a.created - b.created) });
 }
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   if (!quotaOn()) return json({ error: 'not_configured' }, 503);
   const u = await who(req);
   if (!u) return json({ error: 'login_required' }, 401);
@@ -46,3 +47,7 @@ export async function POST(req: Request): Promise<Response> {
   await Promise.all(old.map((d) => d.ref.delete()));
   return json({ id: ref.id, removed: old.length });
 }
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const GET = sealed(GET_);
+export const POST = sealed(POST_);

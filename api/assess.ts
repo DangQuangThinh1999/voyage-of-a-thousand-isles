@@ -1,5 +1,6 @@
 // Vercel Function: POST /api/assess — chấm một bài NÓI dài theo chủ đề, hoặc bài VIẾT IELTS (kind: 'writing') (Gemini): điểm 4 tiêu chí IELTS,
 // từng câu sai (câu gốc → câu sửa → loại lỗi → giải thích), từ vựng đã dùng / nên dùng, bài đã sửa, bài mẫu nâng cấp.
+import { sealed } from './_seal.js';
 import { gemini, guard, json } from './_gemini.js';
 
 const SYSTEM = `Bạn là giám khảo IELTS Speaking và giáo viên tiếng Anh cho người Việt. Chấm bài NÓI dài của người học (chữ do máy nhận giọng nói, có thể thiếu dấu câu và đôi chỗ nghe nhầm; đừng trừ điểm dấu câu/viết hoa, và nếu một từ rõ ràng do máy nghe nhầm thì ghi chú "có thể do máy nghe nhầm").
@@ -39,7 +40,7 @@ const SCHEMA = {
   required: ['overall', 'bands', 'errors', 'used_vocab', 'missed_vocab', 'upgrade_vocab', 'corrected', 'model', 'strengths_vi', 'next_vi'],
 };
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 40); if (bad) return bad;
   let b: { task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -59,3 +60,6 @@ Thời gian nói: ${Math.round(Number(b.seconds) || 0)} giây.
 Bài nói (máy nghe được): "${text}"`;
   return gemini(SYSTEM, user, SCHEMA, 0.2, true);
 }
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const POST = sealed(POST_);

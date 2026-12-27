@@ -1,5 +1,6 @@
 // Vercel Function: POST /api/ielts { part, band? } — soạn 1 PHẦN đề IELTS Academic đúng chuẩn format thi thật (Gemini):
 // L1–L4 (Listening Part 1–4), R1–R3 (Reading Passage 1–3), W1–W2 (Writing Task 1–2), S (Speaking Part 1–3).
+import { sealed } from './_seal.js';
 import { gemini, guard, json } from './_gemini.js';
 
 const SYS = `Bạn là người ra đề IELTS (Cambridge IELTS Academic) nhiều năm kinh nghiệm. Bám theo format của CÁC ĐỀ GẦN ĐÂY NHẤT (Cambridge IELTS 17, 18, 19, 20 và đề thi thật 2022–2026, cả bản thi trên máy tính): chủ đề, độ khó, dạng câu, cách ra bẫy như đề mới nhất, không dùng kiểu đề cũ đã bỏ. Soạn đề GIỐNG HỆT format, độ dài, văn phong, cách đánh số câu,
@@ -49,7 +50,7 @@ Nhóm "27–31" "Choose the correct letter, A, B, C or D." (mcq); nhóm "32–36
   S: `SPEAKING (cả 3 phần): part1 = 2 chủ đề quen thuộc, mỗi chủ đề 4 câu hỏi (vd "Let's talk about your hometown. ...") → mảng 8 câu; cue = Part 2 cue card: topic "Describe a ..." + points ["You should say:", "what ...", "when ...", "who ...", "and explain ..."] (4 points, không gồm "You should say") + follow (1 câu hỏi tiếp theo ngắn); part3 = 5 câu thảo luận sâu liên quan chủ đề Part 2.`,
 };
 
-export async function POST(req: Request): Promise<Response> {
+async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 30, 1); if (bad) return bad;
   let b: { part?: string; band?: string; avoid?: string[] };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -150,3 +151,6 @@ const VAR: Record<string, string[]> = {
   R3: ['', 'Thay nhóm 37–40 bằng "Complete the summary using the list of words/phrases, A–I, below." (type match; options nhóm A–I; q là câu tóm tắt có ____).',
     'Thay nhóm YES/NO/NOT GIVEN bằng "Look at the following statements and the list of people below. Match each statement with the correct person, A–D." (type match).'],
 };
+
+// 🔒 che nội dung gửi/nhận (api/_seal.ts)
+export const POST = sealed(POST_);

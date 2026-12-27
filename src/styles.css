@@ -1535,3 +1535,21 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .ask-form textarea { flex: 1; resize: none; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: inherit; padding: 8px 10px; font: inherit; }
 .ask-menu { display: grid; gap: 6px; margin-top: 10px; }
 .ask-link { border: 0; background: rgba(34,211,238,.14); color: var(--pri); font: inherit; font-weight: 800; padding: 1px 8px; border-radius: 8px; cursor: pointer; }
+.akx { display: grid; gap: 10px; }
+.akx p { margin: 0; }
+.akx-block { display: grid; gap: 6px; }
+.akx-h { font-weight: 800; font-size: .95rem; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+.akx-block ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.akx-ex { padding: 8px 10px; border-radius: 10px; background: rgba(34,211,238,.06); border-left: 3px solid var(--pri); display: grid; gap: 2px; }
+.akx-en b { font-weight: 700; }
+.akx-ipa { font-size: .8rem; color: var(--muted); font-family: ui-monospace, monospace; }
+.akx-vi { font-size: .85rem; color: var(--muted); }
+.akx-tip { padding: 8px 10px; border-radius: 10px; background: rgba(250,204,21,.1); border: 1px solid rgba(250,204,21,.3); font-size: .88rem; }
+/* Hỏi thầy: gọn hơn */
+.ask-msg.a { max-width: 100%; background: none; border: 0; padding: 2px 2px 6px; border-bottom: 1px dashed var(--line); border-radius: 0; }
+.ask-msg.u { max-width: 80%; }
+.ask-eye { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: none; opacity: .45; cursor: pointer; font-size: 1rem; }
+.ask-eye.on { opacity: 1; border-color: var(--pri); background: rgba(34,211,238,.1); }
+@media (max-width: 560px) {
+  .ask-panel { left: 8px; right: 8px; width: auto; top: 64px; height: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
+}

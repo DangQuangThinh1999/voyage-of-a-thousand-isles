@@ -5,10 +5,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { aiFetch } from '../lib/ai';
 import { untilOk } from '../lib/retry';
 import { LoadBar } from './Progress';
+import { AudioButton } from './AudioButton';
 import { TABS } from './Tabs';
 import { SLUG, SUB, type Screen } from '../state/store';
 
-interface Msg { r: 'u' | 'a'; t: string; follow?: string[] }
+interface Ex { en: string; ipa?: string; vi: string }
+interface Ans { intro?: string; tip?: string; blocks?: { h?: string; points?: string[]; examples?: Ex[] }[] }
+interface Msg { r: 'u' | 'a'; t: string; a?: Ans }
 const KEY = 'ht-ask-v2', TTL = 24 * 3600e3;
 if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('ht-ask-v1');
 /** Lịch sử chat: quá 24 giờ kể từ tin đầu tiên → xoá */
@@ -56,15 +59,39 @@ const okPath = (p: string) => { const base = p.split('?')[0]; return base === '/
 const goPath = (p: string) => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate')); };
 
 /** **đậm** + dòng "- " thành gạch đầu dòng */
-function Rich({ t }: { t: string }) {
+/** Câu trả lời có cấu trúc: mở đầu → các mục (tiêu đề, ý chính, thẻ ví dụ 🔊 + IPA + nghĩa) → 💡 mẹo */
+function Answer({ a }: { a: Ans }) {
+  return (
+    <div className="akx">
+      {a.intro && <Rich t={a.intro} />}
+      {(a.blocks || []).map((b, i) => (
+        <div key={i} className="akx-block">
+          {b.h && <div className="akx-h">{b.h}</div>}
+          {!!b.points?.length && <ul>{b.points.map((p, k) => <li key={k}><Rich t={p} inline /></li>)}</ul>}
+          {(b.examples || []).map((e, k) => (
+            <div key={k} className="akx-ex">
+              <div className="akx-en"><AudioButton text={e.en} className="icon xs" /> <b>{e.en}</b></div>
+              {e.ipa && <div className="akx-ipa">{e.ipa.startsWith('/') ? e.ipa : `/${e.ipa}/`}</div>}
+              <div className="akx-vi">{e.vi}</div>
+            </div>
+          ))}
+        </div>
+      ))}
+      {a.tip && <div className="akx-tip">💡 <Rich t={a.tip} inline /></div>}
+    </div>
+  );
+}
+
+function Rich({ t, inline: one }: { t: string; inline?: boolean }) {
   const inline = (s: string) => s.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^)\s]*\))/g).map((x, i) => {
     if (x.startsWith('**') && x.endsWith('**')) return <b key={i}>{x.slice(2, -2)}</b>;
     const m = x.match(/^\[([^\]]+)\]\((\/[^)\s]*)\)$/);
     return m ? (okPath(m[2]) ? <button key={i} className="ask-link" onClick={() => goPath(m[2])}>{m[1]} →</button> : <b key={i}>{m[1]}</b>) : x;
   });
+  if (one) return <>{inline(t)}</>;
   const out: ReactNode[] = []; let ul: ReactNode[] = [];
   const flush = () => { if (ul.length) { out.push(<ul key={'u' + out.length}>{ul}</ul>); ul = []; } };
-  t.split('\n').forEach((l, i) => {
+  t.replace(/([.:!?)])\s+-\s+/g, '$1\n- ').split('\n').forEach((l, i) => {
     const m = l.match(/^\s*[-•*]\s+(.*)/);
     if (m) ul.push(<li key={i}>{inline(m[1])}</li>);
     else { flush(); if (l.trim()) out.push(<p key={i}>{inline(l)}</p>); }
@@ -91,7 +118,7 @@ export function AskTeacher() {
     const next: Msg[] = [...msgs, { r: 'u', t: q }]; setMsgs(next); setTxt(''); setErr(''); setBusy(true); setWait(null);
     const id = ++run.current, page = withPage ? pageText() : '';
     // thầy bận / lỗi mạng → tự hỏi lại; chưa đăng nhập / hết lượt → dừng, báo rõ
-    const r = await untilOk<{ answer?: string; follow?: string[]; stop?: string }>(async () => {
+    const r = await untilOk<Ans & { answer?: string; stop?: string }>(async () => {
       try {
         const res = await aiFetch('/api/talk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'ask', msgs: next.map(({ r, t }) => ({ r, t })), page, site: siteMap(), at: location.pathname + location.search }) });
         const d = await res.json().catch(() => ({}));
@@ -102,7 +129,7 @@ export function AskTeacher() {
     }, (k, sec) => setWait([k, sec]), () => run.current === id);
     if (run.current !== id) return;
     setBusy(false); setWait(null);
-    if (r?.answer) setMsgs([...next, { r: 'a', t: r.answer, follow: (r.follow || []).slice(0, 3) }]);
+    if (r?.answer) setMsgs([...next, { r: 'a', t: r.answer, a: r.blocks ? { intro: r.intro, tip: r.tip, blocks: r.blocks } : undefined }]);
     else if (r?.stop) setErr(r.stop);
   }
   const stop = () => { run.current++; setBusy(false); setWait(null); };
@@ -110,19 +137,20 @@ export function AskTeacher() {
   return (
     <div className="ask-panel" role="dialog" aria-label="Hỏi thầy AI">
       <div className="ask-head">
-        <AskIcon size={26} /><b>Hỏi thầy</b><span className="small muted flex-1">gia sư AI · tự xoá sau 24 giờ</span>
+        <AskIcon size={26} /><b>Hỏi thầy</b><span className="small muted flex-1">tự xoá sau 24h</span>
         {msgs.length > 0 && <button className="btn ghost sm" onClick={() => { stop(); setMsgs([]); setErr(''); }} title="Cuộc trò chuyện mới">🗑️</button>}
         <button className="btn ghost sm" onClick={() => setOpen(false)} aria-label="Thu nhỏ">✕</button>
       </div>
       <div className="ask-body" ref={box}>
         {!msgs.length && <div className="ask-empty"><p className="small muted">Chào bạn 👋 Hỏi thầy mọi thứ về tiếng Anh / IELTS, hoặc cần tìm chức năng nào của web. Đang làm bài thì hỏi luôn “câu này sao sai?”, thầy xem được màn hình bạn đang mở.</p>
           {MENU.map(([h, qs]) => <div key={h} className="ask-menu"><b className="small">{h}</b><div className="ask-chips">{qs.map((q) => <button key={q} className="chip3" onClick={() => send(q)}>{q}</button>)}</div></div>)}</div>}
-        {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.r}>{m.r === 'a' ? <Rich t={m.t} /> : m.t}</div>)}
+        {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.r}>{m.r === 'a' ? (m.a ? <Answer a={m.a} /> : <Rich t={m.t} />) : m.t}</div>)}
         {busy && <LoadBar key={wait ? 'w' + wait[0] : 'g'} label={wait ? `Thầy đang bận, tự hỏi lại sau ${wait[1]}s (lần ${wait[0] + 1})…` : 'Thầy đang trả lời…'} est={wait ? wait[1] : 8} />}
         {err && <p className="note small">{err}</p>}
       </div>
-      <label className="ask-page small muted"><input type="checkbox" checked={withPage} onChange={(e) => setWithPage(e.target.checked)} /> Gửi kèm nội dung trang đang mở</label>
+      
       <form className="ask-form" onSubmit={(e) => { e.preventDefault(); send(txt); }}>
+        <button type="button" className={"ask-eye" + (withPage ? " on" : "")} onClick={() => setWithPage(!withPage)} title={withPage ? "Thầy đang xem trang bạn mở (bấm để tắt)" : "Bật để thầy xem trang bạn đang mở"} aria-pressed={withPage}>👁️</button>
         <textarea value={txt} rows={2} placeholder="Gõ câu hỏi… (Enter để gửi)" onChange={(e) => setTxt(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(txt); } }} />
         {busy ? <button type="button" className="btn ghost" onClick={stop}>Dừng</button> : <button className="btn" disabled={!txt.trim()}>Gửi</button>}

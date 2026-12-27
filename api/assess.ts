@@ -5,8 +5,8 @@ import { gemini, guard, json } from './_gemini.js';
 
 const SYSTEM = `Bạn là giám khảo IELTS Speaking và giáo viên tiếng Anh cho người Việt. Chấm bài NÓI dài của người học (chữ do máy nhận giọng nói, có thể thiếu dấu câu và đôi chỗ nghe nhầm; đừng trừ điểm dấu câu/viết hoa, và nếu một từ rõ ràng do máy nghe nhầm thì ghi chú "có thể do máy nghe nhầm").
 Chấm đúng theo mô tả band IELTS, công bằng, so với trình độ mục tiêu.
-- bands: Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy (thang 0–9, bước 0.5) + comment_vi cụ thể, có trích ví dụ từ bài. Pronunciation không chấm được từ chữ, bỏ qua (app tự thêm từ độ rõ giọng nói).
-- overall: trung bình 3 tiêu chí (bước 0.5).
+- bands: Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy — mỗi tiêu chí là SỐ NGUYÊN 0–9 như giám khảo thật (band descriptors chỉ có band nguyên; 0.5 chỉ có ở điểm tổng) + comment_vi cụ thể, có trích ví dụ từ bài. Pronunciation không chấm được từ chữ, bỏ qua (app tự thêm từ độ rõ giọng nói).
+- overall: trung bình 3 tiêu chí, làm tròn tới 0.5 gần nhất.
 - errors: liệt kê TẤT CẢ lỗi, từng câu: original (nguyên văn câu có lỗi), corrected (câu đã sửa), type (một trong: tense, agreement, article, preposition, word order, word choice, word form, plural, missing word, extra word, collocation, other), type_vi (tên loại lỗi tiếng Việt), explain_vi (giải thích dễ hiểu vì sao sai và quy tắc đúng).
 - used_vocab: các từ trong danh sách gợi ý mà người học đã dùng đúng. missed_vocab: từ gợi ý chưa dùng.
 - upgrade_vocab: 5 từ/cụm nâng cao thay cho từ đơn giản người học đã dùng (w, ipa Anh /.../, vi, replaces, example).
@@ -15,10 +15,10 @@ Chấm đúng theo mô tả band IELTS, công bằng, so với trình độ mụ
 - strengths_vi: 2–3 điểm mạnh. next_vi: 3 việc cụ thể cần luyện tiếp.`;
 
 const SYSTEM_W = `Bạn là giám khảo IELTS Writing và giáo viên tiếng Anh cho người Việt. Chấm bài VIẾT theo đúng mô tả band công khai của IELTS (public band descriptors), công bằng, nghiêm như giám khảo thật.
-- bands: đúng 4 tiêu chí theo thứ tự: "Task Achievement" (Task 1) hoặc "Task Response" (Task 2), "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy" (thang 0–9, bước 0.5) + comment_vi cụ thể, trích ví dụ từ bài.
+- bands: đúng 4 tiêu chí theo thứ tự: "Task Achievement" (Task 1) hoặc "Task Response" (Task 2), "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy" — mỗi tiêu chí là SỐ NGUYÊN 0–9 (band descriptors chỉ có band nguyên; 0.5 chỉ có ở điểm tổng) + comment_vi cụ thể, trích ví dụ từ bài.
 - Task 1: có overview (xu hướng/đặc điểm chính) không, số liệu có đúng với dữ liệu biểu đồ được cung cấp không, có so sánh không; không nêu ý kiến cá nhân. Task 2: trả lời đủ mọi phần của đề, quan điểm rõ ràng xuyên suốt, ý được phát triển và có ví dụ.
 - Thiếu số từ tối thiểu → trừ điểm Task Achievement/Response như giám khảo thật và nói rõ trong comment_vi. Lạc đề → TA/TR tối đa 4–5.
-- overall: trung bình 4 tiêu chí, làm tròn theo bước 0.5.
+- overall: trung bình 4 tiêu chí, làm tròn tới 0.5 gần nhất.
 - errors: liệt kê TẤT CẢ lỗi, từng câu: original (nguyên văn câu có lỗi), corrected, type (tense, agreement, article, preposition, word order, word choice, word form, plural, missing word, extra word, collocation, punctuation, other), type_vi, explain_vi.
 - used_vocab, missed_vocab: để mảng rỗng.
 - upgrade_vocab: 5 từ/cụm học thuật thay cho từ đơn giản người học đã dùng (w, ipa Anh /.../, vi, replaces, example).
@@ -40,6 +40,17 @@ const SCHEMA = {
   required: ['overall', 'bands', 'errors', 'used_vocab', 'missed_vocab', 'upgrade_vocab', 'corrected', 'model', 'strengths_vi', 'next_vi'],
 };
 
+/** Chuẩn IELTS: mỗi tiêu chí là band NGUYÊN; overall = trung bình làm tròn tới 0.5 (AI lỡ cho 5.5 ở 1 tiêu chí thì sửa lại) */
+export async function whole(r: Response): Promise<Response> {
+  if (!r.ok) return r;
+  const d = await r.json() as { bands?: { band: number }[]; overall?: number; [k: string]: unknown };
+  if (Array.isArray(d.bands) && d.bands.length) {
+    for (const x of d.bands) x.band = Math.max(0, Math.min(9, Math.round(Number(x.band) || 0)));
+    d.overall = Math.round((d.bands.reduce((a, x) => a + x.band, 0) / d.bands.length) * 2) / 2;
+  }
+  return json(d);
+}
+
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 40); if (bad) return bad;
   let b: { task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
@@ -51,14 +62,14 @@ async function POST_(req: Request): Promise<Response> {
     const uw = `Writing Task ${min <= 150 ? 1 : 2}, yêu cầu tối thiểu ${min} từ; bài có ${wc} từ.
 Đề: ${String(b.task || '').slice(0, 1200)}${b.data ? `\nDữ liệu biểu đồ (để kiểm tra số liệu): ${String(b.data).slice(0, 2000)}` : ''}
 Bài viết: "${text}"`;
-    return gemini(SYSTEM_W, uw, SCHEMA, 0.2, true);
+    return whole(await gemini(SYSTEM_W, uw, SCHEMA, 0.2, true));
   }
   const user = `Trình độ mục tiêu: ${String(b.cefr || 'A2').slice(0, 4)}.
 Đề: ${String(b.task || '').slice(0, 600)}
 Từ vựng gợi ý: ${(Array.isArray(b.vocab) ? b.vocab : []).slice(0, 12).join(', ')}
 Thời gian nói: ${Math.round(Number(b.seconds) || 0)} giây.
 Bài nói (máy nghe được): "${text}"`;
-  return gemini(SYSTEM, user, SCHEMA, 0.2, true);
+  return whole(await gemini(SYSTEM, user, SCHEMA, 0.2, true));
 }
 
 // 🔒 che nội dung gửi/nhận (api/_seal.ts)

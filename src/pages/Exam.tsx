@@ -282,7 +282,7 @@ function SpeakQ({ E, i, part, q, vi, points, long }: { E: ExamState; i: number; 
     setErr(''); setBusy(true); setLive('');
     E.ans.tries[i] = tries + 1; saveAns(); emit();
     try {
-      const h = await hear({ onText: setLive, silenceMs: 3000, maxMs: long ? 150000 : 60000 });
+      const h = await hear({ onText: setLive, silenceMs: 3000, maxMs: long ? 120000 : 60000 });
       if (h.text) { E.ans.speak[i] = h.text; saveAns(); }
       else setErr('Chưa nghe thấy gì, thử nói to và gần micro hơn.');
     } catch (e) { setErr(micErr(e)); }

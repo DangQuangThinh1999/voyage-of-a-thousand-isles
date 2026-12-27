@@ -90,7 +90,7 @@ function IeltsSpeaking() {
     reset(); setBusy(true); micLive.reset();
     const t0 = Date.now();
     try {
-      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: part === '2' ? 5000 : 3500, maxMs: part === '2' ? 130000 : 60000 });
+      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: part === '2' ? 5000 : 3500, maxMs: part === '2' ? 120000 : 60000 });
       const sec = (Date.now() - t0) / 1000;
       setSay({ text: h.text, audio: h.audio, sec });
       const echo = isEcho(q.q, h.text);

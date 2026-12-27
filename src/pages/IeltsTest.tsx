@@ -174,7 +174,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
       {T.cue && <section className="card ie-group"><b className="ie-range">PART 2 · Long turn (1 phút chuẩn bị + 1–2 phút nói)</b>
         <div className="ie-box ie-cue"><b>{T.cue.topic}</b><div>You should say:</div><ul>{T.cue.points.map((p) => <li key={p}>{p}</li>)}</ul></div>
         <p className="ie-instr">You will have to talk about the topic for one to two minutes. You have one minute to think about what you are going to say. You can make some notes to help you if you wish.</p>
-        <RecordBack label="⏺ Ghi âm bài nói Part 2" maxMs={130000} />
+        <RecordBack label="⏺ Ghi âm bài nói Part 2 (tối đa 2 phút)" maxMs={120000} />
         {T.cue.follow && <p className="small"><b>Follow-up:</b> {T.cue.follow}</p>}
       </section>}
       <section className="card ie-group"><b className="ie-range">PART 3 · Discussion (4–5 phút)</b>

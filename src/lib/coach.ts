@@ -15,7 +15,8 @@ export interface CoachResult { band: number; criteria: Criterion[]; issues: Gram
 const clamp = (b: number) => Math.max(3, Math.min(9, Math.round(b * 2) / 2));
 export const half = (x: number) => Math.round(x * 2) / 2; // làm tròn điểm tổng như IELTS: .25 → .5, .75 → lên 1
 /** Pronunciation ước lượng từ độ chắc của máy nhận giọng (0–1) */
-export const pronBand = (conf: number) => clamp(conf >= 0.93 ? 7.5 : conf >= 0.88 ? 6.5 : conf >= 0.8 ? 5.5 : conf >= 0.7 ? 4.5 : 3.5);
+/** IELTS chấm mỗi tiêu chí bằng band nguyên → 7 / 6 / 5 / 4 / 3 */
+export const pronBand = (conf: number) => clamp(conf >= 0.93 ? 7 : conf >= 0.88 ? 6 : conf >= 0.8 ? 5 : conf >= 0.7 ? 4 : 3);
 
 function lexical(text: string) {
   const words = (text.toLowerCase().match(/[a-z']+/g) || []);

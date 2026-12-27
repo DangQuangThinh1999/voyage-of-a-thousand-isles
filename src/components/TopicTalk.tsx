@@ -27,7 +27,7 @@ export interface Assess {
 const LV: Record<string, { key: 'e' | 'm' | 'h'; kind: 'easy' | 'mid' | 'hard'; sec: string; words: number }> = {
   A1: { key: 'e', kind: 'easy', sec: '30–45 giây', words: 30 }, A2: { key: 'e', kind: 'easy', sec: '45–60 giây', words: 50 },
   B1: { key: 'm', kind: 'mid', sec: '1–2 phút', words: 100 }, B2: { key: 'h', kind: 'hard', sec: '1,5–2 phút', words: 150 },
-  C1: { key: 'h', kind: 'hard', sec: '2 phút', words: 180 }, C2: { key: 'h', kind: 'hard', sec: '2–2,5 phút', words: 200 },
+  C1: { key: 'h', kind: 'hard', sec: '2 phút', words: 180 }, C2: { key: 'h', kind: 'hard', sec: '2 phút', words: 200 },
 };
 const OUTLINE: Record<'easy' | 'mid' | 'hard', string[]> = {
   easy: ['Câu mở: nói thẳng chủ đề (I want to talk about…)', '2–3 câu thông tin: ai, ở đâu, khi nào, làm gì', '1 câu lý do: because…', 'Câu kết: I really like / I think…'],
@@ -68,7 +68,7 @@ export function TopicTalk() {
     reset(); setBusy(true); micLive.reset();
     const t0 = Date.now();
     try {
-      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 3000, maxMs: 180000 });
+      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 3000, maxMs: 120000 }) // IELTS Part 2: giám khảo dừng ở đúng 2 phút;
       setText(h.text); setAudio(h.audio); setConf(h.conf); setSec((Date.now() - t0) / 1000 - 3);
     } catch (e) { setErr(micErr(e)); }
     setBusy(false); micLive.reset();
@@ -123,7 +123,7 @@ export function TopicTalk() {
             <div className="flex justify-between small"><b>🗒️ Máy nghe được (sửa nếu máy nghe nhầm)</b><span className={words >= L.words ? 'okc' : 'muted'}>{words}/{L.words} từ{sec > 0 ? ` · ${Math.round(sec)} giây` : ''}</span></div>
             <textarea className="ans mt-1" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Bài nói của bạn…" />
             <Bar pct={(words / L.words) * 100} color={words >= L.words ? 'var(--good)' : 'var(--pri)'} h={6} />
-            <ListenBack audio={audio} maxMs={180000} />
+            <ListenBack audio={audio} maxMs={120000} />
             <button className="btn big glow w-full mt-3" disabled={grading || words < 5} onClick={grade}>{grading ? '⏳ Đang chấm chi tiết… (20–40 giây)' : res || local ? '🔁 Chấm lại' : '🧑‍🏫 Chấm bài'}</button>
             {grading && <div className="mt-2"><StepProgress steps={['Gửi bài nói', 'AI chấm 4 tiêu chí + từng lỗi', 'Tổng hợp bài sửa, bài mẫu']} step={1} note="Bài dài nên có thể mất 20–60 giây" /></div>}
           </div>

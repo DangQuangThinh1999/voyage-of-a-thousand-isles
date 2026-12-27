@@ -209,7 +209,7 @@ export const LESSONS: Record<string, Lesson> = {
     simple: 'Điều KHÔNG có thật hoặc khó xảy ra ở hiện tại (giả sử…).',
     ok: ['If I had more money, I would travel.', 'If I were you, I would rest.'],
     bad: ['If I have more money, I would travel.', 'If I would have money, I would travel.'],
-    note: 'Với to be, dùng were cho mọi ngôi: If I were, If she were.',
+    note: 'Với to be, văn viết/thi dùng were cho mọi ngôi: If I were, If she were (văn nói cũng gặp was). Lời khuyên luôn là: If I were you…',
     quiz: { q: 'If I _____ a bird, I would fly.', opts: ['were', 'am', 'will be'], a: 0, why: 'Không có thật → loại 2, to be dùng were.' },
   },
   'Mệnh đề quan hệ': {
@@ -244,10 +244,10 @@ export const LESSONS: Record<string, Lesson> = {
   },
   'So sánh hơn': {
     formula: 'tính từ ngắn + -er + than · more + tính từ dài + than',
-    simple: 'So sánh hai người/vật. Tính từ 1 âm tiết thêm -er; từ dài (2–3 âm tiết trở lên) dùng more.',
+    simple: 'So sánh hai người/vật. Tính từ 1 âm tiết thêm -er; tính từ 2 âm tiết tận cùng -y đổi thành -ier (happy → happier, easy → easier); từ dài khác (2–3 âm tiết trở lên) dùng more.',
     ok: ['My house is bigger than yours.', 'This book is more interesting than that one.'],
     bad: ['My house is more big than yours.', 'This book is interestinger than that one.'],
-    note: 'Bất quy tắc: good → better, bad → worse, far → farther.',
+    note: 'Bất quy tắc: good → better, bad → worse, far → farther / further.',
     quiz: { q: 'Hanoi is _____ than Hue.', opts: ['bigger', 'more big', 'biggest'], a: 0, why: 'big ngắn → bigger (gấp đôi g).' },
   },
   'So sánh nhất': {
@@ -320,7 +320,7 @@ export const LESSONS: Record<string, Lesson> = {
   'Giới từ on': {
     formula: 'on + thứ / ngày cụ thể · on + bề mặt',
     simple: 'on dùng cho ngày (on Monday, on my birthday) và trên bề mặt (on the table).',
-    ok: ['on Sunday', 'on May first', 'on the wall'],
+    ok: ['on Sunday', 'on the first of May', 'on the wall'],
     bad: ['in Sunday', 'at Sunday'],
     quiz: { q: 'I was born _____ the fifth of May.', opts: ['on', 'in', 'at'], a: 0, why: 'Ngày cụ thể → on.' },
   },
@@ -377,7 +377,7 @@ export const LESSONS: Record<string, Lesson> = {
     note: 'Sau can/must/should/will luôn là "be", không bao giờ là is/are/was. Nhớ V3 bất quy tắc: take → taken, leave → left, drive → driven, hold → held.',
     quiz: { q: 'This medicine should _____ after meals.', opts: ['take', 'be taken', 'taken'], a: 1, why: 'Thuốc được (người bệnh) uống → should + be + V3 (taken).' },
   },
-  'Câu tường thuật': { formula: 'S + said (that) + mệnh đề lùi thì · S + told + người nghe + (that) + mệnh đề lùi thì · am/is → was · are → were · V(s) → V2 · will → would · can → could', simple: 'Kể lại lời người khác nói. Động từ kể ở quá khứ (said/told) thì lùi thì một bậc, và đổi đại từ cho đúng người (I → he/she, my → his/her).', ok: ['Lan said that she was tired.', 'My teacher told us that the test was easy.', 'Minh said that he would call me the next day.'], bad: ['He said me that he was tired.', 'She told that she liked the city.'], note: 'said KHÔNG đi thẳng với người (said to me), told LUÔN có người nghe (told me). Từ chỉ thời gian cũng đổi: today → that day, tomorrow → the next day, yesterday → the day before.', quiz: { q: 'Nam said, "I am busy." → Nam said that he _____ busy.', opts: ['is', 'was', 'were'], a: 1, why: 'said (quá khứ) → lùi thì: am → was; he đi với was.' } },
+  'Câu tường thuật': { formula: 'S + said (that) + mệnh đề lùi thì · S + told + người nghe + (that) + mệnh đề lùi thì · am/is → was · are → were · V(s) → V2 · will → would · can → could', simple: 'Kể lại lời người khác nói. Động từ kể ở quá khứ (said/told) thì thường lùi thì một bậc (nếu điều đó vẫn còn đúng lúc kể thì có thể giữ nguyên thì), và đổi đại từ cho đúng người (I → he/she, my → his/her).', ok: ['Lan said that she was tired.', 'My teacher told us that the test was easy.', 'Minh said that he would call me the next day.'], bad: ['He said me that he was tired.', 'She told that she liked the city.'], note: 'said KHÔNG đi thẳng với người (said to me), told LUÔN có người nghe (told me). Từ chỉ thời gian cũng đổi: today → that day, tomorrow → the next day, yesterday → the day before.', quiz: { q: 'Nam said, "I am busy." → Nam said that he _____ busy.', opts: ['is', 'was', 'were'], a: 1, why: 'said (quá khứ) → lùi thì: am → was; he đi với was.' } },
   'Câu hỏi gián tiếp': { formula: 'Could you tell me / Do you know + từ để hỏi + S + V? · I wonder / I\'m not sure + if/whether + S + V. · KHÔNG đảo động từ, KHÔNG dùng do/does/did', simple: 'Hỏi lịch sự hoặc nói điều mình muốn biết. Phần câu hỏi bên trong viết theo thứ tự câu kể: chủ ngữ trước, động từ sau.', ok: ['Could you tell me where the station is?', 'Do you know what time the bank opens?', 'I wonder if she likes spicy food.'], bad: ['Could you tell me where is the station?', 'Do you know what time does the bank open?'], note: 'Câu Yes/No (Is…? Does…? Can…?) thì thêm if/whether. Câu bắt đầu bằng I wonder / I\'m not sure kết thúc bằng dấu chấm, không có dấu hỏi.', quiz: { q: 'Do you know where _____?', opts: ['does she live', 'she lives', 'she live'], a: 1, why: 'Câu hỏi gián tiếp: chủ ngữ + động từ, bỏ does → she lives.' } },
   'Câu điều kiện loại 3': { formula: 'If + S + had + V3, S + would have + V3 · If + S + hadn\'t + V3, S + wouldn\'t have + V3', simple: 'Giả sử NGƯỢC với chuyện đã xảy ra trong quá khứ, thường để tiếc nuối hoặc trách. Thực tế là điều đó đã không xảy ra.', ok: ['If I had studied harder, I would have passed the exam.', 'If it hadn\'t rained, we would have gone to the beach.', 'If you had told me, I would have helped you.'], bad: ['If I would have known, I would have come.', 'If I had known, I would came.'], note: 'Vế if KHÔNG dùng would. Vế chính cần đủ ba phần: would + have + V3 (would have gone, không phải would went). Viết tắt: I\'d have = I would have.', quiz: { q: 'If we _____ earlier, we wouldn\'t have missed the train.', opts: ['left', 'had left', 'would leave'], a: 1, why: 'Chuyện đã qua (đã lỡ tàu) → loại 3, vế if dùng had + V3: had left.' } },
   'Câu ước với wish': { formula: 'Ước cho hiện tại: S + wish + S + V2 (were / could + V) · Ước cho quá khứ: S + wish + S + had + V3', simple: 'Nói điều mình mong khác với thực tế. Trái với BÂY GIỜ → lùi về quá khứ đơn. Tiếc chuyện ĐÃ QUA → had + V3.', ok: ['I wish I had more free time.', 'I wish I could speak Japanese.', 'I wish I had studied harder at school.'], bad: ['I wish I have a bigger house.', 'I wish I can speak English fluently.'], note: 'Với to be dùng were cho mọi ngôi (I wish I were taller); văn nói cũng dùng was. Sau wish không dùng hiện tại (have, can, is) hay will.', quiz: { q: 'I failed the test. I wish I _____ harder.', opts: ['study', 'studied', 'had studied'], a: 2, why: 'Trượt là chuyện đã qua → tiếc quá khứ: wish + had + V3.' } },

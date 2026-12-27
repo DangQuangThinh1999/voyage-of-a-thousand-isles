@@ -32,7 +32,7 @@ const SPEC: Record<string, string> = {
 1 nhóm: range "1–10", instructions "Complete the form below. Write ONE WORD AND/OR A NUMBER for each answer.", heading = tiêu đề form (vd "Holiday Rental Enquiry Form"). 10 câu type "gap", q là dòng của form có ____ (vd "Name of customer: Jane ____").`,
   L2: `LISTENING PART 2 (câu 11–20): ĐỘC THOẠI 1 người (hướng dẫn viên/nhân viên giới thiệu cơ sở, sự kiện, chương trình), script 600–750 từ.
 2 nhóm: "11–15" instructions "Choose the correct letter, A, B or C." (5 câu mcq, 3 lựa chọn "A ...","B ...","C ...", answer là "A"/"B"/"C");
-"16–20" instructions "Which feature/description matches each place/person? Choose FIVE answers from the box and write the correct letter, A–G, next to Questions 16–20." (options của nhóm là 7 lựa chọn "A ...".."G ...", 5 câu type "match", answer là chữ cái).`,
+"16–20" instructions "What does the speaker say about each of the following? Choose FIVE answers from the box and write the correct letter, A–G, next to Questions 16–20." (options của nhóm là 7 lựa chọn "A ...".."G ...", 5 câu type "match", answer là chữ cái).`,
   L3: `LISTENING PART 3 (câu 21–30): thảo luận học thuật giữa 2–3 người (sinh viên và giảng viên) về bài tập/nghiên cứu, script 650–800 từ, ý kiến thay đổi, đồng ý/không đồng ý.
 2 nhóm: "21–25" "Choose the correct letter, A, B or C." (mcq); "26–30" "What opinion do the speakers express about each of the following? Choose FIVE answers from the box..." (match, options A–F/G).`,
   L4: `LISTENING PART 4 (câu 31–40): BÀI GIẢNG học thuật 1 người (khoa học, lịch sử, môi trường, xã hội), script 700–850 từ, không có ngắt nghỉ.
@@ -40,10 +40,10 @@ const SPEC: Record<string, string> = {
   R1: `READING PASSAGE 1 (câu 1–13): bài đọc 750–900 từ, chủ đề phổ thông/khoa học dễ, chia đoạn có nhãn A, B, C… (passage: [{label:"A",text}]).
 Nhóm "1–6" "Do the following statements agree with the information given in Reading Passage 1? Write TRUE if the statement agrees with the information, FALSE if the statement contradicts the information, NOT GIVEN if there is no information on this" (tfng, answer TRUE/FALSE/NOT GIVEN);
 nhóm "7–13" "Complete the notes below. Choose ONE WORD ONLY from the passage for each answer." (gap).`,
-  R2: `READING PASSAGE 2 (câu 14–26): bài đọc 850–950 từ, chia 6–8 đoạn A–H.
+  R2: `READING PASSAGE 2 (câu 14–26): bài đọc 850–950 từ, chia ĐÚNG 6 đoạn A–F (mỗi đoạn 1 câu hỏi tiêu đề 14–19, như đề thật).
 Nhóm "14–19" "Reading Passage 2 has [n] paragraphs, A–[x]. Choose the correct heading for each paragraph from the list of headings below." (heading; options của nhóm là danh sách tiêu đề La Mã "i ...", "ii ..." nhiều hơn số đoạn 2–3 cái; q = "Paragraph B" ...; answer là số La Mã);
 nhóm "20–22" "Choose the correct letter, A, B, C or D." (mcq 4 lựa chọn); nhóm "23–26" "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer." (gap).`,
-  R3: `READING PASSAGE 3 (câu 27–40): bài đọc học thuật khó nhất 900–1000 từ, có quan điểm tác giả, chia đoạn A–G.
+  R3: `READING PASSAGE 3 (câu 27–40): bài đọc học thuật khó nhất 850–950 từ, có quan điểm tác giả, chia đoạn A–G.
 Nhóm "27–31" "Choose the correct letter, A, B, C or D." (mcq); nhóm "32–36" "Do the following statements agree with the claims of the writer in Reading Passage 3? Write YES if the statement agrees with the claims of the writer, NO if the statement contradicts the claims of the writer, NOT GIVEN if it is impossible to say what the writer thinks about this" (ynng, answer YES/NO/NOT GIVEN); nhóm "37–40" "Complete each sentence with the correct ending, A–F, below." (match; options của nhóm A–F).`,
   W1: `WRITING TASK 1 (Academic): 1 hình (chart.kind = bar | line | pie | table, chọn ngẫu nhiên như đề thật; bar/line: 3–4 series, 4–6 nhãn; pie: labels = các phần, mỗi series = 1 hình tròn (1–2 hình, vd 2 năm), giá trị % cộng đủ 100, unit "%"; table: series = hàng, labels = cột; số liệu hợp lý, unit). task = đề chính xác kiểu "The chart/graph/pie charts/table below shows ... Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words." model = bài mẫu band 7, khoảng 170 từ.`,
   W2: `WRITING TASK 2: task = 1 đề nghị luận đúng chuẩn (opinion / discussion / advantages-disadvantages / problem-solution / two-part), kết bằng "Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words." model = bài mẫu band 7, 270 từ, 4 đoạn.`,
@@ -149,7 +149,7 @@ const VAR: Record<string, string[]> = {
     'Thay nhóm mcq bằng "Look at the following statements and the list of researchers below. Match each statement with the correct researcher, A–E. NB You may use any letter more than once." (type match; options nhóm "A Dr ...", tên nhà nghiên cứu xuất hiện trong bài).',
     'Thay nhóm mcq bằng "Choose TWO letters, A–E." viết thành 2 câu mcq riêng, mỗi câu 5 lựa chọn A–E giống nhau, mỗi câu 1 đáp án khác nhau.'],
   R3: ['', 'Thay nhóm 37–40 bằng "Complete the summary using the list of words/phrases, A–I, below." (type match; options nhóm A–I; q là câu tóm tắt có ____).',
-    'Thay nhóm YES/NO/NOT GIVEN bằng "Look at the following statements and the list of people below. Match each statement with the correct person, A–D." (type match).'],
+    'Thay nhóm YES/NO/NOT GIVEN bằng "Look at the following statements and the list of people below. Match each statement with the correct person, A–D. NB You may use any letter more than once." (type match; có 5 câu nhưng 4 người nên PHẢI có NB này).'],
 };
 
 // 🔒 che nội dung gửi/nhận (api/_seal.ts)

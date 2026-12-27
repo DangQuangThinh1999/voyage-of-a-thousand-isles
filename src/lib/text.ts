@@ -5,6 +5,10 @@ const NUM: Record<number, string> = { 0: 'zero', 1: 'one', 2: 'two', 3: 'three',
 const CONTR: Record<string, string> = { "i'm": 'i am', "don't": 'do not', "doesn't": 'does not', "it's": 'it is', "what's": 'what is', "that's": 'that is',
   "you're": 'you are', "we're": 'we are', "they're": 'they are', "he's": 'he is', "she's": 'she is', "isn't": 'is not',
   "aren't": 'are not', "can't": 'can not', cannot: 'can not', "let's": 'let us', "where's": 'where is', "how's": 'how is',
+  "didn't": 'did not', "won't": 'will not', "wasn't": 'was not', "weren't": 'were not', "haven't": 'have not', "hasn't": 'has not', "hadn't": 'had not',
+  "couldn't": 'could not', "wouldn't": 'would not', "shouldn't": 'should not', "mustn't": 'must not', "needn't": 'need not',
+  "i'll": 'i will', "you'll": 'you will', "he'll": 'he will', "she'll": 'she will', "it'll": 'it will', "we'll": 'we will', "they'll": 'they will', "there'll": 'there will',
+  "i've": 'i have', "you've": 'you have', "we've": 'we have', "they've": 'they have', "there's": 'there is', "here's": 'here is', "who's": 'who is',
   ok: 'okay', mum: 'mom', oclock: "o'clock",
   dont: 'do not', doesnt: 'does not', im: 'i am', isnt: 'is not', arent: 'are not', cant: 'can not', whats: 'what is', wheres: 'where is', youre: 'you are' };
 
@@ -16,7 +20,9 @@ export function norm(s: string): string {
     if (Object.prototype.hasOwnProperty.call(CONTR, w)) return CONTR[w];
     if (/^\d+$/.test(w) && NUM[+w]) return NUM[+w];
     return w;
-  }).join(' ').replace(/\s+/g, ' ').trim();
+  }).join(' ').replace(/\s+/g, ' ').trim()
+    // 's = has trước been / got (she's been = she has been); 'is been' không bao giờ đúng nên đổi an toàn
+    .replace(/\b(he|she|it|there|who|what|somebody|someone|nobody|everyone) is (been|got)\b/g, '$1 has $2');
 }
 
 /** Khoảng cách Levenshtein */

@@ -36,21 +36,20 @@ async function POST_(req: Request): Promise<Response> {
   // Đọc lại để KIỂM TRA: máy nghe (Deepgram) chép lại file vừa tạo, so từng chữ với bài. Thừa / thiếu / sai chữ → đọc lại bằng giọng sau.
   // (đã đo: cụm ngắn / từ đơn giọng AI hay tự thêm chữ, vd "boat trip, which" → "level at boat trip which")
   const toks = lines.flatMap((l) => l.text.split(/\s+/).filter(Boolean)), short = toks.length <= 4, tiny = toks.length <= 2;
-  // TỪ ĐƠN / cụm 1–2 chữ (thẻ từ vựng): Deepgram trước và tin luôn (đọc đúng chữ, không thêm chữ; đã đo 0 lần thừa chữ / 30).
-  // Máy nghe KHÔNG kiểm được từ đơn (to→two, know→no, see→c, nhiều từ ra rỗng) nên trước đây file đúng bị coi là sai
-  // → rơi sang Gemini (giọng tạo sinh, hay đọc lệch / thêm chữ khi chỉ có 1 từ). Gemini bỏ hẳn với từ đơn.
-  if (tiny && !b.engine) chain = [...chain.filter((e) => e === 'deepgram'), ...chain.filter((e) => e !== 'deepgram' && e !== 'gemini')];
-  if (short && chain.length && !b.engine) chain.push(chain[0]);
-  if (!b.engine && !tiny && chain.includes('deepgram')) chain.push('deepgram'); // tất cả chưa đạt → Deepgram thử lại 1 lần (lệch 1 chữ thường là ngẫu nhiên) // từ/cụm ngắn: cho giọng nhanh nhất thử lại 1 lần (lỗi là ngẫu nhiên)
+  // Ưu tiên Gemini cho MỌI thứ (từ đơn, câu, bài) — người học chọn 2026-12-27. Từ đơn: Gemini → Deepgram → ElevenLabs → Deepgram lần 2.
+  // KHÔNG còn đường "tin luôn" không kiểm tra: đã đo Deepgram thỉnh thoảng trả file IM LẶNG (vd "general") hoặc đọc lệch âm đầu (figure → bigger).
+  if (tiny && !b.engine) chain = [...chain.filter((e) => e === 'gemini'), ...chain.filter((e) => e === 'deepgram'), ...chain.filter((e) => e !== 'deepgram' && e !== 'gemini'), ...chain.filter((e) => e === 'deepgram')];
+  else if (short && chain.length && !b.engine) chain.push(chain[0]);
+  if (!b.engine && !tiny && chain.includes('deepgram')) chain.push('deepgram'); // tất cả chưa đạt → Deepgram thử lại 1 lần (lệch 1 chữ thường là ngẫu nhiên)
   const tol = Math.floor(toks.length / 10);
   let last = '', best: { r: Response; buf: ArrayBuffer; err: number; times: string } | null = null;
   for (const e of chain) {
     const r = await RUN[e]?.(lines, accent).catch((x: Error) => `${e}: ${x.message}`);
     if (r && typeof r !== 'string') {
-      if (tiny && e === 'deepgram') return withTimes(r, await r.arrayBuffer(), '', 0, true);
       const buf = await r.arrayBuffer(), chk = await check(buf, r.headers.get('Content-Type') || 'audio/mpeg', toks);
       if (!chk) return withTimes(r, buf, r.headers.get('X-Voice-Words') || '', -1); // không kiểm tra được (thiếu Deepgram) → dùng luôn
       const times = r.headers.get('X-Voice-Words') || chk.times; // mốc của chính giọng đọc (nếu có) chính xác hơn máy nghe
+      if (!chk.heard) { last += (last ? ' | ' : '') + `${e}: im lặng`; continue; } // file không có tiếng → bỏ, không bao giờ phát
       if (!best || chk.err < best.err) best = { r, buf, err: chk.err, times };
       if (chk.err <= tol) break; // đúng (câu ≤ 9 chữ: phải đúng 100%; dài hơn cho máy nghe lệch ≤ 1 chữ / 10 chữ)
       last += (last ? ' | ' : '') + `${e}: sai ${chk.err} chữ`;
@@ -73,7 +72,7 @@ function withTimes(r: Response, buf: ArrayBuffer, times: string, err: number, ok
 const nk = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/^'+|'+$/g, '');
 const near = (a: string, b: string) => { if (a === b) return true; if (Math.min(a.length, b.length) < 7) return false; /* từ ngắn (speak, read…) phải khớp tuyệt đối */ let d = 0, i = 0, j = 0; while (i < a.length || j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return true; };
 /** Máy nghe chép lại file giọng → số chữ sai (thừa + thiếu + khác) và thời điểm từng chữ của bài */
-async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ err: number; times: string } | null> {
+async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ err: number; times: string; heard: number } | null> {
   if (!env.DEEPGRAM_API_KEY) return null;
   // đơn vị so: chữ có gạch nối tách ra (twenty-second → twenty second), giữ chỉ số chữ gốc
   const U: { w: string; t: number }[] = []; toks.forEach((t, i) => t.split(/[-–—]/).map(nk).filter(Boolean).forEach((w) => U.push({ w, t: i })));
@@ -96,7 +95,7 @@ async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ 
     }
     // chữ không khớp được (dấu câu…) → nội suy giữa 2 chữ bên cạnh
     for (let t = 0; t < toks.length; t++) if (S[t] < 0) { let p = t - 1; while (p >= 0 && E[p] < 0) p--; let q2 = t + 1; while (q2 < toks.length && S[q2] < 0) q2++; S[t] = p >= 0 ? E[p] : 0; E[t] = q2 < toks.length ? S[q2] : (p >= 0 ? E[p] : 0); }
-    return { err: D[n][m], times: S.map((s, t) => `${Math.round(s * 100)},${Math.round(E[t] * 100)}`).join(';') };
+    return { heard: m, err: D[n][m], times: S.map((s, t) => `${Math.round(s * 100)},${Math.round(E[t] * 100)}`).join(';') };
   } catch { return null; }
 }
 const ENGINES = ['gemini', 'elevenlabs', 'deepgram', 'cartesia'] as const;
@@ -202,7 +201,9 @@ async function cartesiaTTS(lines: L[], accent: string): Promise<Response | strin
 // 🎙️ Gemini TTS (free, ít lượt): 1 lần gọi đọc cả hội thoại 2 giọng
 async function geminiTTS(lines: L[], accent: string): Promise<Response | string> {
   const genders = [...new Set(lines.map((l) => l.g))], LABEL = { f: 'Woman', m: 'Man' };
-  const style = `Read this aloud exactly as an official IELTS Listening test recording. Speakers have a natural ${accent} accent, speak at a natural conversational pace (not slow, not rushed), with correct word stress, natural sentence stress, connected speech and linking between words, and natural intonation. Do not add or change any words.`;
+  let style = `Read this aloud exactly as an official IELTS Listening test recording. Speakers have a natural ${accent} accent, speak at a natural conversational pace (not slow, not rushed), with correct word stress, natural sentence stress, connected speech and linking between words, and natural intonation. Do not add or change any words.`;
+  const one = lines.length === 1 && lines[0].text.split(/\s+/).length <= 2;
+  if (one) style = `Say the following English word clearly, once, exactly like a Cambridge dictionary pronunciation recording, in a natural ${accent} accent, with the correct word stress. Say only this word, nothing before or after it.`;
   const text = genders.length > 1 ? `${style}\n\n${lines.map((l) => `${LABEL[l.g]}: ${l.text}`).join('\n')}` : `${style}\n\n${lines.map((l) => l.text).join(' ')}`;
   const speechConfig = genders.length > 1
     ? { multiSpeakerVoiceConfig: { speakerVoiceConfigs: genders.map((g) => ({ speaker: LABEL[g], voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE[g] } } })) } }
@@ -234,12 +235,14 @@ function deepgramVoices(): Promise<Record<string, string>> {
     return { gbf: pick(/brit|english/i, 'f'), gbm: pick(/brit|english/i, 'm'), auf: pick(/austral/i, 'f'), aum: pick(/austral/i, 'm'), usf: pick(/americ/i, 'f'), usm: pick(/americ/i, 'm') };
   }).catch(() => { dvoices = null; return {}; }));
 }
+/** Từ đơn: viết hoa chữ đầu + dấu chấm → Deepgram đọc trọn âm đầu (đã đo 19/30 → 25/30 đúng) */
+const dgText = (t: string) => (t.split(/\s+/).length <= 2 && !/[.!?]$/.test(t) ? t[0].toUpperCase() + t.slice(1) + '.' : t);
 async function deepgramTTS(lines: L[], accent: string): Promise<Response | string> {
   const vs = await deepgramVoices(), reg = isUS(accent) ? 'us' : isAU(accent) ? 'au' : 'gb';
   const id = (g: 'f' | 'm') => (g === 'f' ? env.DEEPGRAM_VOICE_F : env.DEEPGRAM_VOICE_M) || vs[reg + g] || vs['gb' + g] || (g === 'f' ? 'aura-2-pandora-en' : 'aura-2-draco-en');
   const r = await perTurn(lines, async (l) => {
     const x = await fetch(`https://api.deepgram.com/v1/speak?model=${id(l.g)}&encoding=mp3&speed=${env.DEEPGRAM_SPEED || 1}`, {
-      method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: l.text }),
+      method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: dgText(l.text) }),
     });
     return x.ok ? x.arrayBuffer() : `deepgram: ${x.status} ${(await x.text()).slice(0, 140)}`;
   });

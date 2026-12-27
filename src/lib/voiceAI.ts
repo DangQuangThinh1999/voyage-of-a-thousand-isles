@@ -8,8 +8,8 @@ import { ieltsSay } from './ieltsSay';
 
 // v2: bỏ hết file cũ (đọc sai số/mã, giọng Gemini/Kokoro cũ) → tạo lại bằng giọng đã kiểm tra
 // v3: file mới có kèm thời điểm từng chữ (cắt cụm / câu đúng khung) và đã được máy nghe kiểm tra đúng chữ
-const CACHE = 'ht-voice-v11'; // v11: chỉ lưu file máy nghe xác nhận đọc ĐÚNG từng chữ (bỏ file cũ đọc lệch, vd "speak")
-if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5', 'ht-voice-v6', 'ht-voice-v7', 'ht-voice-v8', 'ht-voice-v9', 'ht-voice-v10']) caches.delete(old).catch(() => {});
+const CACHE = 'ht-voice-v12'; // v12: bỏ file từ đơn Deepgram chưa kiểm tra (có file im lặng).  // v11: chỉ lưu file máy nghe xác nhận đọc ĐÚNG từng chữ (bỏ file cũ đọc lệch, vd "speak")
+if (typeof caches !== 'undefined') for (const old of ['ht-voice-v1', 'ht-voice-v2', 'ht-voice-v3', 'ht-voice-v4', 'ht-voice-v5', 'ht-voice-v6', 'ht-voice-v7', 'ht-voice-v8', 'ht-voice-v9', 'ht-voice-v10', 'ht-voice-v11']) caches.delete(old).catch(() => {});
 let cur: HTMLAudioElement | null = null, seq = 0, long = false, held = false;
 /** Bài dài (nhiều câu): Pause giữ vị trí, Play nghe tiếp. Câu ngắn: dừng hẳn, bấm lại nghe từ đầu. */
 export const canResume = () => !!cur && (long || isLongMode());

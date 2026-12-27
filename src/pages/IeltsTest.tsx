@@ -1,6 +1,7 @@
 // 📝 ĐỀ IELTS: luyện từng PHẦN của đề IELTS Academic đúng format thi thật (AI soạn qua /api/ielts):
 // Listening Part 1–4 (luyện tập: nghe lại không giới hạn; thi như thật ở tab 🏁 Thi IELTS), Reading Passage 1–3, Writing Task 1–2 (biểu đồ thật, AI chấm),
 // Speaking Part 1–3 (cue card, đồng hồ chuẩn bị/nói, ghi âm). Chấm điểm, quy đổi band, giải thích từng câu kèm căn cứ.
+import { PrepTimer } from '../components/PrepTimer';
 import { useEffect, useMemo, useState } from 'react';
 import { CoachReport, Section } from '../components/ui';
 import { LoadBar } from '../components/Progress';
@@ -60,7 +61,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   const left = !meta ? 0 : !start ? meta.min * 60 : Math.max(0, meta.min * 60 - Math.floor((now - start) / 1000));
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   const qs = T?.questions || [];
-  const ok = qs.filter((q) => right(q, ans[q.n], instrOf(T || undefined, q.n))).length;
+  const ok = qs.filter((q) => right(q, ans[q.n], instrOf(T || undefined, q.n), T || undefined, ans)).length;
   const submit = () => { setDone(true); stopSpeaking(); addXP(ok * 2); if (qs.length && ok / qs.length >= 0.7) celebrate(`🏆 Band ~${bandOf(ok, qs.length, part || 'L')}`, { big: true }); };
 
   if (!part || (!T && !busy && !err)) return (
@@ -174,6 +175,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
       {T.cue && <section className="card ie-group"><b className="ie-range">PART 2 · Long turn (1 phút chuẩn bị + 1–2 phút nói)</b>
         <div className="ie-box ie-cue"><b>{T.cue.topic}</b><div>You should say:</div><ul>{T.cue.points.map((p) => <li key={p}>{p}</li>)}</ul></div>
         <p className="ie-instr">You will have to talk about the topic for one to two minutes. You have one minute to think about what you are going to say. You can make some notes to help you if you wish.</p>
+        <PrepTimer />
         <RecordBack label="⏺ Ghi âm bài nói Part 2 (tối đa 2 phút)" maxMs={120000} />
         {T.cue.follow && <p className="small"><b>Follow-up:</b> {T.cue.follow}</p>}
       </section>}

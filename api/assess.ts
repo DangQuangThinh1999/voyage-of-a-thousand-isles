@@ -1,7 +1,7 @@
 // Vercel Function: POST /api/assess — chấm một bài NÓI dài theo chủ đề, hoặc bài VIẾT IELTS (kind: 'writing') (Gemini): điểm 4 tiêu chí IELTS,
 // từng câu sai (câu gốc → câu sửa → loại lỗi → giải thích), từ vựng đã dùng / nên dùng, bài đã sửa, bài mẫu nâng cấp.
 import { sealed } from './_seal.js';
-import { gemini, guard, json } from './_gemini.js';
+import { gemini, guard, json, wholeBands, wholeResp } from './_gemini.js';
 
 const SYSTEM = `Bạn là giám khảo IELTS Speaking và giáo viên tiếng Anh cho người Việt. Chấm bài NÓI dài của người học (chữ do máy nhận giọng nói, có thể thiếu dấu câu và đôi chỗ nghe nhầm; đừng trừ điểm dấu câu/viết hoa, và nếu một từ rõ ràng do máy nghe nhầm thì ghi chú "có thể do máy nghe nhầm").
 Chấm đúng theo mô tả band IELTS, công bằng, so với trình độ mục tiêu.
@@ -41,15 +41,7 @@ const SCHEMA = {
 };
 
 /** Chuẩn IELTS: mỗi tiêu chí là band NGUYÊN; overall = trung bình làm tròn tới 0.5 (AI lỡ cho 5.5 ở 1 tiêu chí thì sửa lại) */
-export async function whole(r: Response): Promise<Response> {
-  if (!r.ok) return r;
-  const d = await r.json() as { bands?: { band: number }[]; overall?: number; [k: string]: unknown };
-  if (Array.isArray(d.bands) && d.bands.length) {
-    for (const x of d.bands) x.band = Math.max(0, Math.min(9, Math.round(Number(x.band) || 0)));
-    d.overall = Math.round((d.bands.reduce((a, x) => a + x.band, 0) / d.bands.length) * 2) / 2;
-  }
-  return json(d);
-}
+export const whole = (r: Response) => wholeResp(r, (d) => wholeBands(d, 'bands', 'overall'));
 
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 40); if (bad) return bad;

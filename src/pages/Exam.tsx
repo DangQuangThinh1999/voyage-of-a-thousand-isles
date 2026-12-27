@@ -320,6 +320,7 @@ function Results({ E }: { E: ExamState }) {
         </div>
         <div className="bands4"><B k="listening" l="🎧 Nghe" /><B k="reading" l="📖 Đọc" /><B k="writing" l="✍️ Viết" /><B k="speaking" l="🗣️ Nói" /></div>
         <div className="muted small">Nghe {R.score.listening.join('/')} · Đọc {R.score.reading.join('/')} · Từ vựng & Ngữ pháp {R.score.vocab.join('/')}</div>
+        <div className="muted small">ℹ️ Bài tuần cho nghe lại tối đa 3 lần nên band là <b>ước tính khi luyện</b>; thi thật chỉ nghe 1 lần. Muốn biết band sát thật: vào 🏁 Thi thử.</div>
         {ai?.summary_vi && <p>{ai.summary_vi}</p>}
         {R.aiErr && <p className="bad small">⚠️ AI chưa chấm được Viết/Nói ({R.aiErr}); điểm hai phần này là ước lượng thô.</p>}
         <div className="row gap wrap"><button className="btn" onClick={() => retakeExam(E.key)}>📚 Làm đề tiếp theo</button><button className="btn ghost" onClick={back}>← Về {E.key[0] === 'w' ? 'tuần học' : 'chủ đề'}</button></div>

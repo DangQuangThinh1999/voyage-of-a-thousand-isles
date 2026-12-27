@@ -67,3 +67,16 @@ export async function gemini(system: string, user: string, schema: unknown, temp
   }
   return json({ error: last === 429 ? 'quota' : 'busy' }, last === 429 ? 429 : 503);
 }
+
+/** Chuẩn IELTS: mỗi tiêu chí là band NGUYÊN (0–9); band chung = trung bình các tiêu chí làm tròn tới 0.5. Sửa tại chỗ o[list][].band và o[out]. */
+export function wholeBands(o: unknown, list = 'bands', out = 'overall') {
+  const d = o as Record<string, unknown> | null, L = d?.[list] as { band?: unknown }[] | undefined;
+  if (!d || !Array.isArray(L) || !L.length) return;
+  for (const x of L) x.band = Math.max(0, Math.min(9, Math.round(Number(x.band) || 0)));
+  d[out] = Math.round((L.reduce((a, x) => a + (x.band as number), 0) / L.length) * 2) / 2;
+}
+/** Áp wholeBands lên JSON của 1 phản hồi Gemini (lỗi thì trả nguyên) */
+export async function wholeResp(r: Response, fix: (d: Record<string, unknown>) => void): Promise<Response> {
+  if (!r.ok) return r;
+  const d = await r.json() as Record<string, unknown>; fix(d); return json(d);
+}

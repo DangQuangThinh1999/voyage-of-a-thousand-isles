@@ -7,6 +7,8 @@ export interface WriteGrade { ai: Assess | null; rule: CoachResult | null }
 /** Bài thi thử lưu từ bản cũ chỉ có CoachResult → coi như kết quả máy chấm cơ bản */
 export const asGrade = (g?: WriteGrade | CoachResult | null): WriteGrade | null => !g ? null : 'ai' in g || 'rule' in g ? g as WriteGrade : { ai: null, rule: g as CoachResult };
 export const gradeBand = (g?: WriteGrade | null): number | undefined => { const x = asGrade(g); return x?.ai?.overall ?? x?.rule?.band; };
+/** Band CHƯA làm tròn của 1 task (trung bình 4 tiêu chí) → gộp Task 1 + 2×Task 2 rồi mới làm tròn 1 lần (tránh lệch 0.5 do làm tròn 2 lần) */
+export const gradeMean = (g?: WriteGrade | null): number | undefined => { const b = asGrade(g)?.ai?.bands; return b?.length ? b.reduce((a, x) => a + x.band, 0) / b.length : gradeBand(g); };
 
 /** Chỉ AI chấm (api/assess writing); lỗi / bận → null */
 export async function assessWriting(task: string, text: string, minWords: number, chart?: unknown): Promise<Assess | null> {

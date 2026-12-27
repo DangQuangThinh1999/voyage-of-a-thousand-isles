@@ -1544,3 +1544,4 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 /* Trang chủ gọn: ô mục học nhỏ 3 cột trên điện thoại, giáo trình tuần thu gọn */
 @media (max-width: 700px) { .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; } .tile2 { min-height: 0; padding: 10px 8px; border-radius: 14px; align-items: center; text-align: center; } .tile2 .ic { font-size: 1.4rem; } .tile2 b { font-size: .85rem; } .tile2 small { display: none; } }
 .wk-all > summary { cursor: pointer; } .wk-all[open] > summary { margin-bottom: 8px; }
+.prep { display: grid; gap: 6px; margin: 8px 0; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }

@@ -1,4 +1,5 @@
 import { askExaminer, isEcho, type Talk } from '../lib/examiner';
+import { PrepTimer } from '../components/PrepTimer';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { LoadBar } from '../components/Progress';
 const IeltsTest = lazy(() => import('./IeltsTest'));
@@ -90,7 +91,7 @@ function IeltsSpeaking() {
     reset(); setBusy(true); micLive.reset();
     const t0 = Date.now();
     try {
-      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: part === '2' ? 5000 : 3500, maxMs: part === '2' ? 120000 : 60000 });
+      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: part === '2' ? 15000 : 3500, maxMs: part === '2' ? 120000 : 60000 });
       const sec = (Date.now() - t0) / 1000;
       setSay({ text: h.text, audio: h.audio, sec });
       const echo = isEcho(q.q, h.text);
@@ -125,10 +126,11 @@ function IeltsSpeaking() {
           <details><summary className="muted small">Xem nghĩa tiếng Việt</summary><p className="muted">{q.vi}</p></details>
           {q.points && <ul className="m-0 pl-5">{q.points.map((p: string) => <li key={p}>{p}</li>)}</ul>}
           <p className="tip small">💡 {TIPS[part]}</p>
+          {part === '2' && <PrepTimer key={qi} />}
         </div>
         {SR ? <button className={busy ? 'btn big w-full' : 'btn big w-full'} onClick={record}>{busy ? '⏹ Nói xong (bấm để dừng)' : '🎤 Bắt đầu trả lời'}</button>
           : <p className="note">Luyện nói cần trình duyệt Chrome hoặc Edge (có nhận giọng nói).</p>}
-        {busy && <div className="listening"><MicMeter /><LiveText placeholder="Đang nghe… cứ nói tự nhiên, im lặng vài giây là máy dừng." /></div>}
+        {busy && <div className="listening"><MicMeter /><LiveText placeholder={part === '2' ? 'Đang nghe… nói tới 2 phút, ngập ngừng không sao. Nói xong bấm ⏹.' : 'Đang nghe… cứ nói tự nhiên, im lặng vài giây là máy dừng.'} /></div>}
         {err && <p className="note">{err}</p>}
       </Section>
       {(talk || talkBusy) && (

@@ -2,7 +2,7 @@
 // part: lr (Nghe + Đọc) | vg (Từ vựng + Ngữ pháp) | ws (đề Viết + Nói, kèm bài mẫu) | grade (chấm Viết + Nói, sửa trọn bài)
 // Đề soạn theo đúng vốn từ người học đã học, trình độ hiện tại và mức IELTS cần đạt; mọi câu có đáp án + căn cứ + giải thích.
 import { sealed } from './_seal.js';
-import { gemini, guard, json } from './_gemini.js';
+import { gemini, guard, json, wholeBands, wholeResp } from './_gemini.js';
 import { db, quotaOn } from './_quota.js';
 
 const BASE = `Bạn là người ra đề IELTS chuyên nghiệp (từng ra đề cho Cambridge/British Council/IDP), soạn ĐỀ KIỂM TRA cho người Việt.
@@ -119,7 +119,7 @@ BÀI NÓI (chữ máy nhận giọng):
 ${sp.map((x: { q?: string; a?: string }, i: number) => `${i + 1}. Câu hỏi: ${s(x.q, 400)}\n   Trả lời: """${s(x.a, 2500) || '(bỏ trống)'}"""`).join('\n')}
 
 Trong speaking.answers trả đúng ${sp.length} mục theo thứ tự câu hỏi.`;
-    return gemini(GRADE_SYS, user, GRADE_SCHEMA, 0.2, true, 45_000, 150_000);
+    return wholeResp(await gemini(GRADE_SYS, user, GRADE_SCHEMA, 0.2, true, 45_000, 150_000), (d) => { wholeBands(d.writing, 'bands', 'band'); wholeBands(d.speaking, 'bands', 'band'); });
   }
 
   const spec = SPEC[s(b.part, 4)];

@@ -2,7 +2,7 @@
 // mode 'ask' = 🧑‍🏫 Hỏi thầy (khung chat nổi): trả lời câu hỏi tự do của người học, có thể kèm nội dung bài đang mở.
 // lời đáp tự nhiên + câu hỏi tiếp, nhận xét tiếng Việt, câu trả lời tốt hơn dựa trên ý của người học, phát hiện đọc lại câu hỏi.
 import { sealed } from './_seal.js';
-import { gemini, guard, json } from './_gemini.js';
+import { gemini, guard, json, wholeBands, wholeResp } from './_gemini.js';
 
 const SYSTEM = `Bạn là giám khảo IELTS Speaking thân thiện, đang luyện nói với người Việt (trình độ được cho).
 Đầu vào: câu hỏi, chữ máy nghe được từ câu trả lời của người học (có thể thiếu dấu câu, sai chính tả do nhận giọng nói).
@@ -13,8 +13,8 @@ Trả về:
 - better: câu trả lời tốt hơn dựa trên CHÍNH Ý của người học (không bịa ý khác), đúng trình độ, 2–3 câu tự nhiên. Nếu echo: một câu trả lời mẫu đơn giản.
 - better_vi: dịch better.
 - errors: lỗi trong câu trả lời (sai, đúng, lý do tiếng Việt). Bỏ qua lỗi dấu câu/viết hoa vì là văn nói.
-- band: band IELTS Speaking ước tính của câu trả lời này (0–9, bước 0.5; chưa trả lời / sample → 0), chấm nghiêm theo mô tả band chính thức.
-- crit: đúng 3 tiêu chí IELTS {name: "Fluency & Coherence" | "Lexical Resource" | "Grammatical Range & Accuracy", band, tip_vi: 1 câu cụ thể để lên band}. Không chấm Pronunciation (chỉ có chữ).
+- band: band IELTS Speaking ước tính của câu trả lời này (0–9; chưa trả lời / sample → 0; app tự tính lại = trung bình 3 tiêu chí làm tròn 0.5), chấm nghiêm theo mô tả band chính thức.
+- crit: đúng 3 tiêu chí IELTS {name: "Fluency & Coherence" | "Lexical Resource" | "Grammatical Range & Accuracy", band (số NGUYÊN 0–9 như giám khảo thật), tip_vi: 1 câu cụ thể để lên band}. Không chấm Pronunciation (chỉ có chữ).
 - used_vi: nếu có "Yêu cầu buổi học" (từ / ngữ pháp cần dùng): 1 câu tiếng Việt nói người học ĐÃ dùng được gì và CHƯA dùng gì; không có yêu cầu → chuỗi rỗng.
 - better phải theo khung IELTS Part 1: trả lời thẳng → lý do (because…) → ví dụ/chi tiết (for example…), và dùng tự nhiên từ / ngữ pháp trong yêu cầu buổi học nếu có.`;
 
@@ -73,7 +73,7 @@ async function POST_(req: Request): Promise<Response> {
   const head = `Trình độ: ${String(b.cefr || 'A2').slice(0, 4)}. IELTS Speaking Part ${String(b.part || '1').slice(0, 1)}.\nCâu hỏi: "${q}"\n${b.use ? `Yêu cầu buổi học (nên dùng): ${String(b.use).slice(0, 400)}\n` : ''}`;
   // sample: người học chưa trả lời, cần CÂU TRẢ LỜI MẪU (echo false, errors rỗng, better = câu mẫu 2–3 câu đúng trình độ, feedback_vi = cách trả lời: ý chính → lý do → ví dụ)
   const user = !a.trim() ? head + 'Người học CHƯA trả lời, xin câu trả lời mẫu: echo false, errors rỗng, better = câu trả lời mẫu 2–3 câu tự nhiên đúng trình độ, feedback_vi = gợi ý cách trả lời (ý chính → lý do → ví dụ), reply = lời giám khảo ngắn.' : head + `Người học trả lời (máy nghe được): "${a}"`;
-  return gemini(SYSTEM, user, SCHEMA, 0.5, true);
+  return wholeResp(await gemini(SYSTEM, user, SCHEMA, 0.5, true), (d) => { if (!d.echo && Number(d.band) > 0) wholeBands(d, 'crit', 'band'); }); // tiêu chí band nguyên, band = TB làm tròn 0.5
 }
 
 // 🔒 che nội dung gửi/nhận (api/_seal.ts)

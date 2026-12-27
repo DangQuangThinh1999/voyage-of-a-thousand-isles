@@ -224,7 +224,7 @@ Progress lives in `P` (`Progress`, localStorage `ht55.progress.v1` → Firestore
 
 ## 10. Known gaps, dead code, ideas
 
-- `src/data/listenDaily.ts` and `P.ld` + `.ld-*` CSS are leftovers of the removed "🎧 Nghe mỗi ngày" section (`473e67a`); nothing imports the data file.
+- `src/data/listenDaily.ts` is used again only for `LINK_REAL` (DayLesson, ConnectedSpeech); `P.ld` is a leftover field. Dead `.ld-steps/.ld-explain/.ld-mark` CSS removed in v1.49 (`.ld-hide`, `.ld-blurbox` are used by ListenLadder).
 - `SrcTabs` and every `src === 'lib'` branch (Skills/Speak/Journal static sets) are unreachable because `prefs.ts` forces `src: 'ai'`. `LEVELS` is still used for static writing/speaking prompts and the Speak level picker.
 - Legacy rule-based quick tests (`session.ts startTest/startQuickTest`, `exercises.buildTest`) are only reachable from the exam error screen and the test hook.
 - Pre-made exams exist only for weeks 1–2; `tools/gen-exams.ts` can produce w03–w12 and b6.0–b9.0.
@@ -366,3 +366,4 @@ User prefs: Vietnamese replies, reuse components/styles, UX clean (no layout shi
 - v1.46: 📱 CÀI NHƯ APP: public/manifest.webmanifest (standalone, theme #060d24, icon 192/512 + maskable, shortcut Học hôm nay / Từ mới) + meta apple-mobile-web-app (status bar "black" để không đè tai thỏ). Không dùng service worker (tránh kẹt bản cũ khi deploy). Test: s106 (Page.getInstallabilityErrors = []).
 - v1.47: 🎯 ÔN TẬP TẬP TRUNG (components/FocusReview.tsx, đầu trang 🔁 Ôn tập /on-tu): gom 3 nguồn lỗi — từ đến hạn (thẻ nhớ), lỗi Lộ trình 1-1 của MỌI buổi (planR[*].miss w/l/wr, `allMisses(P)`), Sổ lỗi sai (P.mist ok<3, nút Mở sổ → /ngu-phap/so-loi-sai). "▶ Ôn lỗi" = ≤7 câu trộn (3 từ, 2 nghe, 1 viết, 2 sổ lỗi) chạy bằng ReviewMistakes (giờ nhận `items/title/doneText/skipText/onResult`, `missItems(prev)` cho đầu buổi). Câu đúng → gạch: xoá khỏi miss mọi buổi / sổ lỗi ok+1. Test: s107.
 - v1.48: 🧭 MENU GỌN (Drawer): 4 nhóm "Học mỗi ngày (Lộ trình 1-1, 🔁 Ôn tập mới thêm, Trang chính) · Học liệu (Từ vựng, Ngữ pháp, Phát âm) · Luyện & thi (Luyện tập, Đề IELTS, Thi IELTS) · Khác (Thói quen, Giải trí, Thành tựu, Kế hoạch tuần)". Đổi tên 'plan' "Lộ trình" → "Kế hoạch tuần" (khỏi nhầm với Lộ trình 1-1), Luyện tập 🎯 → 🏋️. Thanh dưới điện thoại giữ nguyên. Test: s108.
+- v1.49: 🧹 DỌN CODE: không còn file nguồn nào bị bỏ rơi (kiểm bằng scratch script unref); xoá 47 luật CSS chết (35 class không dùng ở đâu, xác nhận không ghép tên động) bằng postcss, giữ các class ghép động (`t-*` IPA, `tone-*`, `tg-*`, `k-*`, `fx-*` thẻ hồ sơ, recharts). styles.css 133 → 130 KB.

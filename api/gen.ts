@@ -66,7 +66,7 @@ vocab: 5–8 từ/cụm hay trong bài có phiên âm Anh /.../ và nghĩa.`,
 
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 60); if (bad) return bad;
-  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string };
+  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string; words?: { w?: string; pos?: string; vi?: string }[] };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   // Câu kiểu đề IELTS Listening cho "Nghe theo cụm": 20 câu mới, đa dạng Section/chủ đề, có đáp án cần ghi + bẫy
   if (b.kind === 'chunks') {
@@ -79,6 +79,32 @@ ${avoid.length ? `Không lặp lại các câu sau: ${avoid.join(' | ')}` : ''}
 Mã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
     const item = { type: 'OBJECT', properties: { sec: { type: 'INTEGER' }, t: { type: 'STRING' }, vi: { type: 'STRING' }, key: { type: 'STRING' }, tip: { type: 'STRING' } }, required: ['sec', 't', 'vi', 'key'] };
     return gemini(BASE, rule, { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: item } }, required: ['items'] }, 0.95);
+  }
+  // 📚 Từ mới Lộ trình: mỗi từ 5 câu ví dụ theo 5 TÌNH HUỐNG khác nhau để người học quen cách dùng trước khi tự đặt câu
+  if (b.kind === 'wordex') {
+    const ws = (Array.isArray(b.words) ? b.words : []).slice(0, 10).map((x) => ({ w: String(x.w || '').slice(0, 40), pos: String(x.pos || '').slice(0, 30), vi: String(x.vi || '').slice(0, 80) })).filter((x) => x.w);
+    if (!ws.length) return json({ error: 'bad_words' }, 400);
+    const cefr = String(b.cefr || 'A2').slice(0, 4);
+    const rule = `Người học Việt Nam trình độ ${cefr} (IELTS khoảng 2.0–4.0) vừa học các từ mới dưới đây. Với MỖI từ, viết đúng 5 câu ví dụ tiếng Anh, mỗi câu một tình huống theo đúng thứ tự:
+1 "🏠 Đời sống": ở nhà, gia đình, sinh hoạt hằng ngày.
+2 "🏫 Học tập / công việc": trường lớp hoặc nơi làm việc.
+3 "✈️ Đi lại / mua sắm": du lịch, ra ngoài, mua bán, nhà hàng.
+4 "🗣️ IELTS Speaking": câu trả lời tự nhiên ngôi thứ nhất như khi thi nói (I…, In my opinion…, To be honest…).
+5 "✍️ IELTS Writing": văn phong trang trọng hơn như bài viết IELTS (xã hội, giáo dục, môi trường, công nghệ…).
+Quy tắc bắt buộc:
+- Dùng từ ĐÚNG NGHĨA đã cho (vi) và đúng từ loại (pos); có thể chia dạng (số nhiều, thì) nhưng phải thấy rõ từ đó trong câu.
+- Câu ngắn 7–16 từ, đúng ngữ pháp 100%, tự nhiên như người bản xứ, chính tả Anh-Anh, ngữ pháp đúng trình độ (chủ yếu hiện tại đơn, quá khứ đơn, hiện tại tiếp diễn, will, can).
+- 5 câu dùng 5 cấu trúc / collocation KHÁC nhau để người học thấy nhiều cách dùng.
+- vi: dịch tự nhiên, đủ dấu. sit: đúng nhãn tình huống ở trên.
+THÊM cho mỗi từ:
+- fam (HỌ TỪ): các dạng CÓ THẬT và thông dụng của từ: danh từ / động từ / tính từ / trạng từ (pos ghi đúng 1 trong: "noun", "verb", "adjective", "adverb"), gồm cả chính từ đó; w là từ, vi nghĩa ngắn, ex 1 câu rất ngắn (5–9 từ) dùng dạng đó. KHÔNG bịa dạng không tồn tại; từ chỉ có 1 dạng thì fam chỉ có 1 mục. Tối đa 4 mục.
+- mcq: đúng 3 câu trắc nghiệm, câu KHÁC HẲN 5 câu ví dụ ở trên: (1) điền DẠNG TỪ đúng vào chỗ ____ (options là các dạng trong họ từ hoặc dạng sai hợp lý); (2) chọn từ đúng nghĩa trong ngữ cảnh (q có ____, options là 4 từ tiếng Anh khác nhau, 1 là từ đang học); (3) câu nào dùng từ ĐÚNG (q là câu hỏi tiếng Việt "Câu nào dùng “từ” đúng?", options là 4 câu tiếng Anh ngắn, chỉ 1 câu đúng). options đúng 4 mục, answer là chỉ số 0–3 (vị trí đáp án đúng khác nhau giữa các câu), why_vi giải thích ngắn bằng tiếng Việt vì sao đúng.
+Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
+    const ex = { type: 'OBJECT', properties: { sit: { type: 'STRING' }, en: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['sit', 'en', 'vi'] };
+    const fam = { type: 'OBJECT', properties: { pos: { type: 'STRING', enum: ['noun', 'verb', 'adjective', 'adverb'] }, w: { type: 'STRING' }, vi: { type: 'STRING' }, ex: { type: 'STRING' } }, required: ['pos', 'w', 'vi', 'ex'] };
+    const mcq = { type: 'OBJECT', properties: { q: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } }, answer: { type: 'INTEGER' }, why_vi: { type: 'STRING' } }, required: ['q', 'options', 'answer', 'why_vi'] };
+    const item = { type: 'OBJECT', properties: { w: { type: 'STRING' }, ex: { type: 'ARRAY', items: ex }, fam: { type: 'ARRAY', items: fam }, mcq: { type: 'ARRAY', items: mcq } }, required: ['w', 'ex', 'fam', 'mcq'] };
+    return gemini(BASE, rule, { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: item } }, required: ['items'] }, 0.6);
   }
   // Kiểm tra hiểu bài cho bài người học vừa đọc (Đọc báo → đọc toàn bài): câu hỏi dựa HOÀN TOÀN vào văn bản gửi lên
   if (b.kind === 'quiz') {

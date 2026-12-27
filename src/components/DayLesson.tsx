@@ -16,6 +16,9 @@ import { markKnown, seenWord } from '../lib/srs';
 import { emit, save, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { usePreloadAll } from '../lib/useVoiceReady';
+import { fillWordEx } from '../lib/wordEx';
+import { SentenceTask } from './SentenceTask';
+import { WordFamily, WordQuiz } from './WordDrill';
 import { LessonBody } from './GrammarNotes';
 import { SpeakCheck } from './MicRecorder';
 import { QuizRun, type Q } from './QuizRun';
@@ -49,6 +52,11 @@ function Teacher({ children }: { children: ReactNode }) { return <p className="d
 // ① TỪ VỰNG ─────────────────────────────────────────────────────────────
 /** Người học ~2.0 đã biết 300 từ thông dụng nhất (the, he, and, of…) → lộ trình bắt đầu sau đó; từ nào biết rồi thì bấm "Đã biết" */
 const BASIC = 300;
+/** Tô đậm từ đang học (cả dạng chia: decide → decided, deciding) trong câu mẫu */
+const mark = (en: string, w: string) => {
+  const re = new RegExp(`(\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/e$/, '')}[a-z]*)`, 'i');
+  return en.split(re).map((p, k) => (k % 2 ? <mark key={k}>{p}</mark> : p));
+};
 const toPW = (b: BankWord): PlanWord => ({ w: b.w, vi: firstSense(b.vi), ipa: b.ipa, ex: b.ex, exvi: b.exvi, f: b.f, pos: b.pos });
 /** Chọn 10 từ mới chưa học (dùng chung: bước Từ vựng + chuẩn bị sẵn buổi sau) */
 const pickWords = (P: Progress, skip: string[] = []) => nextBankWords((w, e) => seenWord(P, w) || e.r <= BASIC || skip.includes(w), 10).then((g) => g.map(toPW));
@@ -64,10 +72,19 @@ function PrepNext({ P, n, skip }: { P: Progress; n: number; skip: string[] }) {
 }
 function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar: string; onDone: (v: number) => void }) {
   const [words, setWords] = useState<PlanWord[] | null>(R.words || null), [i, setI] = useState(0), [quiz, setQuiz] = useState(false);
+  const [xsBusy, setXsBusy] = useState(false), [, force] = useState(0), [tries, setTries] = useState<Record<string, number>>({});
   useEffect(() => {
     if (words) return;
     pickWords(P).then((ws) => { R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 5 câu ví dụ theo tình huống cho mỗi từ (soạn 1 lần cho cả buổi, lưu lại; từ đổi mới cũng được soạn thêm)
+  const needXs = (words || []).filter((x) => !x.xs?.length).map((x) => x.w).join();
+  useEffect(() => {
+    if (!words || !needXs || !R.wok) return; // chỉ soạn câu mẫu SAU KHI người học chốt 10 từ (đỡ phí cho từ đã biết)
+    let live = true; setXsBusy(true);
+    fillWordEx(words).then((ch) => { if (ch) save(); if (live) { setXsBusy(false); force((n) => n + 1); } });
+    return () => { live = false; };
+  }, [needXs, R.wok]); // eslint-disable-line react-hooks/exhaustive-deps
   usePreloadAll((words || []).flatMap((x) => [x.w, x.ex])); // tải sẵn giọng cả 10 từ + câu ví dụ → bấm 🔊 nghe ngay
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
   if (!words.length) return <><Teacher>Bạn đã học hết kho từ hiện có. Sang bước tiếp nhé.</Teacher><Next onClick={() => onDone(100)}>Tiếp →</Next></>;
@@ -79,27 +96,54 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
     onDone(right);
   };
   if (quiz) return <ClozeQuiz words={words} grammar={grammar} cache={R.cloze} onCache={(c) => { R.cloze = c; save(); }} onEnd={finish} onRelearn={() => { R.cloze = undefined; save(); setQuiz(false); setI(0); }} />;
-  const w = words[i];
   /** "Đã biết": lưu là đã thuộc (không lặp lại ở Từ mới / Ôn từ / Lộ trình), thay bằng 1 từ mới chưa học để hôm nay vẫn đủ 10 từ thật sự mới */
-  const known = async () => {
+  const known = async (w: PlanWord) => {
     markKnown(P, w.w, w.f); toast(`Đã lưu “${w.w}” là từ bạn biết: sẽ không hỏi lại`);
     const [nw] = await nextBankWords((x, e) => seenWord(P, x) || e.r <= BASIC || words.some((y) => y.w === x), 1).catch(() => []);
     const ws = nw ? words.map((x) => (x === w ? toPW(nw) : x)) : words.filter((x) => x !== w);
     R.words = ws; save(); setWords(ws); if (!nw && i >= ws.length) setI(Math.max(0, ws.length - 1));
   };
+  // ① CHỌN TỪ: xem cả 10 từ, từ đã biết thì đổi → chốt xong mới soạn câu mẫu và vào học
+  if (!R.wok) return (
+    <>
+      <Teacher>Hôm nay có {words.length} từ mới. Xem nhanh: từ nào <b>bạn đã biết rồi</b> thì bấm “Biết rồi, đổi” để lấy từ khác. Xong bấm <b>Chốt</b>, thầy sẽ soạn 5 câu mẫu cho từng từ.</Teacher>
+      <div className="dl-pick">{words.map((x) => (
+        <div key={x.w} className="dl-pk"><AudioButton text={x.w} className="icon xs" /><div><b>{x.w}</b> <span className="muted small">/{x.ipa.replace(/^\/+|\/+$/g, '')}/ · {x.pos}</span><div className="small">{x.vi}</div></div>
+          <button className="btn ghost sm" onClick={() => known(x)}>✓ Biết rồi, đổi</button></div>
+      ))}</div>
+      <Next onClick={() => { R.wok = 1; save(); force((n) => n + 1); }}>✅ Chốt {words.length} từ, bắt đầu học →</Next>
+    </>
+  );
+  const w = words[i], mqLeft = (w.mq || []).filter((q) => q.got === undefined).length, ok = !!w.my && !mqLeft;
   return (
     <>
-      <Teacher>Mỗi từ: bấm 🔊 nghe 2 lần, đọc to theo, đọc câu ví dụ. Từ {i + 1}/{words.length}.</Teacher>
+      <Teacher>Mỗi từ: ① nghe 2 lần, đọc to theo → ② đọc 5 câu mẫu → ③ xem họ từ → ④ làm trắc nghiệm → ⑤ tự đặt 1 câu. Từ {i + 1}/{words.length}.</Teacher>
       <div className="dl-word">
         <div className="dl-w">{w.w} <AudioButton text={w.w} className="icon" /><AudioButton text={w.w} slow className="icon" label="🐢" title="Đọc chậm" /></div>
         <div className="muted">/{w.ipa.replace(/^\/+|\/+$/g, '')}/ · {w.pos}</div>
         <div className="dl-vi">{w.vi}</div>
-        {w.ex && <div className="dl-ex"><AudioButton text={w.ex} className="icon xs" /> <b>{w.ex}</b><Ipa text={w.ex} className="ipa small" /><div className="muted small">{w.exvi}</div></div>}
       </div>
-      <div className="row" style={{ justifyContent: 'center' }}><button className="btn ghost sm" onClick={known}>✓ Từ này mình biết rồi, đổi từ khác</button></div>
+      <div className="dl-xs">
+        <b>② 📚 {w.xs?.length || 1} câu mẫu với “{w.w}”</b>
+        {(w.xs?.length ? w.xs : w.ex ? [{ sit: '', en: w.ex, vi: w.exvi }] : []).map((x) => (
+          <div key={x.en} className="dl-x">{x.sit && <span className="chip3">{x.sit}</span>}
+            <div><AudioButton text={x.en} className="icon xs" /> <b>{mark(x.en, w.w)}</b><div className="muted small">{x.vi}</div></div></div>
+        ))}
+        {!w.xs?.length && xsBusy && <LoadBar label="🧑‍🏫 Thầy đang soạn 5 câu mẫu, họ từ và trắc nghiệm" est={10} />}
+      </div>
+      <WordFamily w={w} />
+      <WordQuiz w={w} onAnswer={() => force((n) => n + 1)} />
+      <div className="dl-my">
+        <b>{w.fam?.length || w.mq?.length ? '⑤' : '③'} ✍️ Tự đặt 1 câu với “{w.w}”</b>
+        {w.my ? <p className="ok-line">✅ Câu của bạn: <b>{w.my}</b> <button className="btn ghost sm" onClick={() => { w.my = undefined; save(); force((n) => n + 1); }}>Đặt câu khác</button></p>
+          : <><p className="muted small m-0">Viết 1 câu thật về bạn (ít nhất 5 từ), có thể bắt chước 1 câu mẫu ở trên. Thầy AI chấm và sửa cho bạn.</p>
+            <SentenceTask key={w.w} w={w} onTry={(n) => setTries({ ...tries, [w.w]: n })} onPass={(t) => { w.my = t; save(); force((n) => n + 1); }} /></>}
+      </div>
+      <div className="row" style={{ justifyContent: 'center' }}><button className="btn ghost sm" onClick={() => known(w)}>✓ Từ này mình biết rồi, đổi từ khác</button></div>
       <div className="dots">{words.map((x, k) => <span key={x.w} className={k === i ? 'on' : k < i ? 'ok' : ''} />)}</div>
       <div className="row between"><button className="btn ghost" disabled={!i} onClick={() => setI(i - 1)}>← Trước</button>
-        {i + 1 < words.length ? <button className="btn" onClick={() => setI(i + 1)}>Từ tiếp →</button> : <button className="btn" onClick={() => setQuiz(true)}>Điền từ vào câu →</button>}</div>
+        {i + 1 < words.length ? <button className="btn" disabled={!ok} onClick={() => setI(i + 1)}>Từ tiếp →</button> : <button className="btn" disabled={!ok} onClick={() => setQuiz(true)}>Kiểm tra 10 từ →</button>}</div>
+      {!ok && <p className="muted small center m-0">🔒 {mqLeft ? `Làm ${mqLeft} câu trắc nghiệm và ` : ''}Đặt được 1 câu đúng với “{w.w}” để sang từ tiếp.{(tries[w.w] || 0) >= 3 && <> Khó quá? <button className="btn ghost sm" onClick={() => { w.my = '(bỏ qua)'; save(); force((n) => n + 1); }}>Bỏ qua câu này</button></>}</p>}
     </>
   );
 }

@@ -1545,3 +1545,13 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 @media (max-width: 700px) { .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; } .tile2 { min-height: 0; padding: 10px 8px; border-radius: 14px; align-items: center; text-align: center; } .tile2 .ic { font-size: 1.4rem; } .tile2 b { font-size: .85rem; } .tile2 small { display: none; } }
 .wk-all > summary { cursor: pointer; } .wk-all[open] > summary { margin-bottom: 8px; }
 .prep { display: grid; gap: 6px; margin: 8px 0; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.dl-xs, .dl-my { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.dl-x { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--pri) 6%, transparent); }
+.dl-x .chip3 { justify-self: start; font-size: .75rem; }
+.dl-x mark { background: none; color: var(--pri); font-weight: 800; }
+.ok-line { margin: 0; }
+.dl-pick { display: grid; gap: 6px; } .dl-pk { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--pri) 5%, transparent); }
+.dl-fam, .dl-mq { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.dl-f { display: grid; grid-template-columns: 5.5rem 1fr; gap: 8px; align-items: start; }
+.dl-f .chip3 { font-size: .75rem; text-align: center; }
+.dl-q { display: grid; gap: 6px; }

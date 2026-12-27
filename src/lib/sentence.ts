@@ -26,7 +26,7 @@ export function wordForms(w: string, extra: string[] = []): Set<string> {
   return s;
 }
 
-export function ruleChecks(text: string, w: BankWord): Check[] {
+export function ruleChecks(text: string, w: Pick<BankWord, 'w'> & { forms?: string[] }): Check[] {
   const t = text.trim(), words = t.match(/[A-Za-z']+/g) || [];
   const forms = wordForms(w.w, w.forms);
   const used = w.w.includes(' ') ? norm(t).includes(norm(w.w)) : words.some((x) => forms.has(x.toLowerCase()));

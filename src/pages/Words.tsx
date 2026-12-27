@@ -1,4 +1,3 @@
-import { Dictate } from '../components/Dictate';
 import { useState } from 'react';
 import { ChunkPractice } from '../components/ChunkPractice';
 import { Milestones } from '../components/Milestone';
@@ -16,14 +15,9 @@ import { BANK_TOTAL, MILESTONES } from '../data/bank';
 import { bankLearned, newWordsToday, vocabBehind, vocabWeek, weekNow } from '../lib/progress';
 import { dueWords } from '../lib/srs';
 import { setWpd } from '../state/actions';
-import { app, save, tab, useApp } from '../state/store';
+import { tab, useApp } from '../state/store';
 import { sameAs } from '../lib/lex';
-import { ruleChecks } from '../lib/sentence';
-import { smartCheck, type SmartCheck } from '../lib/aicheck';
-import { VerdictCard } from '../components/VerdictCard';
-import { StepProgress } from '../components/Progress';
-import { firstSense } from '../data/bank';
-import { addMistake, tallySkill } from '../lib/progress';
+import { SentenceTask } from '../components/SentenceTask';
 import { LoadBar } from '../components/Progress';
 import { checkTyped, GROUP, knowWord, saveSentence, leftToday, learnWord, nextWordQ, pickWordAnswer, quitWords, startWords } from '../state/words';
 
@@ -159,44 +153,13 @@ function LearnCard() {
  *  Chỉ khi đặt được câu đạt mới bấm được "Đã biết" hoặc "Học từ này". Lỗi sai được lưu vào Sổ lỗi sai. */
 function WriteSentence() {
   const W = useApp().W!, w = W.group[W.i];
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [rules, setRules] = useState<[boolean, string][] | null>(null);
-  const [res, setRes] = useState<{ r: SmartCheck; text: string } | null>(null);
-  const [tries, setTries] = useState(0);
-  const rulesOk = !!rules && rules.every(([ok]) => ok);
-  const passed = rulesOk && !!res && res.r.status !== 'incorrect' && res.r.usesWordCorrectly !== false && res.text === text;
-  async function check() {
-    const t = text.trim(); if (!t || busy) return;
-    const rc = ruleChecks(t, w); setRules(rc); setRes(null);
-    if (!rc.every(([ok]) => ok)) { setTries((n) => n + 1); return; }
-    setBusy(true);
-    const r = await smartCheck(t, { word: w.w, meaning: firstSense(w.vi) });
-    setBusy(false); setRes({ r, text });
-    if (r.status === 'incorrect' || r.usesWordCorrectly === false) {
-      setTries((n) => n + 1);
-      addMistake(app.P, t, r.correction, r.explanation || r.errors.map((e) => e.why).join(' '));
-      tallySkill(app.P, 'write', false); save();
-    } else { saveSentence(t); tallySkill(app.P, 'write', true); }
-  }
+  const [passedW, setPassedW] = useState(''), passed = passedW === w.w; // đạt theo TỪNG từ
   return (
     <>
       <Card>
         <div className="lc-head"><span className="lc-num">3</span><b>Tự đặt câu với “{w.w}”</b><span className="muted small">viết hoặc 🎤 nói</span></div>
         <p className="muted small">Viết một câu thật về bạn, công việc hoặc cuộc sống của bạn (ít nhất 5 từ). Máy chấm ngữ pháp, cách dùng từ và độ tự nhiên. <b>Đặt được câu đúng mới qua được từ này.</b></p>
-        <form onSubmit={(e) => { e.preventDefault(); check(); }}>
-          <textarea className="ans" rows={2} placeholder={`Ví dụ: I ... ${w.w} ...`} value={text} disabled={passed}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check(); } }} />
-          {!passed && <Dictate value={text} onChange={setText} />}
-          {!passed && <button className="btn" type="submit" disabled={busy || !text.trim()} style={{ marginTop: 10 }}>{busy ? 'Đang chấm…' : tries ? '🔁 Kiểm tra lại' : 'Kiểm tra câu'}</button>}
-        </form>
-        {rules && !rulesOk && <ul className="checks mt-2">{rules.filter(([ok]) => !ok).map(([, m]) => <li key={m} className="badc">✗ {m}</li>)}</ul>}
-        {busy && <StepProgress steps={['Kiểm tra từ và luật câu', 'AI chấm ngữ pháp theo ngữ cảnh', 'Tổng hợp']} step={1} note="AI miễn phí có lúc mất 10–40 giây" />}
-        {!busy && res && res.r.source !== 'ai' && <p className="note small mt-2">⚠️ AI đang bận nên câu được chấm bằng máy chấm cơ bản, <b>có thể chưa chính xác hoàn toàn</b>.</p>}
-        {res && <VerdictCard r={res.r} text={res.text} />}
-        {res && !passed && res.text === text && <p className="note mt-2">✏️ Sửa lại câu trong ô ở trên (có thể dựa vào “Câu đúng”), rồi bấm <b>Kiểm tra lại</b>. Lỗi này đã được lưu vào <b>📒 Sổ lỗi sai</b> để luyện lại sau.</p>}
-        {passed && <GrammarNotes en={text} title="Ngữ pháp trong câu bạn vừa viết" />}
+        <SentenceTask key={w.w} w={w} onPass={(t) => { saveSentence(t); setPassedW(w.w); }} />
       </Card>
       <div className="foot">
         <button className="btn ghost big" data-act="know" title="Từ này bạn đã biết: bỏ qua, không cần đặt câu" onClick={knowWord}>✓ Đã biết</button>

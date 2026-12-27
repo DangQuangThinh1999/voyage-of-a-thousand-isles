@@ -27,7 +27,13 @@ export interface TestResult { best: number; passed: boolean; date?: string }
 /** wpd = số từ mới mỗi ngày */
 export interface Settings { rate: number; voice: string; goalMin: number; wpd: number; target: string; theme: 'dark' | 'light'; /** giọng AI chuẩn IELTS cho câu/cụm (mặc định bật) */ aiVoice?: boolean }
 /** 🎯 Lộ trình: 1 từ học trong ngày (lưu kèm nghĩa để ôn ở các ngày sau) */
-export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string }
+/** xs = 5 câu ví dụ theo tình huống (AI soạn 1 lần, lưu lại); my = câu người học tự đặt đã đạt */
+export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string; xs?: WordEx[]; my?: string; fam?: WordFam[]; mq?: WordMcq[] }
+export interface WordEx { sit: string; en: string; vi: string }
+/** Họ từ (danh/động/tính/trạng) */
+export interface WordFam { pos: 'noun' | 'verb' | 'adjective' | 'adverb'; w: string; vi: string; ex: string }
+/** Trắc nghiệm luyện từ; got = đã trả lời (chỉ số đã chọn) */
+export interface WordMcq { q: string; options: string[]; answer: number; why_vi: string; got?: number }
 /** 🎯 Lộ trình: kết quả 1 ngày — step = số bước đã xong (6 = xong); v từ, g ngữ pháp, l nghe chép, t kiểm tra (%), s nói (điểm), w viết */
 /** câu điền từ (thầy AI soạn hoặc câu ví dụ) — form = dạng từ trong câu */
 export interface ClozeItem { w: string; form: string; en: string; vi: string; topic?: string; ai?: boolean }
@@ -35,7 +41,7 @@ export interface ClozeItem { w: string; form: string; en: string; vi: string; to
 export interface ListenItem { ctx: string; lines: string[]; gap: number; vi: string; ai?: boolean }
 /** Lỗi sai của 1 buổi (ôn lại đầu buổi sau): w = từ điền sai lần đầu, l = câu nghe sót, wr = câu viết sai → câu đúng */
 export interface DayMiss { w?: string[]; l?: string[]; wr?: { o: string; c: string; why: string }[] }
-export interface DayRes { step: number; miss?: DayMiss; /** đã ôn lỗi buổi trước */ rev?: 1; /** ngày ôn điểm yếu: bài ngữ pháp đã chốt */ wg?: string[]; /** band Speaking TB */ sb?: number; words?: PlanWord[]; cloze?: ClozeItem[]; listen?: ListenItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
+export interface DayRes { step: number; /** đã chốt danh sách từ mới (xong bước chọn từ) */ wok?: 1; miss?: DayMiss; /** đã ôn lỗi buổi trước */ rev?: 1; /** ngày ôn điểm yếu: bài ngữ pháp đã chốt */ wg?: string[]; /** band Speaking TB */ sb?: number; words?: PlanWord[]; cloze?: ClozeItem[]; listen?: ListenItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
 export interface Progress {
   v: 1; xp: number; streak: number; lastDay: string;
   days: Record<string, Day>;

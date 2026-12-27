@@ -1556,3 +1556,17 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .ask-del { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(239,68,68,.55); background: rgba(239,68,68,.15); cursor: pointer; font-size: .95rem; filter: hue-rotate(0deg); }
 .ask-del:hover { background: rgba(239,68,68,.3); }
 .rv { display: grid; gap: 10px; } .rv-q { font-size: 1.02rem; line-height: 1.6; }
+/* 📈 Biểu đồ tiến bộ (components/ProgressChart) */
+.pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.pc-card { padding: 8px 10px 4px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.02); }
+.pc-svg { width: 100%; height: auto; aspect-ratio: 200 / 70; display: block; overflow: visible; }
+.pc-line { fill: none; stroke: var(--pri); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pc-goal { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: .45; }
+.pc-dot { fill: var(--pri); stroke: var(--card); stroke-width: 2; }
+.pc-hit { fill: transparent; cursor: pointer; }
+.pc-tip { font-size: 10px; font-weight: 700; fill: var(--text, #e5e7eb); paint-order: stroke; stroke: var(--card); stroke-width: 3px; }
+.pc-empty { height: 64px; display: grid; place-items: center; }
+.pc-table-wrap { overflow-x: auto; }
+.pc-table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.pc-table th, .pc-table td { padding: 4px 6px; text-align: center; border-bottom: 1px solid var(--line); }
+.pc-table tbody tr { cursor: pointer; } .pc-table tbody tr:hover { background: rgba(255,255,255,.04); }

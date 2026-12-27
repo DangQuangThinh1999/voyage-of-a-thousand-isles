@@ -2,6 +2,7 @@
 // Buổi nền tảng: mỗi buổi như có thầy ngồi cạnh, đi đúng 5 bước, không phải tự chọn học gì.
 // ① Ôn bài cũ → ② Thầy giảng → ③ Học từ → ④ Nghe & nói theo → ⑤ Kiểm tra cuối buổi (≥ 80% mới qua buổi).
 // Lưu điểm từng buổi (P.zero) → bảng "Tiến bộ từng ngày". Xong 10 buổi → chuyển sang Tuần 1 (trang Học).
+import { ProgressChart } from '../components/ProgressChart';
 import { useEffect, useMemo, useState } from 'react';
 import { ZERO, ZERO_PASS, zeroPassed as passed, type ZDay } from '../data/zero';
 import { MONTH1, PHASES } from '../data/plan2';
@@ -153,7 +154,7 @@ function ProgressBoard({ P }: { P: Progress }) {
 function PlanView({ P, open }: { P: Progress; open: (n: number) => void }) {
   const R = P.planR || {}, target = P.settings.target;
   const cur = MONTH1.find((d) => (R[d.n]?.step || 0) < 6) || null, r = cur ? R[cur.n] : undefined, st = r?.step || 0;
-  const doneDays = MONTH1.filter((d) => (R[d.n]?.step || 0) >= 6), last = doneDays.slice(-7);
+  const doneDays = MONTH1.filter((d) => (R[d.n]?.step || 0) >= 6), last = doneDays;
   const phases = PHASES.filter((ph) => parseFloat(ph.from) < (parseFloat(target) || 7));
   return (
     <>
@@ -169,10 +170,8 @@ function PlanView({ P, open }: { P: Progress; open: (n: number) => void }) {
 
       <Card>
         <div className="row between"><h3 className="m-0">📈 Tiến bộ</h3><span className="small muted">🔥 {streakNow(P)} ngày liên tiếp · 📚 {bankLearned(P)} từ</span></div>
-        {!last.length ? <p className="small muted">Học xong ngày 1 sẽ thấy điểm từng ngày ở đây, ngày sau so với ngày trước.</p> : last.map((d) => { const x = R[d.n]; return (
-          <button key={d.n} className="dl-prow" onClick={() => open(d.n)}><span className="small">Ngày {d.n}</span><Bar pct={x.t || 0} color={(x.t || 0) >= 80 ? 'var(--good)' : '#f59e0b'} />
-            <span className="small"><b>{x.t ?? '–'}%</b> <span className="muted">· nghe {x.l ?? '–'}%</span></span></button>
-        ); })}
+        {!last.length ? <p className="small muted">Học xong ngày 1 sẽ thấy điểm từng ngày ở đây, ngày sau so với ngày trước.</p>
+          : <ProgressChart days={doneDays.map((d) => ({ n: d.n, r: R[d.n] }))} open={open} />}
       </Card>
 
       <details className="card">

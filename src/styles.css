@@ -1555,3 +1555,4 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .dl-f { display: grid; grid-template-columns: 5.5rem 1fr; gap: 8px; align-items: start; }
 .dl-f .chip3 { font-size: .75rem; text-align: center; }
 .dl-q { display: grid; gap: 6px; }
+.ask-fab { touch-action: none; user-select: none; } .ask-fab.moved { animation: none; }

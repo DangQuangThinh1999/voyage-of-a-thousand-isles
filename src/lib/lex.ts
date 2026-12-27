@@ -64,3 +64,5 @@ export function lookup(word: string): Entry | undefined {
 }
 /** Danh sách từ trong từ điển (để tạo bài luyện từ loại) */
 export const dictWords = () => Object.keys(DICT);
+/** Từ CÓ THẬT trong từ điển của app (phiên âm hoặc từ điển Anh-Việt), so khớp nguyên dạng — dùng để chặn từ AI bịa (vd "yetion") */
+export const isWord = (w: string) => { const t = w.toLowerCase().trim(); return !!t && (!!IPA[t] || !!DICT[t]); };

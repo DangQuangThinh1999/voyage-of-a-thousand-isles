@@ -133,7 +133,7 @@ export function AskTeacher() {
     else if (r?.stop) setErr(r.stop);
   }
   const stop = () => { run.current++; setBusy(false); setWait(null); };
-  if (!open) return <button className="ask-fab" onClick={() => setOpen(true)} title="Hỏi thầy AI" aria-label="Hỏi thầy AI"><AskIcon /><span>Hỏi thầy</span></button>;
+  if (!open) return <AskFab onOpen={() => setOpen(true)} />;
   return (
     <div className="ask-panel" role="dialog" aria-label="Hỏi thầy AI">
       <div className="ask-head">
@@ -160,5 +160,25 @@ export function AskTeacher() {
         {busy ? <button type="button" className="btn ghost" onClick={stop}>Dừng</button> : <button className="btn" disabled={!txt.trim()}>Gửi</button>}
       </form>
     </div>
+  );
+}
+
+/** Nút nổi "Hỏi thầy": KÉO được tới chỗ không che bài (chuột / ngón tay), nhớ vị trí; bấm (không kéo) thì mở khung chat */
+const POS_KEY = 'ht.askpos';
+function AskFab({ onOpen }: { onOpen: () => void }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => { try { return JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch { return null; } });
+  const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null), ref = useRef<HTMLButtonElement>(null);
+  /** giữ nút trong màn hình (cả khi xoay máy / đổi cỡ cửa sổ) */
+  const clamp = (x: number, y: number) => { const b = ref.current?.getBoundingClientRect(), w = b?.width || 120, h = b?.height || 44; return { x: Math.max(4, Math.min(innerWidth - w - 4, x)), y: Math.max(4, Math.min(innerHeight - h - 4, y)) }; };
+  useEffect(() => { const f = () => setPos((p) => (p ? clamp(p.x, p.y) : p)); f(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <button ref={ref} className={'ask-fab' + (pos ? ' moved' : '')} style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}
+      title="Hỏi thầy AI (giữ và kéo để di chuyển)" aria-label="Hỏi thầy AI"
+      onPointerDown={(e) => { const b = e.currentTarget.getBoundingClientRect(); drag.current = { sx: e.clientX, sy: e.clientY, ox: b.left, oy: b.top, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.sx, dy = e.clientY - d.sy; if (!d.moved && Math.hypot(dx, dy) < 6) return; d.moved = true; setPos(clamp(d.ox + dx, d.oy + dy)); }}
+      onPointerUp={() => { const d = drag.current; drag.current = null; if (d?.moved) { setPos((p) => { if (p) localStorage.setItem(POS_KEY, JSON.stringify(p)); return p; }); } else onOpen(); }}
+      onPointerCancel={() => { drag.current = null; }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+      onDoubleClick={() => { localStorage.removeItem(POS_KEY); setPos(null); }}><AskIcon /><span>Hỏi thầy</span></button>
   );
 }

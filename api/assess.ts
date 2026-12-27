@@ -45,7 +45,7 @@ export const whole = (r: Response) => wholeResp(r, (d) => wholeBands(d, 'bands',
 
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 40); if (bad) return bad;
-  let b: { task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
+  let b: { audio?: string; mime?: string; task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const text = String(b.text || '').slice(0, 6000);
   if (text.trim().split(/\s+/).length < 5) return json({ error: 'too_short' }, 400);
@@ -61,8 +61,18 @@ Bài viết: "${text}"`;
 Từ vựng gợi ý: ${(Array.isArray(b.vocab) ? b.vocab : []).slice(0, 12).join(', ')}
 Thời gian nói: ${Math.round(Number(b.seconds) || 0)} giây.
 Bài nói (máy nghe được): "${text}"`;
+  // có FILE GHI ÂM → Gemini nghe thật và chấm thêm Pronunciation (tiêu chí thứ 4) như giám khảo; không có → 3 tiêu chí (app tự ước lượng P)
+  const mime = String(b.mime || '').split(';')[0], audio = typeof b.audio === 'string' && /^audio\/[a-z0-9.+-]+$/i.test(mime) && b.audio.length < 4_000_000 ? b.audio : '';
+  if (audio) {
+    const r = await gemini(SYSTEM + SYSTEM_P, user + '\n(Có kèm file ghi âm bài nói này.)', SCHEMA, 0.2, false, 40_000, 80_000, { mimeType: mime, data: audio });
+    if (r.ok) return whole(r); // Gemini không nhận file (định dạng / quá tải) → chấm theo chữ như cũ, không làm hỏng lượt chấm
+  }
   return whole(await gemini(SYSTEM, user, SCHEMA, 0.2, true));
 }
+/** Thêm khi có file ghi âm: chấm Pronunciation từ ÂM THANH (không phải từ chữ) */
+const SYSTEM_P = `
+- CÓ FILE GHI ÂM: nghe kỹ toàn bộ. bands có thêm tiêu chí THỨ 4 "Pronunciation" (số NGUYÊN 0–9) chấm theo band descriptors IELTS từ ÂM THANH: phát âm từng âm (âm cuối, /θ ð ʃ ʒ/, nguyên âm dài/ngắn), trọng âm từ, trọng âm câu, ngữ điệu, nối âm, độ dễ hiểu và mức ảnh hưởng của giọng Việt. comment_vi của Pronunciation nêu 2–4 TỪ CỤ THỂ phát âm chưa đúng (từ → cách đọc đúng IPA Anh-Anh) và 1 mẹo sửa. overall: trung bình 4 tiêu chí.
+- Dùng âm thanh để hiểu đúng lời người học nếu chữ máy nghe bị sai; không trừ điểm ngữ pháp vì lỗi của máy nghe.`;
 
 // 🔒 che nội dung gửi/nhận (api/_seal.ts)
 export const POST = sealed(POST_);

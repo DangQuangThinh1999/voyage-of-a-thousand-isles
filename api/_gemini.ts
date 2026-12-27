@@ -30,7 +30,8 @@ const COOL = new Map<string, number>();
 /** Luật chung cho MỌI nội dung AI tạo: người học muốn tất cả đúng chuẩn IELTS chính thức. */
 export const IELTS_RULE = `\n\nGLOBAL RULE (applies to every English sentence, example, passage, script, question and answer you produce): it must be authentic, official-standard IELTS material — the topics, register, vocabulary, question formats and wording found in the MOST RECENT Cambridge IELTS Academic tests (Cambridge IELTS 17–20, real tests 2022–2026) and the official IELTS band descriptors. Use natural, idiomatic, correct British English (British spelling) as a real IELTS test or examiner would. Never invent non-IELTS question types, never use unnatural textbook sentences, and never contradict official IELTS rules (word limits, timings, instructions, band criteria).`;
 
-export async function gemini(system: string, user: string, schema: unknown, temperature = 0.2, fast = false, perModelMs = 32_000, budgetMs = 100_000): Promise<Response> {
+/** media = file âm thanh/ảnh gửi kèm (base64) → Gemini nghe/nhìn trực tiếp (vd chấm Pronunciation từ file ghi âm) */
+export async function gemini(system: string, user: string, schema: unknown, temperature = 0.2, fast = false, perModelMs = 32_000, budgetMs = 100_000, media?: { mimeType: string; data: string }): Promise<Response> {
   const key = process.env.GEMINI_API_KEY!;
   // Gói miễn phí: Flash 20 lượt/ngày/model, Flash Lite 500 lượt/ngày/model → việc thường dùng Lite trước, việc cần chất lượng (fast = false) thử Flash trước
   const order = fast ? ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'] : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
@@ -47,7 +48,7 @@ export async function gemini(system: string, user: string, schema: unknown, temp
         method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system + IELTS_RULE }] },
-          contents: [{ role: 'user', parts: [{ text: user }] }],
+          contents: [{ role: 'user', parts: [{ text: user }, ...(media ? [{ inlineData: media }] : [])] }],
           generationConfig: { temperature, responseMimeType: 'application/json', responseSchema: schema },
         }),
       });

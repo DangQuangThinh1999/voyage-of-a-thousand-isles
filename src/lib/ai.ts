@@ -47,3 +47,14 @@ export function refreshQuota(delay = 0) {
     } catch { /* bỏ qua */ }
   }, delay);
 }
+
+/** File ghi âm (blob: URL) → { audio: base64, mime } để AI nghe thật (chấm Pronunciation). Quá 1,8 MB / lỗi → {} (AI chấm theo chữ như cũ) */
+export async function audioPayload(url?: string | null): Promise<{ audio?: string; mime?: string }> {
+  if (!url) return {};
+  try {
+    const b = await (await fetch(url)).blob();
+    if (!b.size || b.size > 1_800_000) return {};
+    const s = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(b); });
+    return { audio: s.slice(s.indexOf(',') + 1), mime: (b.type || 'audio/webm').split(';')[0] };
+  } catch { return {}; }
+}

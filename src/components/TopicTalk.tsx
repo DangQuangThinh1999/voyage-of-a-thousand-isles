@@ -1,6 +1,6 @@
 // Nói theo chủ đề: đề hiện ngay theo cấp độ (không chờ AI), từ vựng nên dùng, dàn ý; nói một mạch (im lặng 3 giây thì dừng);
 // sửa chữ máy nghe nhầm; chấm MỘT lần bằng AI: điểm 4 tiêu chí, từng câu sai + loại lỗi + giải thích, từ vựng, bài sửa, bài mẫu.
-import { aiFetch } from '../lib/ai';
+import { aiFetch, audioPayload } from '../lib/ai';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { SPEAK_TOPICS } from '../data/speakTopics';
@@ -78,12 +78,13 @@ export function TopicTalk() {
     setGrading(true); setRes(null); setErr('');
     const loc = coachSpeaking(text, sec || words / 1.6, conf);
     try {
-      const r = await aiFetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: task.en + (task.points ? ' You should say: ' + task.points.join('; ') : ''), text, cefr, vocab: task.vocab, seconds: sec }) });
+      const r = await aiFetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: task.en + (task.points ? ' You should say: ' + task.points.join('; ') : ''), text, cefr, vocab: task.vocab, seconds: sec, ...(await audioPayload(audio)) }) });
       const d = await r.json();
       if (!r.ok || d.error) throw new Error('ai');
-      // tiêu chí thứ 4 (Pronunciation) — AI chỉ thấy chữ nên lấy từ độ rõ máy nghe; tổng = trung bình 4 tiêu chí như IELTS
-      if (conf > 0 && Array.isArray(d.bands) && d.bands.length) {
-        d.bands.push({ name: 'Pronunciation', band: pronBand(conf), comment_vi: `Máy nghe rõ ${Math.round(conf * 100)}% lời bạn nói.` });
+      // tiêu chí thứ 4 (Pronunciation): có file ghi âm → AI đã NGHE và chấm; không có → ước lượng từ độ rõ máy nghe; tổng = trung bình 4 tiêu chí như IELTS
+      const hasP = Array.isArray(d.bands) && d.bands.some((b: { name: string }) => /pronunc/i.test(b.name));
+      if (!hasP && conf > 0 && Array.isArray(d.bands) && d.bands.length) {
+        d.bands.push({ name: 'Pronunciation', band: pronBand(conf), comment_vi: `Ước lượng: máy nghe rõ ${Math.round(conf * 100)}% lời bạn nói (chưa có file ghi âm để giám khảo AI nghe thật).` });
         d.overall = half(d.bands.reduce((a: number, b: { band: number }) => a + b.band, 0) / d.bands.length);
       }
       setRes(d);

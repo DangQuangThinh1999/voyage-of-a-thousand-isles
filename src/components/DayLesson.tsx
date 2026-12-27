@@ -50,11 +50,23 @@ function Teacher({ children }: { children: ReactNode }) { return <p className="d
 /** Người học ~2.0 đã biết 300 từ thông dụng nhất (the, he, and, of…) → lộ trình bắt đầu sau đó; từ nào biết rồi thì bấm "Đã biết" */
 const BASIC = 300;
 const toPW = (b: BankWord): PlanWord => ({ w: b.w, vi: firstSense(b.vi), ipa: b.ipa, ex: b.ex, exvi: b.exvi, f: b.f, pos: b.pos });
+/** Chọn 10 từ mới chưa học (dùng chung: bước Từ vựng + chuẩn bị sẵn buổi sau) */
+const pickWords = (P: Progress, skip: string[] = []) => nextBankWords((w, e) => seenWord(P, w) || e.r <= BASIC || skip.includes(w), 10).then((g) => g.map(toPW));
+/** Học xong hôm nay → chọn sẵn 10 từ của BUỔI SAU và tải sẵn giọng ở nền → mai vào học bấm 🔊 nghe ngay, không phải chờ */
+function PrepNext({ P, n, skip }: { P: Progress; n: number; skip: string[] }) {
+  const N = PLAN.find((d) => d.n === n), [ws, setWs] = useState<PlanWord[] | undefined>(P.planR?.[n]?.words);
+  useEffect(() => {
+    if (!N || ws) return;
+    pickWords(P, skip).then((w) => { if (!w.length) return; const R = resOf(P, n); if (!R.words) { R.words = w; save(); } setWs(R.words); }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  usePreloadAll((ws || []).flatMap((x) => [x.w, x.ex]));
+  return null;
+}
 function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar: string; onDone: (v: number) => void }) {
   const [words, setWords] = useState<PlanWord[] | null>(R.words || null), [i, setI] = useState(0), [quiz, setQuiz] = useState(false);
   useEffect(() => {
     if (words) return;
-    nextBankWords((w, e) => seenWord(P, w) || e.r <= BASIC, 10).then((g) => { const ws = g.map(toPW); R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
+    pickWords(P).then((ws) => { R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   usePreloadAll((words || []).flatMap((x) => [x.w, x.ex])); // tải sẵn giọng cả 10 từ + câu ví dụ → bấm 🔊 nghe ngay
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
@@ -342,6 +354,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
         {step === 4 && <WriteStep day={day} R={R} onDone={(w) => done({ w })} />}
         {step === 5 && <TestStep day={day} R={R} P={P} onDone={(t) => done({ t })} />}
         {step >= 6 && <Report day={day} R={R} P={P} onExit={onExit} />}
+        {R.step >= 6 && <PrepNext P={P} n={day.n + 1} skip={(R.words || []).map((x) => x.w)} />}
       </Card>
     </div>
   );

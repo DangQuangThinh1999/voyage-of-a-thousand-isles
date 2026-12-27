@@ -7,7 +7,7 @@ import { untilOk } from '../lib/retry';
 import { LoadBar } from './Progress';
 import { AudioButton } from './AudioButton';
 import { TABS } from './Tabs';
-import { SLUG, SUB, type Screen } from '../state/store';
+import { askConfirm, SLUG, SUB, type Screen } from '../state/store';
 
 interface Ex { en: string; ipa?: string; vi: string }
 interface Ans { intro?: string; tip?: string; blocks?: { h?: string; points?: string[]; examples?: Ex[] }[] }
@@ -138,7 +138,11 @@ export function AskTeacher() {
     <div className="ask-panel" role="dialog" aria-label="Hỏi thầy AI">
       <div className="ask-head">
         <AskIcon size={26} /><b>Hỏi thầy</b><span className="small muted flex-1">tự xoá sau 24h</span>
-        {msgs.length > 0 && <button className="btn ghost sm" onClick={() => { stop(); setMsgs([]); setErr(''); }} title="Cuộc trò chuyện mới">🗑️</button>}
+        {msgs.length > 0 && <button className="ask-del" onClick={async () => {
+          // bấm nhầm thì còn đường lui: hỏi lại trước khi xoá
+          if (!(await askConfirm({ icon: '🗑️', title: 'Xoá cuộc trò chuyện này?', msg: `Toàn bộ ${msgs.length} tin nhắn với thầy sẽ bị xoá và không khôi phục được.`, ok: 'Xoá', cancel: 'Giữ lại', danger: true }))) return;
+          stop(); setMsgs([]); setErr('');
+        }} title="Xoá cuộc trò chuyện" aria-label="Xoá cuộc trò chuyện">🗑️</button>}
         <button className="btn ghost sm" onClick={() => setOpen(false)} aria-label="Thu nhỏ">✕</button>
       </div>
       <div className="ask-body" ref={box}>

@@ -33,7 +33,7 @@ export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi
 export interface ClozeItem { w: string; form: string; en: string; vi: string; topic?: string; ai?: boolean }
 /** Đoạn nghe 3 câu kiểu IELTS, giấu câu lines[gap] (0 = đầu, 2 = cuối); ctx = bối cảnh (Part 2 · A museum guide) */
 export interface ListenItem { ctx: string; lines: string[]; gap: number; vi: string; ai?: boolean }
-export interface DayRes { step: number; words?: PlanWord[]; cloze?: ClozeItem[]; listen?: ListenItem[]; /** đề IELTS Listening Part 1 (Test) + điểm phần A */ ielts?: unknown; la?: number; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
+export interface DayRes { step: number; words?: PlanWord[]; cloze?: ClozeItem[]; listen?: ListenItem[]; v?: number; g?: number; l?: number; s?: number; w?: { n: number; e: number }; t?: number; d?: string }
 export interface Progress {
   v: 1; xp: number; streak: number; lastDay: string;
   days: Record<string, Day>;

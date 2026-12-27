@@ -1555,6 +1555,3 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 }
 .ask-del { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(239,68,68,.55); background: rgba(239,68,68,.15); cursor: pointer; font-size: .95rem; filter: hue-rotate(0deg); }
 .ask-del:hover { background: rgba(239,68,68,.3); }
-.ilm { display: grid; gap: 12px; }
-.ilm-bar { position: sticky; top: 64px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--pri); }
-.ilm-wrong { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border-left: 3px solid var(--bad); background: rgba(239,68,68,.06); }

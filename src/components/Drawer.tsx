@@ -25,7 +25,7 @@ const GROUPS: [string, [Screen, string, string, string][]][] = [
     ['ipa', '🔊', 'Phát âm (IPA)', 'Bảng âm, trọng âm, nối âm, phân tích câu nói'],
   ]],
   ['Luyện & thi', [
-    ['skills', '🏋️', 'Luyện tập', 'Đọc · Nghe · Nói · Viết · Ôn từ'],
+    ['skills', '🏋️', 'Luyện tập', 'Đọc · Nghe · Nói · Viết · Kỹ năng yếu'],
     ['ielts', '📝', 'Đề IELTS', 'Luyện từng phần đúng format, nghe lại thoải mái'],
     ['mock', '🏁', 'Thi IELTS', 'Thi thử đầy đủ như thật: nghe 1 lần, tính giờ, ra band'],
   ]],

@@ -16,7 +16,7 @@ export const ACTS: Act[] = [
   ['write', 'journal', 'write', '✍️', 'Viết', 'Viết bài, AI chấm 4 tiêu chí', true],
   ['wexam', 'journal', 'exam', '📝', 'Writing đề thật (Task 1 & 2)', 'Biểu đồ Task 1 + bài luận Task 2 đúng format, AI chấm', false],
   ['guide', 'journal', 'guide', '📘', 'Cẩm nang Writing Task 2', 'Bài mẫu, dạng đề, phát triển ý, đổi chủ ngữ, brainstorm', false],
-  ['review', 'review', null, '🔁', 'Ôn từ', 'Lặp lại ngắt quãng các từ đã học', false],
+  ['review', 'review', null, '🔁', 'Ôn tập', 'Lỗi sai + từ đến hạn ôn', false],
   ['mist', 'grammar', 'mist', '📒', 'Sổ lỗi sai', 'Ôn lại các lỗi đã sai khi viết, nói, dịch', false],
   ['weak', 'skills', 'weak', '📊', 'Kỹ năng yếu', 'Xem kỹ năng nào cần luyện thêm', false],
 ];

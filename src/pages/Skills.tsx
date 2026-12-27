@@ -28,8 +28,21 @@ export const SKILLS: [key: string, icon: string, name: string, color: string][] 
   ['listen', '🎧', 'Nghe', '#38bdf8'], ['read', '📖', 'Đọc', '#a78bfa'], ['write', '✍️', 'Viết', '#f472b6'], ['speak', '🗣️', 'Nói', '#34d399'], ['grammar', '📐', 'Ngữ pháp', '#fbbf24'],
 ];
 /** Độ chính xác từng kỹ năng (0..1) và số lượt */
+/** Gồm cả điểm các buổi 🎯 Lộ trình 1-1 đã xong: mỗi buổi = 10 lượt (Nghe l, Nói s, Ngữ pháp g; Viết = 1 − lỗi/10 từ) */
 export function skillStats(P: Progress) {
-  return SKILLS.map(([k, ic, name, color]) => { const [ok, n] = (P.sk || {})[k] || [0, 0]; return { k, ic, name, color, ok, n, acc: n ? ok / n : 0 }; });
+  const plan: Record<string, [number, number, number]> = {};
+  const add = (k: string, pct: number) => { const v = plan[k] || (plan[k] = [0, 0, 0]); v[0] += Math.max(0, Math.min(100, pct)) / 10; v[1] += 10; v[2]++; };
+  for (const r of Object.values(P.planR || {})) {
+    if (!r?.d) continue;
+    if (typeof r.l === 'number') add('listen', r.l);
+    if (typeof r.s === 'number') add('speak', r.s);
+    if (typeof r.g === 'number') add('grammar', r.g);
+    if (r.w && r.w.e >= 0 && r.w.n > 0) add('write', (1 - r.w.e / Math.max(1, r.w.n / 10)) * 100);
+  }
+  return SKILLS.map(([k, ic, name, color]) => {
+    const [o0, n0] = (P.sk || {})[k] || [0, 0], [o1, n1, days] = plan[k] || [0, 0, 0], ok = o0 + o1, n = n0 + n1;
+    return { k, ic, name, color, ok: Math.round(ok), n, days, acc: n ? ok / n : 0 };
+  });
 }
 
 /** Bộ đọc hiểu: đoạn văn chạm-tra-từ, câu hỏi có giải thích câu chứa đáp án */
@@ -207,11 +220,11 @@ export function Skills() {
         <>
           <Section>
             <h3 className="m-0">Độ chính xác từng kỹ năng</h3>
-            <p className="muted small">Tính từ mọi bài học, từ mới, bài kiểm tra và bài luyện. Kỹ năng thấp nhất là chỗ cần luyện thêm để đạt IELTS {P.settings.target}.</p>
+            <p className="muted small">Tính từ các buổi 🎯 Lộ trình 1-1, bài luyện, bài kiểm tra. Kỹ năng thấp nhất là chỗ cần luyện thêm để đạt IELTS {P.settings.target}.</p>
             <div className="grid gap-3 mt-2">
               {st.map((s) => (
                 <div key={s.k}>
-                  <div className="flex justify-between text-sm font-bold"><span>{s.ic} {s.name}</span><span>{s.n ? `${Math.round(s.acc * 100)}% · ${s.ok}/${s.n}` : 'chưa có dữ liệu'}</span></div>
+                  <div className="flex justify-between text-sm font-bold"><span>{s.ic} {s.name}</span><span>{s.n ? `${Math.round(s.acc * 100)}%${s.days ? ` · ${s.days} buổi Lộ trình` : ''}${s.n - s.days * 10 > 0 ? ` · ${s.n - s.days * 10} câu luyện` : ''}` : <span className="muted">chưa có, {s.k === 'read' ? 'làm 1 bài Đọc' : 'học 1 buổi Lộ trình'} là có</span>}</span></div>
                   <Bar pct={s.acc * 100} color={s.color} />
                 </div>
               ))}
@@ -229,7 +242,7 @@ export function Skills() {
               </ul>
               <button className="btn" onClick={ACTION[weak.k][1]}>{ACTION[weak.k][0]} →</button>
             </Section>
-          ) : <Section><p className="muted">Làm thêm vài bài (mỗi kỹ năng ít nhất 5 câu) để app biết kỹ năng nào yếu nhất.</p><button className="btn" onClick={() => go('home')}>Học tiếp →</button></Section>}
+          ) : <Section><p className="muted">Học 1 buổi 🎯 Lộ trình 1-1 (hoặc làm vài bài luyện) để app biết kỹ năng nào yếu nhất.</p><button className="btn" onClick={() => go('coach')}>▶ Học buổi hôm nay</button></Section>}
         </>
       )}
       {tab === 'news' && <DailyReading />}

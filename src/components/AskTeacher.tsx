@@ -42,7 +42,7 @@ const MENU: [string, string[]][] = [
 ];
 
 /** Tên các trang (ngoài thanh tab) để thầy chỉ đường */
-const NAMES: Partial<Record<Screen, string>> = { review: '🔁 Ôn từ', speak: '🗣️ Giao tiếp / Speaking', journal: '✍️ Viết / Writing', settings: '⚙️ Cài đặt', mic: '🎤 Test micro', exam: '📄 Đề thi', ielts: '📝 Đề IELTS từng phần', mock: '🏁 Thi IELTS thử đủ 4 kỹ năng', skills: '🎯 Luyện tập kỹ năng (nghe, đọc)' };
+const NAMES: Partial<Record<Screen, string>> = { review: '🔁 Ôn tập', speak: '🗣️ Giao tiếp / Speaking', journal: '✍️ Viết / Writing', settings: '⚙️ Cài đặt', mic: '🎤 Test micro', exam: '📄 Đề thi', ielts: '📝 Đề IELTS từng phần', mock: '🏁 Thi IELTS thử đủ 4 kỹ năng', skills: '🎯 Luyện tập kỹ năng (nghe, đọc)' };
 /** Bản đồ website (lấy từ chính bảng đường dẫn của app → luôn khớp): "/duong-dan — tên" mỗi dòng. Bỏ trang quản lý. */
 export function siteMap(): string {
   const name = (s: Screen) => NAMES[s] || TABS.find(([t]) => t === s)?.slice(1).join(' ') || s;

@@ -8,7 +8,8 @@ import { celebrate } from '../components/Celebrate';
 import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, instrOf, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
 import { asGrade, gradeMean, gradeWriting, type WriteGrade } from '../lib/writeGrade';
 import { AssessView } from '../components/TopicTalk';
-import { stopSpeaking } from '../lib/speech';
+import { speak, stopSpeaking } from '../lib/speech';
+import { usePreloadAll } from '../lib/useVoiceReady';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, app, askConfirm, save, useApp } from '../state/store';
 
@@ -16,6 +17,14 @@ type Sk = 'L' | 'R' | 'W';
 type Stage = 'pick' | 'gen' | Sk | 'grading' | 'result';
 const KEYS: Record<Sk, PartKey[]> = { L: ['L1', 'L2', 'L3', 'L4'], R: ['R1', 'R2', 'R3'], W: ['W1', 'W2'] };
 const MIN: Record<Sk, number> = { L: 32, R: 60, W: 60 };
+const PH_NAME = { intro: '🎙️ Hướng dẫn', read: '📖 Đọc câu hỏi', play: '🔊 Đang nghe', check: '✅ Kiểm tra đáp án', review: '🔎 Xem lại cả bài' } as const;
+/** Giọng dẫn đề (narrator) như băng Cambridge: nam, giọng Anh */
+const NARRATOR = { g: 'm' as const, lang: 'en-GB' };
+const RANGE = (T: Test | undefined, i: number) => { const n = (T?.questions || []).map((q) => q.n); return n.length ? [Math.min(...n), Math.max(...n)] : [i * 10 + 1, i * 10 + 10]; };
+/** Lời giọng dẫn (cùng chữ khi tải sẵn và khi phát → dùng chung 1 file giọng) */
+const N_INTRO = (i: number, T?: Test) => { const [a, b] = RANGE(T, i); return `Part ${i + 1}. ${i === 0 ? 'You will hear each recording once only. ' : ''}First, you have some time to look at questions ${a} to ${b}.`; };
+const N_END = (i: number) => `That is the end of Part ${i + 1}. You now have half a minute to check your answers.`;
+const N_FINAL = 'That is the end of the listening test. You now have two minutes to check your answers.';
 const NAME: Record<Sk, string> = { L: '🎧 Listening', R: '📖 Reading', W: '✍️ Writing' };
 const KEY = 'ht.ielts.mock.v1', HIST = 'ht.ielts.mock.hist';
 type Ans = Partial<Record<PartKey, Record<number, string>>>;
@@ -31,6 +40,8 @@ export default function FullMock() {
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* bỏ qua */ } }, [s]);
   const [now, setNow] = useState(Date.now()), [cur, setCur] = useState(-1), [pi, setPi] = useState(0), [err, setErr] = useState(''), [view, setView] = useState<Sk>('L');
   const alive = useRef(true);
+  /** Băng Listening chạy như thi thật: đọc câu hỏi (30s) → nghe → kiểm tra (30s) → … → 2 phút xem lại (bản thi máy tính) → tự nộp */
+  const [ph, setPh] = useState<{ k: 'intro' | 'read' | 'play' | 'check' | 'review'; part: number; until: number } | null>(null), skip = useRef(false), runTok = useRef(0);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(t); alive.current = false; stopSpeaking(); }; }, []);
   const need = useMemo(() => s.sel.flatMap((k) => KEYS[k]), [s.sel]);
   const have = need.filter((k) => s.tests[k]).length;
@@ -58,6 +69,7 @@ export default function FullMock() {
   };
   useJobs(); const running = jobRunning(KEY);
   const au = useAudioReady(s.stage === 'L' ? KEYS.L.map((k) => s.tests[k]) : []);
+  usePreloadAll(s.stage === 'L' ? [...KEYS.L.flatMap((k, i) => [N_INTRO(i, s.tests[k]), N_END(i)]), N_FINAL] : [], NARRATOR); // giọng dẫn tải sẵn → chuyển Part không phải chờ
   useEffect(() => {
     const f = (e: Event) => { if (e.type === 'mock-part' || (e as CustomEvent).detail === KEY) { try { setS0({ ...NEW, ...JSON.parse(localStorage.getItem(KEY) || 'null') }); } catch { /* bỏ qua */ } setErr(jobError(KEY)); seenKey(KEY); } };
     addEventListener('job-update', f); addEventListener('mock-part', f);
@@ -65,7 +77,7 @@ export default function FullMock() {
   }, []);
   useEffect(() => { if (s.stage !== 'gen') seenKey(KEY); if (s.stage === 'gen' && !running) setErr(jobError(KEY) || 'Việc soạn đề bị gián đoạn'); }, [s.stage, running]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = (from: Sk) => {
-    stopSpeaking(); alive.current = true;
+    stopSpeaking(); alive.current = true; runTok.current++; setPh(null);
     const i = s.sel.indexOf(from), nx = s.sel[i + 1];
     if (nx) { set({ stage: nx, t0: 0 }); setPi(0); window.scrollTo({ top: 0 }); } else finish();
   };
@@ -78,7 +90,7 @@ export default function FullMock() {
   // Đồng hồ chỉ chạy khi bấm: Listening → bấm ▶ Bắt đầu băng; Reading/Writing → bấm Bắt đầu
   const left = s.stage === 'L' || s.stage === 'R' || s.stage === 'W' ? (!s.t0 ? MIN[s.stage] * 60 : Math.max(0, MIN[s.stage] * 60 - Math.floor(Math.max(0, now - s.t0) / 1000))) : 0;
   // Hết giờ → tự nộp phần đó (như thi thật)
-  useEffect(() => { if ((s.stage === 'R' || s.stage === 'W' || (s.stage === 'L' && cur === -1)) && s.t0 && left === 0) next(s.stage); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((s.stage === 'R' || s.stage === 'W') && s.t0 && left === 0) next(s.stage); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
 
   // ---- điểm ----
@@ -91,10 +103,10 @@ export default function FullMock() {
 
   const head = (k: Sk, extra?: React.ReactNode) => (
     <section className="card ie-head">
-      <div className="row between wrap"><b>🏁 Thi thử · {NAME[k]}</b><span className={'ie-clock' + (s.t0 && left < 300 ? ' warn' : '')}>⏱ {s.t0 ? clock : `${MIN[k]} phút · chưa bắt đầu`}</span></div>
+      <div className="row between wrap"><b>🏁 Thi thử · {NAME[k]}</b><span className={'ie-clock' + (k !== 'L' && s.t0 && left < 300 ? ' warn' : '')}>⏱ {k === 'L' ? (ph ? PH_NAME[ph.k] + (ph.until ? ` ${Math.max(0, Math.ceil((ph.until - now) / 1000))}s` : '') : 'khoảng 30 phút · chưa bắt đầu') : s.t0 ? clock : `${MIN[k]} phút · chưa bắt đầu`}</span></div>
       {extra}
       <div className="row gap wrap"><button className="btn sm" disabled={k === 'L' && !au.ready} onClick={() => askConfirm({ icon: '📤', title: `Nộp phần ${NAME[k]}?`, msg: 'Sau khi nộp không quay lại sửa được (như thi thật).', ok: 'Nộp' }).then((y) => y && next(k))}>📤 Nộp {NAME[k]} → {s.sel[s.sel.indexOf(k) + 1] ? NAME[s.sel[s.sel.indexOf(k) + 1]] : 'xem điểm'}</button>
-        <button className="btn ghost sm" onClick={() => askConfirm({ icon: '✖', title: 'Bỏ bài thi thử này?', msg: 'Đề và đáp án đang làm sẽ bị xoá.', ok: 'Bỏ bài', danger: true }).then((y) => { if (y) { stopSpeaking(); setS0(NEW); } })}>✖ Bỏ bài</button></div>
+        <button className="btn ghost sm" onClick={() => askConfirm({ icon: '✖', title: 'Bỏ bài thi thử này?', msg: 'Đề và đáp án đang làm sẽ bị xoá.', ok: 'Bỏ bài', danger: true }).then((y) => { if (y) { runTok.current++; setPh(null); stopSpeaking(); setS0(NEW); } })}>✖ Bỏ bài</button></div>
     </section>
   );
 
@@ -140,22 +152,40 @@ export default function FullMock() {
   if (s.stage === 'L') {
     // Mỗi phần: đọc câu hỏi xong thì tự bấm nghe; mỗi phần chỉ nghe 1 lần, không dừng được
     const heard = s.heard || 0;
+    /** Chờ sec giây (hiện đếm ngược); bấm "Bỏ qua" thì sang luôn; rời trang / bỏ bài thì dừng */
     const run = async () => {
-      const i = heard; if (i >= 4 || cur >= 0) return;
-      set({ played: true, heard: i + 1, t0: s.t0 || Date.now() }); alive.current = true;
-      setCur(i);
-      await playPart(s.tests[KEYS.L[i]]!);
-      if (alive.current) setCur(-1);
+      if (cur >= 0 || ph) return;
+      const my = ++runTok.current, ok = () => alive.current && my === runTok.current; // bấm Nộp / Bỏ bài / rời trang → dừng hẳn băng
+      const wait = async (k: 'read' | 'check' | 'review', part: number, sec: number) => {
+        skip.current = false; const until = Date.now() + sec * 1000; setPh({ k, part, until });
+        while (ok() && !skip.current && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+        return ok();
+      };
+      const say = async (part: number, text: string) => { setPh({ k: 'intro', part, until: 0 }); await speak(text, false, NARRATOR); return ok(); };
+      alive.current = true; set({ played: true, t0: s.t0 || Date.now() });
+      for (let i = heard; i < 4; i++) {
+        if (!(await say(i, N_INTRO(i, s.tests[KEYS.L[i]])))) return;
+        if (!(await wait('read', i, 30))) return;
+        set({ heard: i + 1 }); setCur(i); setPh({ k: 'play', part: i, until: 0 });
+        await playPart(s.tests[KEYS.L[i]]!); setCur(-1);
+        if (!ok()) return;
+        if (!(await say(i, N_END(i)))) return;
+        if (!(await wait('check', i, 30))) return;
+      }
+      if (!(await say(3, N_FINAL))) return;
+      if (!(await wait('review', 3, 120))) return;
+      setPh(null); next('L');
     };
     const playing = cur >= 0;
     return (
       <>
         {head('L', <>
-          <p className="ie-instr m-0">You will hear four recordings. You will hear each recording ONCE only. Read the questions for each part, then press Play.</p>
+          <p className="ie-instr m-0">You will hear four recordings. You will hear each recording ONCE only. Before each part you have time to read the questions; after each part you have time to check your answers.</p>
           {!au.ready ? <AudioLoading s={au} /> : <div className="row gap wrap">
-            <button className="btn glow" data-nostop disabled={playing || heard >= 4} onClick={run}>{playing ? `🔊 Đang phát Part ${cur + 1}…` : heard >= 4 ? '🔒 Đã nghe xong 4 phần (thi thật chỉ 1 lần)' : `▶ Play Part ${heard + 1} (chỉ nghe 1 lần)`}</button>
-            {!playing && heard < 4 && <span className="muted small">Đọc trước câu hỏi Part {heard + 1} bên dưới, sẵn sàng thì bấm Play.</span>}
-            {!playing && heard >= 4 && <span className="muted small">Kiểm tra lại đáp án rồi bấm Nộp.</span>}
+            {!ph ? <button className="btn glow" data-nostop onClick={run}>{heard ? `▶ Tiếp tục từ Part ${Math.min(4, heard + 1)}` : '▶ Bắt đầu Listening (băng chạy liền 4 phần như thi thật)'}</button>
+              : <span className="chip2">{ph.k === 'play' ? `🔊 Đang phát Part ${ph.part + 1} (chỉ 1 lần)` : `${PH_NAME[ph.k]} · Part ${ph.part + 1}${ph.until ? ` · còn ${Math.max(0, Math.ceil((ph.until - now) / 1000))}s` : ''}`}</span>}
+            {ph && ph.k !== 'play' && ph.k !== 'intro' && <button className="btn ghost sm" data-nostop onClick={() => { skip.current = true; }}>⏭ Sẵn sàng, bỏ qua chờ</button>}
+            {!ph && <span className="muted small">Bấm 1 lần: giọng dẫn đọc hướng dẫn → 30 giây đọc câu hỏi → nghe → 30 giây kiểm tra → Part sau… Hết 4 phần có 2 phút xem lại rồi tự nộp.</span>}
           </div>}
         </>)}
         <fieldset className="ie-lock" disabled={!au.ready}>

@@ -32,11 +32,11 @@ export const loadingLabel = (v: VoiceState) => '⏳' + (v.pct >= 0 && v.pct < 10
 
 /** Tải TRƯỚC giọng cho cả danh sách (vd 10 từ + câu ví dụ của buổi học) ở nền, LẦN LƯỢT từng cái (chỉ chiếm 1 lượt tải,
  *  nút đang hiện vẫn còn 1 lượt riêng) → học tới từ nào là bấm nghe ngay, chỉ phải chờ từ đầu. Rời trang thì dừng. */
-export function usePreloadAll(texts: (string | undefined)[]) {
-  const key = JSON.stringify(texts);
+export function usePreloadAll(texts: (string | undefined)[], role?: Role) {
+  const key = JSON.stringify([texts, role]);
   useEffect(() => {
     let live = true;
-    (async () => { for (const t of texts) { if (!live) return; if (t) await preloadSpeak(t).catch(() => false); } })();
+    (async () => { for (const t of texts) { if (!live) return; if (t) await preloadSpeak(t, role).catch(() => false); } })();
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }

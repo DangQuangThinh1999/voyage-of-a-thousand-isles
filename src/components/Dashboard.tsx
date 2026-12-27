@@ -4,18 +4,19 @@ import { useMemo } from 'react';
 import { Cloud } from '../lib/cloud';
 import { LESSONS } from '../lib/grammarLessons';
 import { titleOf, xpLevel } from '../lib/level';
-import { bankLearned, dayNumber, levelNow, minutesToday, newWordsToday, nextTask, streakNow, weekDone, weekNow, type Progress } from '../lib/progress';
+import { bankLearned, dayNumber, levelNow, minutesToday, newWordsToday, streakNow, weekDone, weekNow, type Progress } from '../lib/progress';
 import { roadmap } from '../lib/roadmap';
 import { dueWords } from '../lib/srs';
-import { startSession } from '../state/session';
 import { goWeek, tab, type Screen } from '../state/store';
+import { PLAN } from '../data/plan2';
+import { allMisses } from './FocusReview';
 import { TryQuiz } from './GrammarNotes';
 import { PronTip } from './PronTip';
 import { Bar, Ring } from './ui';
 
 const TILES: [Screen, string, string, string, string][] = [
   ['words', '📗', 'Từ mới', 'Học từ mỗi ngày', 'from-cyan-500 to-blue-600'],
-  ['review', '🔁', 'Ôn từ', 'Lặp lại ngắt quãng', 'from-sky-500 to-indigo-600'],
+  ['review', '🔁', 'Ôn tập', 'Lỗi sai + từ đến hạn', 'from-sky-500 to-indigo-600'],
   ['grammar', '📐', 'Ngữ pháp', 'Phân tích & sửa lỗi', 'from-amber-400 to-orange-600'],
   ['speak', '🗣️', 'Giao tiếp', 'Luyện nói có chấm', 'from-emerald-400 to-teal-600'],
   ['ipa', '🔊', 'IPA', '44 âm, trọng âm, đọc phiên âm', 'from-teal-400 to-cyan-700'],
@@ -26,7 +27,10 @@ const TILES: [Screen, string, string, string, string][] = [
 ];
 
 export function Dashboard({ P }: { P: Progress }) {
-  const L = xpLevel(P.xp), u = Cloud.user, nt = nextTask(P), due = dueWords(P).length;
+  const L = xpLevel(P.xp), u = Cloud.user, due = dueWords(P).length;
+  const cur = PLAN.find((d) => (P.planR?.[d.n]?.step || 0) < 6), st = cur ? P.planR?.[cur.n]?.step || 0 : 0;
+  const A = allMisses(P), todo = due + A.W.length + A.L.length + A.WR.length + A.book.length;
+  const openDay = (n: number) => { history.pushState(null, '', '/hoc-kem?ngay=' + n); dispatchEvent(new PopStateEvent('popstate')); };
   const min = minutesToday(P), goal = P.settings.goalMin, nw = newWordsToday(P), wpd = P.settings.wpd;
   const quizName = useMemo(() => { const ks = Object.keys(LESSONS).filter((k) => LESSONS[k].quiz); return ks[(dayNumber(P) * 7) % ks.length]; }, [P]);
   return (
@@ -49,8 +53,10 @@ export function Dashboard({ P }: { P: Progress }) {
           </div>
         </div>
         <div className="relative flex flex-wrap gap-2 mt-4">
-          {nt && <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn big glow" onClick={() => startSession(nt.u.id, nt.k[0])}>▶ Học tiếp: {nt.u.emoji} {nt.u.title} · {nt.k[2]}</motion.button>}
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn big ghost" onClick={() => tab('review')}>🔁 Ôn {due} từ</motion.button>
+          {cur ? <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn big glow" onClick={() => openDay(cur.n)}>
+            {st ? `▶ Học tiếp hôm nay · bước ${st + 1}/6` : '▶ Học hôm nay'}: Ngày {cur.n} · {cur.title}</motion.button>
+            : <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn big glow" onClick={() => tab('coach')}>🎉 Xong lộ trình đã soạn · xem kết quả</motion.button>}
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn big ghost" onClick={() => tab('review')}>🔁 Ôn tập{todo ? ` (${todo})` : ''}</motion.button>
         </div>
       </motion.section>
 
@@ -62,7 +68,7 @@ export function Dashboard({ P }: { P: Progress }) {
         ))}
       </div>
 
-      {bankLearned(P) < 300 && <PronTip />}
+      {bankLearned(P) < 300 && <PronTip compact />}
       <Voyage P={P} />
 
       {quizName && (

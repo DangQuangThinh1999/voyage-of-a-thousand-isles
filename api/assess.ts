@@ -45,9 +45,17 @@ export const whole = (r: Response) => wholeResp(r, (d) => wholeBands(d, 'bands',
 
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 40); if (bad) return bad;
-  let b: { audio?: string; mime?: string; task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
+  let b: { clips?: { audio?: string; mime?: string; label?: string }[]; audio?: string; mime?: string; task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const text = String(b.text || '').slice(0, 6000);
+  // 🗣️ Thi thử Speaking: AI NGHE các bản ghi (Part 2 long turn + Part 3), tự chép lời và chấm đủ 4 tiêu chí như giám khảo
+  if (b.kind === 'speaking-test') {
+    const clips = (Array.isArray(b.clips) ? b.clips : []).slice(0, 6).map((c) => ({ mimeType: String(c.mime || '').split(';')[0], data: typeof c.audio === 'string' ? c.audio : '', label: String(c.label || '').slice(0, 300) }))
+      .filter((c) => /^audio\/[a-z0-9.+-]+$/i.test(c.mimeType) && c.data);
+    if (!clips.length || clips.reduce((a, c) => a + c.data.length, 0) > 4_000_000) return json({ error: 'bad_audio' }, 400);
+    const user = `Bài thi Speaking. Các file ghi âm gửi kèm theo đúng thứ tự:\n${clips.map((c, i) => `${i + 1}. ${c.label}`).join('\n')}\nTrình độ mục tiêu: ${String(b.cefr || 'B1').slice(0, 4)}.`;
+    return whole(await gemini(SYSTEM_T, user, SCHEMA, 0.2, false, 60_000, 120_000, clips.map(({ mimeType, data }) => ({ mimeType, data }))));
+  }
   if (text.trim().split(/\s+/).length < 5) return json({ error: 'too_short' }, 400);
   if (b.kind === 'writing') {
     const min = Number(b.minWords) || 250, wc = text.trim().split(/\s+/).length;
@@ -69,6 +77,15 @@ Bài nói (máy nghe được): "${text}"`;
   }
   return whole(await gemini(SYSTEM, user, SCHEMA, 0.2, true));
 }
+/** Thi thử Speaking: chỉ có âm thanh → AI nghe, chép lời, chấm 4 tiêu chí */
+const SYSTEM_T = `Bạn là giám khảo IELTS Speaking được đào tạo, chấm bài thi Speaking của người Việt từ CÁC FILE GHI ÂM (Part 2 long turn + câu trả lời Part 3), nghiêm và công bằng theo band descriptors công khai của IELTS.
+- Nghe kỹ từng file, tự chép lại lời người học (giữ nguyên lỗi). File im lặng / không phải tiếng Anh → chấm thấp tương ứng và nói rõ.
+- bands: đúng 4 tiêu chí theo thứ tự "Fluency and Coherence", "Lexical Resource", "Grammatical Range and Accuracy", "Pronunciation" — mỗi tiêu chí SỐ NGUYÊN 0–9 + comment_vi cụ thể có trích dẫn lời người học. Pronunciation chấm từ ÂM THANH (âm cuối, /θ ð ʃ ʒ/, nguyên âm dài/ngắn, trọng âm từ & câu, ngữ điệu, nối âm, độ dễ hiểu), nêu 2–4 từ cụ thể phát âm chưa đúng (→ IPA Anh-Anh).
+- Fluency: độ dài lượt nói Part 2 (đủ 1–2 phút chưa), ngập ngừng, tự sửa, từ nối; Part 3: có mở rộng, giải thích, ví dụ không.
+- overall: trung bình 4 tiêu chí, làm tròn tới 0.5.
+- errors: lỗi trong lời đã chép (original, corrected, type, type_vi, explain_vi). used_vocab, missed_vocab: mảng rỗng.
+- upgrade_vocab: 5 từ/cụm nâng cấp. corrected: lời đã chép (gộp các file, ghi "Part 2:", "Part 3 – câu n:") đã sửa lỗi. model: câu trả lời mẫu Part 2 cao hơn khoảng 1 band, giữ ý người học.
+- strengths_vi: 2–3 điểm mạnh. next_vi: 3 việc cụ thể cần luyện tiếp.`;
 /** Thêm khi có file ghi âm: chấm Pronunciation từ ÂM THANH (không phải từ chữ) */
 const SYSTEM_P = `
 - CÓ FILE GHI ÂM: nghe kỹ toàn bộ. bands có thêm tiêu chí THỨ 4 "Pronunciation" (số NGUYÊN 0–9) chấm theo band descriptors IELTS từ ÂM THANH: phát âm từng âm (âm cuối, /θ ð ʃ ʒ/, nguyên âm dài/ngắn), trọng âm từ, trọng âm câu, ngữ điệu, nối âm, độ dễ hiểu và mức ảnh hưởng của giọng Việt. comment_vi của Pronunciation nêu 2–4 TỪ CỤ THỂ phát âm chưa đúng (từ → cách đọc đúng IPA Anh-Anh) và 1 mẹo sửa. overall: trung bình 4 tiêu chí.

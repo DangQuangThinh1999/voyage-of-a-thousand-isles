@@ -41,7 +41,8 @@ export function MicResult({ ss, text }: { ss: StepState; text?: string }) {
 }
 
 /** ⏺ Ghi âm & nghe lại: chỉ thu âm (không chấm), chạy được cả trên điện thoại. Có text → thêm nút 🔊 Giọng mẫu để so. */
-export function RecordBack({ text, maxMs = 10000, label = '⏺ Ghi âm & nghe lại' }: { text?: string; maxMs?: number; label?: string }) {
+/** onClip = báo URL bản ghi (vd gửi cho AI nghe chấm Speaking) */
+export function RecordBack({ text, maxMs = 10000, label = '⏺ Ghi âm & nghe lại', onClip }: { text?: string; maxMs?: number; label?: string; onClip?: (url: string) => void }) {
   const [rec, setRec] = useState(false), [clip, setClip] = useState<string | null>(null), [err, setErr] = useState('');
   useEffect(() => () => stopClip(), []);
   if (!CAN_RECORD) return null;
@@ -50,7 +51,7 @@ export function RecordBack({ text, maxMs = 10000, label = '⏺ Ghi âm & nghe l�
       <button className={rec ? 'btn sm' : 'btn ghost sm'} onClick={async () => {
         if (rec) { stopClip(); return; }
         setRec(true); setClip(null); setErr(''); micLive.reset();
-        try { setClip(await recordClip({ maxMs, onLevel: micLive.setLevel })); } catch (e) { setErr(micErr(e)); }
+        try { const u = await recordClip({ maxMs, onLevel: micLive.setLevel }); setClip(u); onClip?.(u); } catch (e) { setErr(micErr(e)); }
         setRec(false); micLive.reset();
       }}>{rec ? '⏹ Dừng ghi' : label}</button>
       {rec && <span className="inline-flex items-center gap-2"><MicMeter /><span className="small muted">Đang ghi… nói xong bấm ⏹</span></span>}

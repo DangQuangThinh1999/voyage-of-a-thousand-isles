@@ -1,11 +1,10 @@
 // 📝 ĐỀ IELTS: luyện từng PHẦN của đề IELTS Academic đúng format thi thật (AI soạn qua /api/ielts):
 // Listening Part 1–4 (luyện tập: nghe lại không giới hạn; thi như thật ở tab 🏁 Thi IELTS), Reading Passage 1–3, Writing Task 1–2 (biểu đồ thật, AI chấm),
 // Speaking Part 1–3 (cue card, đồng hồ chuẩn bị/nói, ghi âm). Chấm điểm, quy đổi band, giải thích từng câu kèm căn cứ.
-import { PrepTimer } from '../components/PrepTimer';
+import { SpeakingTest } from '../components/SpeakingTest';
 import { useEffect, useMemo, useState } from 'react';
 import { CoachReport, Section } from '../components/ui';
 import { LoadBar } from '../components/Progress';
-import { RecordBack, SpeakCheck } from '../components/MicRecorder';
 import { TapText } from '../components/TapText';
 import { celebrate } from '../components/Celebrate';
 import { type CoachResult } from '../lib/coach';
@@ -13,7 +12,7 @@ import { gradeWriting } from '../lib/writeGrade';
 import { AssessView, type Assess } from '../components/TopicTalk';
 import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
-import { addXP, tab, useApp } from '../state/store';
+import { addXP, useApp } from '../state/store';
 
 import { AudioLoading, useAudioReady, bandOf, Chart, fetchPart, instrOf, KEY0, PARTS, playPart, QGroups, right, Transcript, type PartKey, type Test } from '../components/IeltsParts';
 
@@ -169,20 +168,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   return (
     <>
       {header}
-      <section className="card ie-group"><b className="ie-range">PART 1 · Introduction and interview (4–5 phút)</b>
-        {(T.part1 || []).map((q, i) => <div key={i} className="ie-q"><div className="ie-qt"><span className="ie-n">{i + 1}</span><span>{q}</span></div><SpeakCheck text={q} label="🎤 Trả lời (máy nghe)" silenceMs={2500} maxMs={45000} /></div>)}
-      </section>
-      {T.cue && <section className="card ie-group"><b className="ie-range">PART 2 · Long turn (1 phút chuẩn bị + 1–2 phút nói)</b>
-        <div className="ie-box ie-cue"><b>{T.cue.topic}</b><div>You should say:</div><ul>{T.cue.points.map((p) => <li key={p}>{p}</li>)}</ul></div>
-        <p className="ie-instr">You will have to talk about the topic for one to two minutes. You have one minute to think about what you are going to say. You can make some notes to help you if you wish.</p>
-        <PrepTimer />
-        <RecordBack label="⏺ Ghi âm bài nói Part 2 (tối đa 2 phút)" maxMs={120000} />
-        {T.cue.follow && <p className="small"><b>Follow-up:</b> {T.cue.follow}</p>}
-      </section>}
-      <section className="card ie-group"><b className="ie-range">PART 3 · Discussion (4–5 phút)</b>
-        {(T.part3 || []).map((q, i) => <div key={i} className="ie-q"><div className="ie-qt"><span className="ie-n">{i + 1}</span><span>{q}</span></div><RecordBack label="⏺ Ghi âm câu trả lời" maxMs={90000} /></div>)}
-        <p className="muted small m-0">Muốn AI chấm band Speaking chi tiết: vào <button className="btn ghost sm" onClick={() => tab('speak')}>🧑‍🏫 Hỏi đáp với giám khảo</button></p>
-      </section>
+      <SpeakingTest T={T} />
     </>
   );
 }

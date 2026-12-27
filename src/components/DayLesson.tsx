@@ -15,6 +15,7 @@ import { addDays, dayKey, sample, shuffle } from '../lib/util';
 import { markKnown, seenWord } from '../lib/srs';
 import { emit, save, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
+import { usePreloadAll } from '../lib/useVoiceReady';
 import { LessonBody } from './GrammarNotes';
 import { SpeakCheck } from './MicRecorder';
 import { QuizRun, type Q } from './QuizRun';
@@ -55,6 +56,7 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
     if (words) return;
     nextBankWords((w, e) => seenWord(P, w) || e.r <= BASIC, 10).then((g) => { const ws = g.map(toPW); R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  usePreloadAll((words || []).flatMap((x) => [x.w, x.ex])); // tải sẵn giọng cả 10 từ + câu ví dụ → bấm 🔊 nghe ngay
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
   if (!words.length) return <><Teacher>Bạn đã học hết kho từ hiện có. Sang bước tiếp nhé.</Teacher><Next onClick={() => onDone(100)}>Tiếp →</Next></>;
   const finish = (right: number, missed: string[] = []) => { // right = % đúng ngay lần đầu; missed = từ sai lần đầu → ôn đầu buổi sau

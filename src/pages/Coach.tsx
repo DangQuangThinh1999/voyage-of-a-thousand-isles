@@ -9,6 +9,7 @@ import { MONTHS, PLAN, PHASES, resolveDay } from '../data/plan2';
 import { DayLesson, STEPS as DAY_STEPS } from '../components/DayLesson';
 import { Card } from '../components/Card';
 import { AudioButton } from '../components/AudioButton';
+import { usePreloadAll } from '../lib/useVoiceReady';
 import { SpeakCheck } from '../components/MicRecorder';
 import { QuizRun, type Q } from '../components/QuizRun';
 import { Bar } from '../components/ui';
@@ -45,6 +46,7 @@ function Lesson({ day, P, onExit }: { day: ZDay; P: Progress; onExit: () => void
   const [step, setStep] = useState(prev.length ? 0 : 1), [k, setK] = useState(0), [, setLex] = useState(0);
   const [score, setScore] = useState<number | null>(null), [before, setBefore] = useState<number | null>(null);
   useEffect(() => { loadLex().then(() => setLex(1)).catch(() => {}); }, []);
+  usePreloadAll([...day.teach.flatMap((t) => t.ex.map((e) => e[0])), ...day.words.map((w) => w[0])]); // tải sẵn giọng cả bài → bấm 🔊 nghe ngay
   const review = useMemo(() => (prev.length ? makeQuiz(prev.slice(-2), 4) : []), [day.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const test = useMemo(() => makeQuiz([day, ...prev.slice(-1)], 8), [day.id, score === null]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = (s: number) => { setStep(s); setK(0); window.scrollTo({ top: 0 }); };

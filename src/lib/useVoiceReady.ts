@@ -29,3 +29,14 @@ export function useVoiceReady(text: string, o: { role?: Role; within?: Within; e
 
 /** Chữ hiện trên nút khi đang tải: "⏳ 40%" / "⏳ 3s" / "⏳" */
 export const loadingLabel = (v: VoiceState) => '⏳' + (v.pct >= 0 && v.pct < 100 ? ` ${v.pct}%` : v.sec >= 2 ? ` ${v.sec}s` : '');
+
+/** Tải TRƯỚC giọng cho cả danh sách (vd 10 từ + câu ví dụ của buổi học) ở nền, LẦN LƯỢT từng cái (chỉ chiếm 1 lượt tải,
+ *  nút đang hiện vẫn còn 1 lượt riêng) → học tới từ nào là bấm nghe ngay, chỉ phải chờ từ đầu. Rời trang thì dừng. */
+export function usePreloadAll(texts: (string | undefined)[]) {
+  const key = JSON.stringify(texts);
+  useEffect(() => {
+    let live = true;
+    (async () => { for (const t of texts) { if (!live) return; if (t) await preloadSpeak(t).catch(() => false); } })();
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}

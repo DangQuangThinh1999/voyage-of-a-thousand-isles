@@ -9,13 +9,13 @@ import { Ipa } from './Ipa';
 import { ListenBack, LiveText, MicMeter, SpeakCheck } from './MicRecorder';
 import { LoadBar } from './Progress';
 
-export function AnswerCoach({ q, cefr = 'A2', part = '1', onTry }: { q: string; cefr?: string; part?: string; onTry?: () => void }) {
+export function AnswerCoach({ q, cefr = 'A2', part = '1', onTry, use = '', onBand }: { q: string; cefr?: string; part?: string; onTry?: () => void; /** từ / ngữ pháp buổi học nên dùng */ use?: string; onBand?: (b: number) => void }) {
   const [busy, setBusy] = useState(false), [say, setSay] = useState<{ text: string; audio: string | null } | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null), [think, setThink] = useState(false), [err, setErr] = useState(''), [mode, setMode] = useState<'fix' | 'sample'>('fix'), [wait, setWait] = useState<[number, number] | null>(null);
   const run = useRef(0);
   useEffect(() => () => { run.current++; }, []);
   // AI bận → tự hỏi lại tới khi được (lib/retry)
-  const ask = async (a: string, smp: boolean) => { const id = ++run.current; setWait(null); const t = await untilOk(() => askExaminer(q, a, cefr, part, smp), (k, sec) => setWait([k, sec]), () => run.current === id); if (run.current !== id) return; setWait(null); setThink(false); setTalk(t); };
+  const ask = async (a: string, smp: boolean) => { const id = ++run.current; setWait(null); const t = await untilOk(() => askExaminer(q, a, cefr, part, smp, use), (k, sec) => setWait([k, sec]), () => run.current === id); if (run.current !== id) return; setWait(null); setThink(false); setTalk(t); if (t?.band && !smp) onBand?.(t.band); };
   async function record() {
     if (busy) { stopListening(); return; }
     run.current++; setThink(false); setWait(null); setErr(''); setTalk(null); setSay(null); setBusy(true); micLive.reset();
@@ -48,6 +48,12 @@ export function AnswerCoach({ q, cefr = 'A2', part = '1', onTry }: { q: string; 
       {err && <p className="note small">{err}</p>}
       {talk && (
         <div className="ac-fb">
+          {mode === 'fix' && !!talk.band && (
+            <div className="ac-band"><b className="ac-bnum">{talk.band.toFixed(1)}</b><div className="flex-1">
+              {(talk.crit || []).map((c) => <div key={c.name} className="small"><b>{c.name}</b> {c.band.toFixed(1)} · <span className="muted">{c.tip_vi}</span></div>)}
+            </div></div>
+          )}
+          {mode === 'fix' && talk.used_vi && <p className="small">🎯 {talk.used_vi}</p>}
           <p className="small">💬 {talk.feedback_vi}</p>
           {talk.errors.length > 0 && <ul className="dl-iss">{talk.errors.map((e, i) => <li key={i}><s className="badc">{e.wrong}</s> → <b className="okc">{e.right}</b> <span className="muted small">{e.why}</span></li>)}</ul>}
           {talk.better && (

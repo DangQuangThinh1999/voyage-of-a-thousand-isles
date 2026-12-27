@@ -14,7 +14,8 @@ export interface DrillItem { t: 'mcq' | 'type' | 'fix'; q: string; opts?: string
 const FILES = import.meta.glob<{ default: { name: string; items: DrillItem[] } }>('../data/drills/[0-9]*.json');
 const fileOf = (name: string) => (idx as { n: string; f: string }[]).find((x) => x.n === name)?.f;
 export const hasDrill = (name: string) => { const f = fileOf(name); return !!f && !!FILES['../data/drills/' + f]; };
-const okTyped = (it: DrillItem, v: string) => String(it.a).split('|').some((x) => norm(x) === norm(v));
+/** Đúng khi gõ đáp án, HOẶC gõ nguyên câu đúng (câu mẫu / câu đề đã điền đáp án vào chỗ trống) */
+const okTyped = (it: DrillItem, v: string) => { const n = norm(v); return String(it.a).split('|').some((x) => norm(x) === n || (!!n && norm(it.q.replace(/\s*\([^)]*\)/g, "").replace(/_{2,}/, x)) === n)) || (it.t === 'type' && !!n && norm(it.en) === n); };
 const TNAME = { mcq: '🔘 Chọn đáp án', type: '⌨️ Điền từ', fix: '🛠️ Sửa câu sai' };
 
 /** onDone(số câu đúng ngay lần đầu, tổng) khi làm xong 1 lượt */

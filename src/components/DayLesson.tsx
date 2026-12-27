@@ -199,22 +199,40 @@ function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: num
 }
 
 // ④ NÓI ─────────────────────────────────────────────────────────────────
-function SpeakStep({ day, onDone }: { day: PlanDay; onDone: (s?: number) => void }) {
-  const shadow = useMemo(() => sample(day.gram.flatMap((x) => LESSONS[x]?.ok || []), 3), [day.n]);
-  const topic = TEACHER_TOPICS[day.speak - 1], qs = useMemo(() => sample(topic?.p1 || [], 2), [day.n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [sc, setSc] = useState<Record<string, number>>({});
-  const vals = Object.values(sc);
+function SpeakStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (s?: number) => void }) {
+  const shadow = useMemo(() => sample(day.gram.flatMap((x) => LESSONS[x]?.ok || []), 2), [day.n]);
+  const topic = TEACHER_TOPICS[day.speak - 1], qs = useMemo(() => sample(topic?.p1 || [], 3), [day.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sc, setSc] = useState<Record<string, number>>({}), [bands, setBands] = useState<Record<string, number>>({});
+  const vals = Object.values(sc), bs = Object.values(bands);
+  const words = (R.words || []).map((w) => w.w), ex = day.gram.map((g) => LESSONS[g]?.ok?.[0]).filter(Boolean) as string[];
+  const use = `Từ hôm nay: ${words.join(', ') || '(không)'}. Ngữ pháp hôm nay: ${day.gram.join(', ')}.`;
+  // điểm Nói: 40% đọc theo + 60% band trả lời (quy ra %)
+  const finish = () => {
+    const sh = vals.length ? (vals.reduce((a, x) => a + x, 0) / vals.length) * 100 : undefined, bd = bs.length ? bs.reduce((a, x) => a + x, 0) / bs.length : undefined;
+    if (bd !== undefined) R.sb = Math.round(bd * 2) / 2;
+    onDone(sh === undefined && bd === undefined ? undefined : Math.round(sh === undefined ? (bd! / 9) * 100 : bd === undefined ? sh : sh * 0.4 + (bd / 9) * 100 * 0.6));
+  };
   return (
     <>
-      <Teacher><b>Phần 1 · Đọc theo:</b> nghe câu mẫu rồi bấm 🎤 đọc to. Máy chấm từng chữ (xanh = rõ). Đạt 80 điểm là tốt.</Teacher>
+      <Teacher><b>Khởi động · Đọc theo:</b> nghe câu mẫu rồi bấm 🎤 đọc to. Máy chấm từng chữ (xanh = rõ). Đạt 80 điểm là tốt.</Teacher>
       {shadow.map((s) => (
         <div key={s} className="dl-say"><div><AudioButton text={s} className="icon" /> <b>{s}</b><Ipa text={s} className="ipa small" /></div><SpeakCheck text={s} onScore={(x) => setSc((o) => ({ ...o, [s]: Math.max(o[s] || 0, x) }))} /></div>
       ))}
-      <Teacher><b>Phần 2 · Trả lời như thi IELTS</b> ({topic?.title}): mỗi câu nói 2–3 câu, dùng ngữ pháp hôm nay. Bấm 🎤 trả lời, thầy sẽ <b>sửa lỗi và đưa câu trả lời tốt hơn</b> để bạn đọc theo. Bí ý thì bấm 💡 xem câu mẫu.</Teacher>
-      {qs.map((q) => (
-        <div key={q} className="dl-say"><div><AudioButton text={q} className="icon" /> <b>{q}</b><Ipa text={q} className="ipa small" /></div><AnswerCoach q={q} /></div>
+      <Teacher><b>IELTS Speaking Part 1</b> ({topic?.title}): giám khảo hỏi 3 câu về bản thân. Mỗi câu nói <b>20–30 giây</b> (2–3 câu), rồi thầy AI chấm band và đưa câu trả lời tốt hơn để bạn đọc theo.</Teacher>
+      <div className="sp-frame">
+        <b>🧩 Khung trả lời ăn điểm (A-R-E)</b>
+        <span>① <b>Answer</b>: trả lời thẳng: “Yes, I do. / Actually, I…”</span>
+        <span>② <b>Reason</b>: vì sao: “…because…”</span>
+        <span>③ <b>Example</b>: ví dụ / chi tiết: “For example, last week I…”</span>
+        {ex.length > 0 && <span>📐 Dùng ngữ pháp hôm nay, vd: <i>{ex.join(' / ')}</i></span>}
+        {words.length > 0 && <><span>📗 Cố dùng ít nhất <b>2 từ hôm nay</b>:</span><div className="sp-words">{words.map((w) => <span key={w} className="chip3">{w}</span>)}</div></>}
+      </div>
+      {qs.map((q, k) => (
+        <div key={q} className="dl-say"><div><span className="small muted">Câu {k + 1}/{qs.length} · </span><AudioButton text={q} className="icon" /> <b>{q}</b><Ipa text={q} className="ipa small" /></div>
+          <AnswerCoach q={q} use={use} onBand={(b) => setBands((o) => ({ ...o, [q]: b }))} /></div>
       ))}
-      <Next onClick={() => onDone(vals.length ? Math.round((vals.reduce((a, x) => a + x, 0) / vals.length) * 100) : undefined)}>Sang Viết →</Next>
+      {bs.length > 0 && <p className="small">📊 Band Speaking trung bình hôm nay: <b>{(Math.round((bs.reduce((a, x) => a + x, 0) / bs.length) * 2) / 2).toFixed(1)}</b> ({bs.length}/{qs.length} câu đã chấm)</p>}
+      <Next onClick={finish}>Sang Viết →</Next>
     </>
   );
 }
@@ -318,7 +336,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
         {step === 0 && !warm && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
         {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}
-        {step === 3 && <SpeakStep day={day} onDone={(s) => done({ s })} />}
+        {step === 3 && <SpeakStep day={day} R={R} onDone={(s) => done({ s })} />}
         {step === 4 && <WriteStep day={day} R={R} onDone={(w) => done({ w })} />}
         {step === 5 && <TestStep day={day} R={R} P={P} onDone={(t) => done({ t })} />}
         {step >= 6 && <Report day={day} R={R} P={P} onExit={onExit} />}

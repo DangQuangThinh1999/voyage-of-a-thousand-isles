@@ -11,13 +11,18 @@ Trả về:
 - feedback_vi: nhận xét tiếng Việt 2–3 câu: điểm tốt, lỗi chính (ngữ pháp, từ, độ dài), cách cải thiện cụ thể.
 - better: câu trả lời tốt hơn dựa trên CHÍNH Ý của người học (không bịa ý khác), đúng trình độ, 2–3 câu tự nhiên. Nếu echo: một câu trả lời mẫu đơn giản.
 - better_vi: dịch better.
-- errors: lỗi trong câu trả lời (sai, đúng, lý do tiếng Việt). Bỏ qua lỗi dấu câu/viết hoa vì là văn nói.`;
+- errors: lỗi trong câu trả lời (sai, đúng, lý do tiếng Việt). Bỏ qua lỗi dấu câu/viết hoa vì là văn nói.
+- band: band IELTS Speaking ước tính của câu trả lời này (0–9, bước 0.5; chưa trả lời / sample → 0), chấm nghiêm theo mô tả band chính thức.
+- crit: đúng 3 tiêu chí IELTS {name: "Fluency & Coherence" | "Lexical Resource" | "Grammatical Range & Accuracy", band, tip_vi: 1 câu cụ thể để lên band}. Không chấm Pronunciation (chỉ có chữ).
+- used_vi: nếu có "Yêu cầu buổi học" (từ / ngữ pháp cần dùng): 1 câu tiếng Việt nói người học ĐÃ dùng được gì và CHƯA dùng gì; không có yêu cầu → chuỗi rỗng.
+- better phải theo khung IELTS Part 1: trả lời thẳng → lý do (because…) → ví dụ/chi tiết (for example…), và dùng tự nhiên từ / ngữ pháp trong yêu cầu buổi học nếu có.`;
 
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
     echo: { type: 'BOOLEAN' }, reply: { type: 'STRING' }, feedback_vi: { type: 'STRING' },
-    better: { type: 'STRING' }, better_vi: { type: 'STRING' },
+    better: { type: 'STRING' }, better_vi: { type: 'STRING' }, band: { type: 'NUMBER' }, used_vi: { type: 'STRING' },
+    crit: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, band: { type: 'NUMBER' }, tip_vi: { type: 'STRING' } }, required: ['name', 'band', 'tip_vi'] } },
     errors: { type: 'ARRAY', items: { type: 'OBJECT', properties: { wrong: { type: 'STRING' }, right: { type: 'STRING' }, why: { type: 'STRING' } }, required: ['wrong', 'right', 'why'] } },
   },
   required: ['echo', 'reply', 'feedback_vi', 'better', 'better_vi', 'errors'],
@@ -40,7 +45,7 @@ const ASK_SCHEMA = { type: 'OBJECT', properties: {
 
 export async function POST(req: Request): Promise<Response> {
   const bad = await guard(req); if (bad) return bad;
-  let b: { question?: string; answer?: string; cefr?: string; part?: string; sample?: boolean };
+  let b: { question?: string; answer?: string; cefr?: string; part?: string; sample?: boolean; use?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   if ((b as { mode?: string }).mode === 'ask') {
     const x = b as { msgs?: { r: string; t: string }[]; page?: string; site?: string; at?: string };
@@ -64,7 +69,7 @@ export async function POST(req: Request): Promise<Response> {
   }
   const q = String(b.question || '').slice(0, 400), a = String(b.answer || '').slice(0, 2000);
   if (!q || (!a.trim() && !b.sample)) return json({ error: 'empty' }, 400);
-  const head = `Trình độ: ${String(b.cefr || 'A2').slice(0, 4)}. IELTS Speaking Part ${String(b.part || '1').slice(0, 1)}.\nCâu hỏi: "${q}"\n`;
+  const head = `Trình độ: ${String(b.cefr || 'A2').slice(0, 4)}. IELTS Speaking Part ${String(b.part || '1').slice(0, 1)}.\nCâu hỏi: "${q}"\n${b.use ? `Yêu cầu buổi học (nên dùng): ${String(b.use).slice(0, 400)}\n` : ''}`;
   // sample: người học chưa trả lời, cần CÂU TRẢ LỜI MẪU (echo false, errors rỗng, better = câu mẫu 2–3 câu đúng trình độ, feedback_vi = cách trả lời: ý chính → lý do → ví dụ)
   const user = !a.trim() ? head + 'Người học CHƯA trả lời, xin câu trả lời mẫu: echo false, errors rỗng, better = câu trả lời mẫu 2–3 câu tự nhiên đúng trình độ, feedback_vi = gợi ý cách trả lời (ý chính → lý do → ví dụ), reply = lời giám khảo ngắn.' : head + `Người học trả lời (máy nghe được): "${a}"`;
   return gemini(SYSTEM, user, SCHEMA, 0.5, true);

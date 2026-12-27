@@ -1578,3 +1578,8 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .lock-gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .lock-card { max-width: 420px; text-align: center; display: grid; gap: 10px; justify-items: center; }
 .lock-logo { border-radius: 22px; box-shadow: 0 0 40px #2563eb88; }
+/* 🎯 Ôn tập tập trung (components/FocusReview) */
+.fr { display: grid; gap: 10px; }
+.fr-rows { display: grid; gap: 6px; }
+.fr-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); }
+.fr-row > span { display: grid; gap: 2px; } .fr-row > b { font-size: 1.15rem; font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }

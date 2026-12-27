@@ -6,6 +6,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { dueWords } from '../lib/srs';
 import { flipCard, rate, reviewWord, startReview } from '../state/actions';
 import { PracticeBar } from '../components/PracticeBar';
+import { FocusReview } from '../components/FocusReview';
 import { tab, useApp } from '../state/store';
 
 /** Ôn từ vựng bằng thẻ nhớ */
@@ -17,6 +18,7 @@ export function Review() {
     return (
       <>
         <PracticeBar />
+        <FocusReview P={P} />
         <h2>🔁 Ôn từ vựng</h2>
         <Card className="center">
           {done ? <><div className="huge">✅</div><p>Đã ôn xong {R!.q.length} thẻ. +{R!.n} ⭐</p></> : null}

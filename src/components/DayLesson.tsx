@@ -17,12 +17,12 @@ import { startReview } from '../state/actions';
 import { emit, save, tab, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { usePreloadAll } from '../lib/useVoiceReady';
-import { fillFamVi, fillWordEx } from '../lib/wordEx';
+import { fillFamVi, fillSynAnt, fillWordEx } from '../lib/wordEx';
 import { ddOf } from '../data/dailyDictation';
 import { DdLessons, ddIsDone } from './DdLessons';
 import { SentenceTask } from './SentenceTask';
 import { teacherFx } from './TeacherFx';
-import { WordFamily, WordQuiz } from './WordDrill';
+import { WordFamily, WordQuiz, WordRelations } from './WordDrill';
 import { LessonBody } from './GrammarNotes';
 import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
@@ -122,6 +122,14 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
     fillFamVi(words).then((ch) => { if (ch) save(); if (live) force((n) => n + 1); });
     return () => { live = false; };
   }, [needFv, words]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 🔁 đồng nghĩa / trái nghĩa: soạn 1 lần cho cả buổi SAU KHI chốt 10 từ (cả bài cũ chưa có)
+  const needSa = (words || []).filter((x) => !x.sa).map((x) => x.w).join(), [saBusy, setSaBusy] = useState(false);
+  useEffect(() => {
+    if (!words || !needSa || !R.wok) return;
+    let live = true; setSaBusy(true);
+    fillSynAnt(words).then((ch) => { if (ch) save(); if (live) { setSaBusy(false); force((n) => n + 1); } });
+    return () => { live = false; };
+  }, [needSa, R.wok]); // eslint-disable-line react-hooks/exhaustive-deps
   usePreloadAll((words || []).flatMap((x) => [x.w, x.ex])); // tải sẵn giọng cả 10 từ + câu ví dụ → bấm 🔊 nghe ngay
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
   if (!words.length) return <><Teacher>Bạn đã học hết kho từ hiện có. Sang bước tiếp nhé.</Teacher><Next onClick={() => onDone(100)}>Tiếp →</Next></>;
@@ -176,6 +184,7 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
         {!w.xs?.length && xsBusy && <LoadBar label="🧑‍🏫 Thầy đang soạn 5 câu mẫu, họ từ và trắc nghiệm" est={10} />}
       </div>
       <WordFamily w={w} />
+      <WordRelations w={w} busy={saBusy} />
       <WordQuiz w={w} onAnswer={() => force((n) => n + 1)} />
       <div className="dl-my">
         <b>{w.fam?.length || w.mq?.length ? '⑤' : '③'} ✍️ Tự đặt 1 câu với “{w.w}”</b>

@@ -1841,3 +1841,8 @@ textarea, input[type="text"] { border-radius: 12px; }
 .rq-fix { display: grid; gap: 6px; justify-items: center; margin-top: 8px; }
 .rq-fix input { text-align: center; font-size: 1.05rem; padding: 8px 10px; max-width: 240px; }
 .rq-fix input.ok { border-color: var(--good); background: var(--good-soft); }
+/* 🔁 Đồng nghĩa · ↔️ Trái nghĩa */
+.dl-rel { margin-top: 10px; }
+.chip3.rel-syn { background: var(--good-soft); color: var(--good); }
+.chip3.rel-ant { background: var(--bad-soft); color: var(--bad); }
+.chip3.rel-syn, .chip3.rel-ant { white-space: nowrap; }

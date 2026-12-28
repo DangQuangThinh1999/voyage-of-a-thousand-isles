@@ -1,7 +1,7 @@
 // 🧬 Họ từ + 📝 trắc nghiệm của 1 từ mới (Lộ trình 1-1, dưới 5 câu mẫu). Dữ liệu AI soạn sẵn (PlanWord.fam / mq), trả lời lưu luôn vào từ.
 import { AudioButton } from './AudioButton';
 import { ChoiceList } from './ChoiceList';
-import type { PlanWord } from '../lib/progress';
+import type { PlanWord, WordRel } from '../lib/progress';
 import { app, save } from '../state/store';
 import { tallySkill } from '../lib/progress';
 import { teacherFx } from './TeacherFx';
@@ -18,6 +18,24 @@ export function WordFamily({ w }: { w: PlanWord }) {
         <div key={f.pos + f.w} className="dl-f"><span className="chip3">{POS_VI[f.pos] || f.pos}</span>
           <div><AudioButton text={f.w} className="icon xs" /> <b>{f.w}</b> {f.ipa && <span className="ipa small">{f.ipa}</span>} <span className="muted small">· {f.vi}</span>
             {f.ex && <div className="small"><AudioButton text={f.ex} className="icon xs" /> {f.ex}{f.exvi && <div className="muted">{f.exvi}</div>}</div>}</div></div>
+      ))}
+    </div>
+  );
+}
+
+/** 🔁 Đồng nghĩa · ↔️ Trái nghĩa của từ đang học (nếu có), mỗi từ 1 câu ví dụ */
+export function WordRelations({ w, busy }: { w: PlanWord; busy?: boolean }) {
+  if (!w.sa) return busy ? <p className="small muted dl-rel">🔁 Đang tìm từ đồng nghĩa / trái nghĩa…</p> : null;
+  const rows: [string, WordRel][] = [...(w.syn || []).map((x) => ['Đồng nghĩa', x] as [string, WordRel]), ...(w.ant || []).map((x) => ['Trái nghĩa', x] as [string, WordRel])];
+  return (
+    <div className="dl-fam dl-rel">
+      <b>🔁 Đồng nghĩa · ↔️ Trái nghĩa của “{w.w}”</b>
+      {!rows.length && <p className="muted small m-0">Từ này không có từ đồng nghĩa / trái nghĩa thông dụng, học chắc từ này là đủ.</p>}
+      {!w.syn?.length && !!w.ant?.length && <p className="muted small m-0">Không có từ đồng nghĩa thông dụng.</p>}
+      {rows.map(([k, x]) => (
+        <div key={k + x.w} className="dl-f"><span className={'chip3 ' + (k === 'Đồng nghĩa' ? 'rel-syn' : 'rel-ant')}>{k}</span>
+          <div><AudioButton text={x.w} className="icon xs" /> <b>{x.w}</b> {x.ipa && <span className="ipa small">{x.ipa}</span>} <span className="muted small">· {x.vi}</span>
+            <div className="small"><AudioButton text={x.ex} className="icon xs" /> {x.ex}{x.exvi && <div className="muted">{x.exvi}</div>}</div></div></div>
       ))}
     </div>
   );

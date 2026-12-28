@@ -115,6 +115,20 @@ Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
     const rule = `Cho từng mục (từ tiếng Anh + câu ví dụ), trả về đúng thứ tự, cùng số mục: ipa = phiên âm IPA giọng Anh-Anh chuẩn của TỪ (dạng /.../, có dấu trọng âm ˈ, không có r cuối), exvi = dịch câu ví dụ sang tiếng Việt tự nhiên, đủ dấu.\n${it.map((x: { w: string; ex: string }, i: number) => `${i + 1}. ${x.w} — ${x.ex}`).join('\n')}`;
     return gemini(BASE, rule, { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { ipa: { type: 'STRING' }, exvi: { type: 'STRING' } }, required: ['ipa', 'exvi'] } } }, required: ['items'] }, 0.2, true);
   }
+  // 🔁 Từ đồng nghĩa / trái nghĩa (nếu có) cho từ mới của buổi Lộ trình, mỗi từ 1 câu ví dụ
+  if (b.kind === 'synant') {
+    const ws = (Array.isArray(b.words) ? b.words : []).slice(0, 10).map((x) => ({ w: String(x.w || '').slice(0, 40), pos: String(x.pos || '').slice(0, 30), vi: String(x.vi || '').slice(0, 80) })).filter((x) => x.w);
+    if (!ws.length) return json({ error: 'bad_words' }, 400);
+    const rule = `Người học Việt Nam trình độ A2–B1 (IELTS 2.0–4.5). Với MỖI từ dưới đây (đúng nghĩa vi và từ loại pos đã cho), trả về đúng thứ tự, cùng số mục:
+- w: chính từ đó.
+- syn: 0–2 TỪ ĐỒNG NGHĨA thật sự cùng nghĩa ĐÓ và cùng từ loại, thông dụng (A2–B2), dùng được trong IELTS. Không đưa dạng khác của chính từ đó (họ từ), không đưa từ chỉ gần nghĩa, không đưa từ quá hiếm/cổ/lóng. Không có từ đồng nghĩa phù hợp → mảng rỗng.
+- ant: 0–2 TỪ TRÁI NGHĨA trực tiếp với nghĩa ĐÓ, cùng từ loại, thông dụng. Danh từ/động từ không có cặp trái nghĩa rõ ràng (vd "table", "eat") → mảng rỗng, TUYỆT ĐỐI không bịa.
+- Mỗi mục: w (từ, viết thường trừ danh từ riêng), ipa (IPA Anh-Anh dạng /.../, có ˈ, không r cuối), vi (nghĩa ngắn tiếng Việt), ex (1 câu ví dụ 6–12 từ, tự nhiên, đúng ngữ pháp 100%, chính tả Anh-Anh, PHẢI chứa đúng từ đó hoặc dạng chia của nó), exvi (dịch câu ex tự nhiên đủ dấu).
+Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
+    const rel = { type: 'OBJECT', properties: { w: { type: 'STRING' }, ipa: { type: 'STRING' }, vi: { type: 'STRING' }, ex: { type: 'STRING' }, exvi: { type: 'STRING' } }, required: ['w', 'ipa', 'vi', 'ex', 'exvi'] };
+    const item = { type: 'OBJECT', properties: { w: { type: 'STRING' }, syn: { type: 'ARRAY', items: rel }, ant: { type: 'ARRAY', items: rel } }, required: ['w', 'syn', 'ant'] };
+    return gemini(BASE, rule, { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: item } }, required: ['items'] }, 0.3);
+  }
   // 💡 Mẹo nhớ cho từ hay quên (trang Ôn tập): liên tưởng âm / hình ảnh tiếng Việt + 1 cụm từ thông dụng
   if (b.kind === 'hook') {
     const w = String(b.w || '').slice(0, 40).trim(), vi = String(b.vi || '').slice(0, 160);

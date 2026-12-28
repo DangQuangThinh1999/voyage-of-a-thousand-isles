@@ -3,7 +3,7 @@
 import { aiFetch } from './ai';
 import { wordForms } from './sentence';
 import { isWord, loadLex, wordIpa } from './lex';
-import type { PlanWord, WordEx, WordFam, WordMcq } from './progress';
+import type { PlanWord, WordEx, WordFam, WordMcq, WordRel } from './progress';
 
 /** phiên âm dạng /.../: từ điển (đã soát chuẩn Anh-Anh) trước, không có thì dùng của AI */
 // chuẩn Anh-Anh (IELTS): bỏ âm r cuối âm tiết cuối (waiter /ˈweɪ.tər/ → /ˈweɪ.tə/), như đã soát cho từ điển
@@ -50,6 +50,28 @@ export async function fillWordEx(words: PlanWord[], cefr = 'A2'): Promise<boolea
       w.fam.forEach((f) => { f.ipa = ipaOf(f.w, f.ipa); });
       w.mq = (it?.mcq || []).filter((q) => q?.q && Array.isArray(q.options) && q.options.length === 4 && new Set(q.options).size === 4 && q.answer >= 0 && q.answer < 4 && !xs.some((x) => x.en === q.q)).slice(0, 3);
       if (xs.length >= 3 || w.mq.length) changed = true;
+    }
+    return changed;
+  } catch { return false; }
+}
+
+/** 🔁 Đồng nghĩa / ↔️ trái nghĩa (nếu có) + 1 câu ví dụ mỗi từ, cho từ chưa soạn (cả bài cũ). true = có thay đổi. */
+export async function fillSynAnt(words: PlanWord[]): Promise<boolean> {
+  const need = words.filter((w) => !w.sa);
+  if (!need.length) return false;
+  try {
+    await loadLex();
+    const r = await aiFetch('/api/gen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'synant', words: need.map((w) => ({ w: w.w, pos: w.pos, vi: w.vi })) }) });
+    const d = await r.json(); if (!r.ok || !Array.isArray(d.items)) return false;
+    const fam = (w: PlanWord) => new Set([w.w.toLowerCase(), ...(w.fam || []).map((f) => f.w.toLowerCase())]);
+    // chỉ giữ từ CÓ THẬT, khác chính từ đó / họ từ, câu ví dụ có chứa đúng từ đó
+    const keep = (xs: WordRel[] | undefined, w: PlanWord) => (Array.isArray(xs) ? xs : []).filter((x, k, a) => x?.w && x.ex && !fam(w).has(x.w.toLowerCase()) && (x.w.includes(' ') || isWord(x.w)) && hasWord(x.ex, x.w) && a.findIndex((y) => y.w === x.w) === k)
+      .slice(0, 2).map((x) => ({ w: x.w.trim(), vi: x.vi || '', ex: x.ex.trim(), exvi: x.exvi || '', ipa: ipaOf(x.w, x.ipa) }));
+    let changed = false;
+    for (const w of need) {
+      const it = (d.items as { w?: string; syn?: WordRel[]; ant?: WordRel[] }[]).find((x) => x?.w?.toLowerCase() === w.w.toLowerCase());
+      if (!it) continue;
+      w.syn = keep(it.syn, w); w.ant = keep(it.ant, w).filter((x) => !w.syn!.some((y) => y.w === x.w)); w.sa = 1; changed = true;
     }
     return changed;
   } catch { return false; }

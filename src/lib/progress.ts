@@ -28,7 +28,10 @@ export interface TestResult { best: number; passed: boolean; date?: string }
 export interface Settings { rate: number; voice: string; goalMin: number; wpd: number; target: string; theme: 'dark' | 'light'; /** giọng AI chuẩn IELTS cho câu/cụm (mặc định bật) */ aiVoice?: boolean; /** ✨ hiệu ứng Mèo Mai khi học (mặc định bật) */ fx?: boolean }
 /** 🎯 Lộ trình: 1 từ học trong ngày (lưu kèm nghĩa để ôn ở các ngày sau) */
 /** xs = 5 câu ví dụ theo tình huống (AI soạn 1 lần, lưu lại); my = câu người học tự đặt đã đạt */
-export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string; xs?: WordEx[]; my?: string; fam?: WordFam[]; mq?: WordMcq[] }
+export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string; xs?: WordEx[]; my?: string; fam?: WordFam[]; mq?: WordMcq[];
+  /** 🔁 đồng nghĩa / ↔️ trái nghĩa (rỗng = không có từ phù hợp); sa = đã soạn xong (kể cả khi không có) */ syn?: WordRel[]; ant?: WordRel[]; sa?: 1 }
+/** từ đồng nghĩa / trái nghĩa kèm 1 câu ví dụ */
+export interface WordRel { w: string; vi: string; ex: string; exvi: string; ipa?: string }
 export interface WordEx { sit: string; en: string; vi: string }
 /** Họ từ (danh/động/tính/trạng) */
 export interface WordFam { pos: 'noun' | 'verb' | 'adjective' | 'adverb'; w: string; vi: string; ex: string; /** phiên âm Anh-Anh */ ipa?: string; /** nghĩa tiếng Việt của câu ex */ exvi?: string }

@@ -51,6 +51,7 @@ const MockPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est
 const IeltsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><IeltsTest /></Suspense>;
 const Habits = lazy(() => import('./pages/Habits'));
 const Coach = lazy(() => import('./pages/Coach'));
+const Call = lazyPage(() => import('./pages/Call'), 'Call');
 const CoachPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Coach /></Suspense>;
 const HabitsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Habits /></Suspense>;
 const StatsPage = () => <Suspense fallback={<LoadBar label="Đang mở trang" est={2} />}><Stats /></Suspense>;
@@ -58,7 +59,7 @@ import { LoadBar } from './components/Progress';
 import { app, useApp, type Screen } from './state/store';
 
 const PAGES: Record<Screen, () => JSX.Element | null> = {
-  home: Home, coach: CoachPage, unit: Unit, session: Session, words: Words, grammar: Grammar, speak: Speak, ipa: Pron, skills: Skills, stats: StatsPage, review: Review, journal: Journal, plan: Plan, settings: Settings, mic: MicTest, exam: Exam, admin: Admin, fun: FunPage, habits: HabitsPage, ielts: IeltsPage, mock: MockPage,
+  home: Home, coach: CoachPage, unit: Unit, session: Session, words: Words, grammar: Grammar, speak: Speak, ipa: Pron, skills: Skills, stats: StatsPage, review: Review, journal: Journal, plan: Plan, settings: Settings, mic: MicTest, exam: Exam, admin: Admin, fun: FunPage, habits: HabitsPage, ielts: IeltsPage, mock: MockPage, call: Call,
 };
 
 export default function App() {

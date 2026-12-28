@@ -23,7 +23,7 @@ import { hear, micErr, micLive, speak, SR, stopListening } from '../lib/speech';
 import { dayKey } from '../lib/util';
 import { useGenPref } from '../state/prefs';
 import { PracticeBar } from '../components/PracticeBar';
-import { addXP, app } from '../state/store';
+import { addXP, app, go } from '../state/store';
 
 /** Nói theo một câu mẫu, chấm phát âm từng từ */
 function Shadow({ s }: { s: Pair }) {
@@ -170,6 +170,7 @@ export function Speak() {
         <h2>🗣️ Giao tiếp & Speaking</h2>
         <Pills id="speak" value={tab} onChange={setTab} items={[['thay', '🎯 10 đề của thầy'], ['talk', '🎤 Nói theo chủ đề'], ['phrases', '💬 Mẫu câu giao tiếp'], ['ielts', '🧑‍🏫 Hỏi đáp với giám khảo'], ['exam', '📝 Speaking đề thật (Part 1-2-3)']]} />
       </div>
+      <button className="call-entry" onClick={() => go('call')}><span className="ic">📞</span><span><b>Gọi Mèo Mai</b><small>Luyện nói như gọi điện · trò chuyện hoặc thi thử Speaking</small></span><i>›</i></button>
       {tab === 'thay' ? <TeacherSpeaking /> : tab === 'talk' ? <TopicTalk /> : tab === 'phrases' ? <Phrases /> : tab === 'exam' ? <Suspense fallback={<LoadBar label="Đang mở" est={1} />}><IeltsTest only="S" /></Suspense> : <IeltsSpeaking />}
     </>
   );

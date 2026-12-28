@@ -88,6 +88,8 @@ export interface Progress {
   /** 🎯 Lộ trình: ngày học đã xong → [0..5] (giữ để tương thích; chi tiết ở planR) */
   plan?: Record<string, number[]>;
   planR?: Record<string, DayRes>;
+  /** 🌐 bài DailyDictation đã học xong (đường dẫn bài → 1), dùng chung Lộ trình + Kho nghe */
+  ddDone?: Record<string, 1>;
   zero?: Record<string, { best: number; first: number; d: string; tries: number }>;
   coach?: { d: string; k: 'speak' | 'write'; band: number; words: number; err: number }[];
 }
@@ -208,6 +210,7 @@ export function mergeProgress(P: Progress, r: Progress | null | undefined): Prog
   m.startDate = [P.startDate, r.startDate].filter(Boolean).sort()[0] || dayKey();
   m.vStart = [P.vStart, r.vStart].filter(Boolean).sort()[0];
   m.vs = { ...(older.vs || {}), ...(newer.vs || {}) };
+  m.ddDone = { ...(older.ddDone || {}), ...(newer.ddDone || {}) };
   m.gram = { ...(older.gram || {}), ...(newer.gram || {}) };
   m.ms = { ...(older.ms || {}) };
   for (const [k, v] of Object.entries(newer.ms || {})) m.ms[k] = Math.max(v, m.ms[k] || 0);

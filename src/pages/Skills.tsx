@@ -17,6 +17,7 @@ import { DailyReading } from '../components/DailyReading';
 import { Library } from '../components/Library';
 import { speakLineAI, speakScriptAI } from '../lib/voiceAI';
 import { ListenLadder } from '../components/ListenLadder';
+import { DdLibrary } from '../components/DdLessons';
 import { SpeechAnalysis } from '../components/SpeechAnalysis';
 import { lazy, Suspense } from 'react';
 import { LoadBar } from '../components/Progress';
@@ -203,7 +204,7 @@ const SETS = () => [
 /** Tab Kỹ năng: kỹ năng yếu + luyện Đọc + luyện Nghe */
 export function Skills() {
   const { P } = useApp();
-  const [tab, setTab] = useRouteParam<'ladder' | 'lib' | 'news' | 'weak' | 'read' | 'listen'>('t', 'weak');
+  const [tab, setTab] = useRouteParam<'ladder' | 'lib' | 'news' | 'weak' | 'read' | 'listen' | 'dd'>('t', 'weak');
   const sets = SETS();
   const [ai, setAi] = useState<GenItem | null>(null), [{ src }] = useGenPref(), [fmt, setFmt0] = useState<'exam' | 'drill'>(() => (localStorage.getItem('ht.skills.fmt') as 'exam' | 'drill') || 'exam');
   const setFmt = (v: 'exam' | 'drill') => { setFmt0(v); localStorage.setItem('ht.skills.fmt', v); }; // nhớ chế độ → bấm thông báo 🔔 quay lại đúng chỗ
@@ -248,6 +249,7 @@ export function Skills() {
       {tab === 'news' && <DailyReading />}
       {tab === 'lib' && <Library />}
       {tab === 'ladder' && <ListenLadder />}
+      {tab === 'dd' && <DdLibrary />}
       {(tab === 'read' || tab === 'listen') && <Pills id="sk-fmt" value={fmt} onChange={setFmt} items={[['exam', '📝 Theo format đề IELTS thật'], ['drill', '🎧 Luyện từng câu (chậm, lặp lại)']]} />}
       {(tab === 'read' || tab === 'listen') && fmt === 'exam' && <Suspense fallback={<LoadBar label="Đang mở" est={1} />}><IeltsTest only={tab === 'read' ? 'R' : 'L'} /></Suspense>}
       {(tab === 'read' || tab === 'listen') && fmt === 'drill' && (

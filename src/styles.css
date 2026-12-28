@@ -1561,3 +1561,5 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .dd-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #2563eb33); }
 .dd-row.ok { border-color: var(--ok, #22c55e); }
 .dd-t { flex: 1; min-width: 160px; }
+.dd-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dd-list { display: grid; gap: 8px; margin: 10px 0; }

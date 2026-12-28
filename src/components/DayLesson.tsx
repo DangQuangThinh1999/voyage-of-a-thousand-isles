@@ -12,8 +12,9 @@ import { SpeechAnalysis } from './SpeechAnalysis';
 import { norm } from '../lib/text';
 import { addXPTo, bankLearned, today, type DayRes, type ListenItem, type PlanWord, type Progress } from '../lib/progress';
 import { addDays, dayKey, sample, shuffle } from '../lib/util';
-import { markKnown, seenWord } from '../lib/srs';
-import { emit, save, toast, useApp } from '../state/store';
+import { dueWords, markKnown, REV_BACK, seenWord } from '../lib/srs';
+import { startReview } from '../state/actions';
+import { emit, save, tab, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { usePreloadAll } from '../lib/useVoiceReady';
 import { fillFamVi, fillWordEx } from '../lib/wordEx';
@@ -51,6 +52,20 @@ function Next({ children, onClick, disabled }: { children: ReactNode; onClick: (
   return <div className="dl-next"><button className="btn big" disabled={disabled} onClick={onClick}>{children}</button></div>;
 }
 function Teacher({ children }: { children: ReactNode }) { return <p className="dl-teacher">🧑‍🏫 {children}</p>; }
+
+// 🧠 ÔN TRƯỚC KHI QUÊN: đầu buổi, từ đã học đến hạn ôn (lịch 1, 2, 4, 7, 14, 30, 60 ngày) → ôn ở trang Ôn tập rồi quay lại
+function DueReview({ P }: { P: Progress }) {
+  const due = dueWords(P).length, [hide, setHide] = useState(false);
+  if (!due || hide) return null;
+  const go = () => { sessionStorage.setItem(REV_BACK, location.pathname + location.search); tab('review'); void startReview(false); };
+  return (
+    <div className="dl-due">
+      <b>🧠 Ôn trước khi quên: {due} từ đến hạn hôm nay</b>
+      <span className="small muted">Ôn đúng lúc sắp quên thì từ vào trí nhớ dài hạn. Chỉ 3–5 phút, xong quay lại học từ mới.</span>
+      <div className="row gap"><button className="btn sm" onClick={go}>🔁 Ôn {due} từ</button><button className="btn ghost sm" onClick={() => setHide(true)}>Để sau</button></div>
+    </div>
+  );
+}
 
 // ① TỪ VỰNG ─────────────────────────────────────────────────────────────
 /** Người học ~2.0 đã biết 300 từ thông dụng nhất (the, he, and, of…) → lộ trình bắt đầu sau đó; từ nào biết rồi thì bấm "Đã biết" */
@@ -433,6 +448,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
       ))}</div>
       <Card>
         {warm && <ReviewMistakes prev={prev!} onDone={() => { R.rev = 1; save(); emit(); force((x) => x + 1); }} />}
+        {step === 0 && !warm && R.step === 0 && <DueReview P={P} />}
         {step === 0 && !warm && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
         {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}

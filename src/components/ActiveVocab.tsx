@@ -21,10 +21,11 @@ export const usedWord = (text: string, w: string) => {
 };
 export const veryCount = (text: string) => (norm(text).match(/\bvery\b/g) || []).length;
 
-/** thẻ của các ngày trước (tối đa 7 ngày), yếu nhất trước */
+/** ôn ngắt quãng: thẻ làm cách đây đúng 1, 2, 4, 7, 14, 30 ngày (sắp quên) + thẻ nói chưa tốt (< 80%) trong 30 ngày; yếu nhất trước */
+const GAPS = [1, 2, 4, 7, 14, 30];
 function oldCards(P: Progress, n: number): { c: ActCard; d: number }[] {
   const out: { c: ActCard; d: number }[] = [];
-  for (let d = n - 1; d >= Math.max(1, n - 7); d--) for (const c of P.planR?.[d]?.ac || []) if (c.en && c.vi) out.push({ c, d });
+  for (let d = n - 1; d >= Math.max(1, n - 30); d--) for (const c of P.planR?.[d]?.ac || []) if (c.en && c.vi && (GAPS.includes(n - d) || (c.r ?? 0) < 0.8)) out.push({ c, d });
   return out.sort((a, b) => (a.c.r ?? 0) - (b.c.r ?? 0)).slice(0, MAX);
 }
 

@@ -4,6 +4,8 @@ import { bankWord, ensureBank } from '../data/bank';
 import type { Progress, SrsCard } from './progress';
 import { addDays, dayKey, sample, shuffle } from './util';
 
+/** sessionStorage: đường dẫn buổi Lộ trình 1-1 để quay lại sau khi 🧠 ôn trước khi quên */
+export const REV_BACK = 'ht.revBack';
 export const SRS_DAYS = [0, 1, 2, 4, 7, 14, 30, 60];
 
 export const dueWords = (P: Progress): string[] => {

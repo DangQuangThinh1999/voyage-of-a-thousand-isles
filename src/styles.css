@@ -1827,3 +1827,7 @@ textarea, input[type="text"] { border-radius: 12px; }
 .bp-sum-ic { font-size: 1.5rem; flex: none; }
 .bp-sum-tx { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .bp-sum-go { font-size: 1.6rem; color: var(--muted); flex: none; }
+/* 🧠 Ôn trước khi quên */
+.dl-due { display: grid; gap: 6px; border: 1px solid #fbbf24; background: var(--warn-soft); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+.fcurve { margin: 8px auto 0; max-width: 360px; }
+.fcurve svg { width: 100%; height: auto; display: block; }

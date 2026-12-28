@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { Area, AreaChart, Bar as RBar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar as RBar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Bar, Pills, Ring, Section } from '../components/ui';
 import { useRouteParam } from '../lib/route';
 import { BANK_TOTAL } from '../data/bank';
@@ -73,8 +73,6 @@ const AX = { stroke: 'var(--muted)', fontSize: 11, tickLine: false };
 function Charts({ P }: { P: Progress }) {
   const days = Array.from({ length: 14 }, (_, i) => addDays(dayKey(), i - 13));
   const data = days.map((k) => { const d = P.days[k] || { xp: 0, sec: {} }; return { d: k.slice(5), 'Từ mới': d.nw || 0, XP: d.xp || 0, 'Phút': Math.round(Object.values(d.sec || {}).reduce((a, b) => a + b, 0) / 60) }; });
-  const coach = [...(P.coach || [])].reverse();
-  const bands = coach.map((c, i) => ({ i: i + 1, d: c.d.slice(5), Speaking: c.k === 'speak' ? c.band : null, Writing: c.k === 'write' ? c.band : null }));
   return (
     <>
       <Section>
@@ -82,11 +80,6 @@ function Charts({ P }: { P: Progress }) {
         {data.every((x) => !x['Từ mới'] && !x.XP && !x['Phút']) && <p className="note small mt-2">Chưa có dữ liệu trong 14 ngày qua. Học từ mới, làm bài và luyện nói để biểu đồ “mọc” lên mỗi ngày 📈</p>}
         <div className="h-56 mt-2"><ResponsiveContainer><BarChart data={data}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="d" {...AX} /><YAxis {...AX} width={30} allowDecimals={false} /><Tooltip {...TT} cursor={{ fill: 'rgba(34, 211, 238, .08)', radius: 8 }} /><Legend wrapperStyle={{ fontSize: 13 }} /><RBar dataKey="Từ mới" fill="#22d3ee" radius={[6, 6, 0, 0]} /><RBar dataKey="Phút" fill="#a78bfa" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
         <div className="h-40 mt-2"><ResponsiveContainer><AreaChart data={data}><defs><linearGradient id="gx" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#fbbf24" stopOpacity={0.6} /><stop offset="100%" stopColor="#fbbf24" stopOpacity={0} /></linearGradient></defs><XAxis dataKey="d" {...AX} /><YAxis {...AX} width={30} allowDecimals={false} /><Tooltip {...TT} cursor={{ stroke: 'rgba(251, 191, 36, .5)', strokeWidth: 2 }} /><Area dataKey="XP" stroke="#fbbf24" fill="url(#gx)" strokeWidth={2} /></AreaChart></ResponsiveContainer></div>
-      </Section>
-      <Section>
-        <h3 className="m-0">🎯 Điểm IELTS ước tính (Speaking, Writing)</h3>
-        {bands.length ? <div className="h-56 mt-2"><ResponsiveContainer><LineChart data={bands}><CartesianGrid strokeDasharray="3 3" stroke="var(--line)" /><XAxis dataKey="d" {...AX} /><YAxis domain={[3, 9]} ticks={[3, 4, 5, 6, 7, 8, 9]} {...AX} width={30} /><Tooltip {...TT} cursor={{ stroke: 'rgba(34, 211, 238, .4)', strokeWidth: 2 }} /><Legend wrapperStyle={{ fontSize: 13 }} /><Line dataKey="Speaking" stroke="#34d399" strokeWidth={3} connectNulls dot={{ r: 4 }} /><Line dataKey="Writing" stroke="#f472b6" strokeWidth={3} connectNulls dot={{ r: 4 }} /></LineChart></ResponsiveContainer></div>
-          : <p className="muted">Chấm bài ở tab ✍️ Viết hoặc 🗣️ Giao tiếp để thấy điểm tiến bộ theo thời gian.</p>}
       </Section>
     </>
   );

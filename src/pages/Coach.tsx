@@ -5,7 +5,7 @@
 import { ProgressChart } from '../components/ProgressChart';
 import { useEffect, useMemo, useState } from 'react';
 import { ZERO, ZERO_PASS, zeroPassed as passed, type ZDay } from '../data/zero';
-import { MONTHS, PLAN, PHASES, resolveDay } from '../data/plan2';
+import { MONTHS, PLAN, PHASES, monthOf, resolveDay } from '../data/plan2';
 import { DayLesson, STEPS as DAY_STEPS } from '../components/DayLesson';
 import { Card } from '../components/Card';
 import { AudioButton } from '../components/AudioButton';
@@ -162,13 +162,13 @@ function PlanView({ P, open }: { P: Progress; open: (n: number) => void }) {
     <>
       {cur ? (
         <Card className="dl-hero">
-          <div className="muted small">Tháng {cur.n > 24 ? 2 : 1} · Ngày {cur.n}/{PLAN.length} · Tuần {cur.week}{cur.test ? ' · 📝 ngày kiểm tra' : ''}</div>
+          <div className="muted small">Tháng {monthOf(cur.n)}/{MONTHS.length} · Ngày {cur.n}/{PLAN.length} · Tuần {cur.week}{cur.test ? ' · 📝 ngày kiểm tra' : ''}</div>
           <h2 className="m-0">{cur.title}</h2>
           <div className="dl-steps mini">{DAY_STEPS.map((s, i) => <span key={s.name} className={(i < st ? 'ok ' : '') + (i === st ? 'on' : '')}><span>{i < st ? '✓' : s.ic}</span><small>{s.name}</small></span>)}</div>
           <button className="btn big" onClick={() => open(cur.n)}>{st ? `▶ Học tiếp · bước ${st + 1}: ${DAY_STEPS[st].name}` : '▶ Bắt đầu buổi học'}</button>
           <div className="muted small">6 bước · khoảng 1,5–2 giờ · bước nào cũng tự chấm · dừng giữa chừng lần sau học tiếp</div>
         </Card>
-      ) : <Card className="dl-hero"><h2>🎉 Xong tháng 1 và tháng 2!</h2><p>Vào 🏁 Thi IELTS làm Listening + Reading để biết band hiện tại. Tháng 3 sẽ xếp theo kết quả đó.</p></Card>}
+      ) : <Card className="dl-hero"><h2>🎉 Xong cả lộ trình {MONTHS.length} tháng!</h2><p>Vào 🏁 Thi IELTS làm bài thi thử đủ 4 kỹ năng để biết band hiện tại.</p></Card>}
 
       <Card>
         <div className="row between"><h3 className="m-0">📈 Tiến bộ</h3><span className="small muted">🔥 {streakNow(P)} ngày liên tiếp · 📚 {bankLearned(P)} từ</span></div>

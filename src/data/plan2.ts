@@ -89,12 +89,15 @@ export const MONTH2: PlanDay[] = [
 
 /** Cả lộ trình đã soạn (tháng 1 + tháng 2) */
 export const PLAN: PlanDay[] = [...MONTH1, ...MONTH2];
-export const MONTHS = [{ m: 1, days: MONTH1, weeks: [1, 2, 3, 4] }, { m: 2, days: MONTH2, weeks: [5, 6, 7, 8] }];
-export const monthOf = (n: number) => (n > 24 ? 2 : 1);
+/** tháng của ngày n: mỗi tháng 24 ngày học (4 tuần × 6 ngày) */
+export const monthOf = (n: number) => Math.ceil(n / 24);
+/** các tháng của lộ trình (tự chia theo PLAN, thêm tháng chỉ cần thêm ngày) */
+export const MONTHS = [...new Set(PLAN.map((d) => monthOf(d.n)))].map((m) => { const days = PLAN.filter((d) => monthOf(d.n) === m); return { m, days, weeks: [...new Set(days.map((d) => d.week))] }; });
 
 /** Bài ngữ pháp yếu nhất trước ngày này: điểm luyện 20 câu (P.drill) thấp nhất; chưa luyện thì lấy điểm ngữ pháp của buổi học bài đó */
 export function weakGram(day: PlanDay, drill: Record<string, number> = {}, planR: Record<number, { g?: number } | undefined> = {}, k = 3): string[] {
-  const pool = PLAN.filter((d) => d.n < day.n && !d.weak && (day.weak === 2 || d.n <= 24) && (day.n !== 47 || d.n > 24));
+  // weak 1 = bài của THÁNG TRƯỚC; weak 2 = mọi bài đã học (ngày 47: chỉ tháng 2)
+  const pool = PLAN.filter((d) => d.n < day.n && !d.weak && (day.weak === 2 || monthOf(d.n) === monthOf(day.n) - 1) && (day.n !== 47 || d.n > 24));
   const score = new Map<string, number>();
   for (const d of pool) for (const x of d.gram) if (!score.has(x)) score.set(x, drill[x] !== undefined ? drill[x] * 5 : planR[d.n]?.g ?? 50);
   return [...score.entries()].sort((a, b) => a[1] - b[1]).slice(0, k).map((e) => e[0]);

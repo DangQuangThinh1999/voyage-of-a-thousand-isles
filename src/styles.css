@@ -1658,3 +1658,23 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .card { padding: 18px; }
 @media (max-width: 700px) { .card { padding: 14px; } }
 textarea, input[type="text"] { border-radius: 12px; }
+
+/* 🔁 Từ vựng chủ động (bước Nói) */
+.av { display: grid; gap: 12px; margin-bottom: 16px; }
+.av-tips { background: var(--pri-soft); border-radius: 12px; padding: 10px 12px; }
+.av-tips summary { cursor: pointer; }
+.av-tips ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.av-step { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
+.av-pool { display: flex; flex-wrap: wrap; gap: 6px; }
+.av-pool .chip3 { cursor: pointer; border: 1px solid var(--line); }
+.av-pool .chip3.on { border-color: var(--pri); background: var(--pri-soft); color: var(--pri); font-weight: 700; }
+.av-card { border-top: 1px dashed var(--line); padding-top: 10px; display: grid; gap: 6px; }
+.av-w { font-size: 1.15rem; }
+.av-dots { display: inline-flex; gap: 4px; }
+.av-dots i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--pri); }
+.av-dots i.on { background: var(--pri); }
+.av-vi { display: grid; gap: 4px; }
+.av-vi input { width: 100%; }
+.av-flip { display: grid; gap: 8px; justify-items: start; background: var(--warn-soft); border-radius: 12px; padding: 12px; }
+.av-front { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.av-back { margin: 0; font-weight: 700; color: var(--pri); }

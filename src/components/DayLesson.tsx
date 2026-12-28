@@ -1,6 +1,6 @@
 // 🎯 Một ngày học của Lộ trình, LIỀN MẠCH trên 1 màn hình (không nhảy trang), như có thầy kèm:
 // ① Từ vựng 10 từ (thẻ → kiểm tra) ② Ngữ pháp (bài giảng + luyện 20 câu) ③ Nghe chép chính tả 5 câu
-// ④ Nói: đọc theo + trả lời câu hỏi Part 1 ⑤ Viết (máy chấm lỗi) ⑥ Kiểm tra cuối buổi (có từ các ngày trước = ôn ngắt quãng)
+// ④ Nói: từ vựng chủ động 15 phút (ActiveVocab) + trả lời câu hỏi Part 1 ⑤ Viết (máy chấm lỗi) ⑥ Kiểm tra cuối buổi (có từ các ngày trước = ôn ngắt quãng)
 // → Báo cáo hôm nay so với hôm qua. Kết quả lưu P.planR[ngày]; dừng giữa chừng thì lần sau học tiếp đúng bước.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PLAN, monthOf, type PlanDay } from '../data/plan2';
@@ -23,12 +23,12 @@ import { SentenceTask } from './SentenceTask';
 import { teacherFx } from './TeacherFx';
 import { WordFamily, WordQuiz } from './WordDrill';
 import { LessonBody } from './GrammarNotes';
-import { SpeakCheck } from './MicRecorder';
 import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
 import { ClozeQuiz } from './ClozeQuiz';
 import { hasMiss, ReviewMistakes } from './ReviewMistakes';
 import { AnswerCoach } from './AnswerCoach';
+import { ActiveVocab } from './ActiveVocab';
 import { AssessView, type Assess } from './TopicTalk';
 import { assessWriting } from '../lib/writeGrade';
 import { untilOk } from '../lib/retry';
@@ -299,14 +299,13 @@ function DictTest({ day, R, topic, onDone }: { day: PlanDay; R: DayRes; topic: s
 }
 
 // ④ NÓI ─────────────────────────────────────────────────────────────────
-function SpeakStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (s?: number) => void }) {
-  const shadow = useMemo(() => sample(day.gram.flatMap((x) => LESSONS[x]?.ok || []), 2), [day.n]);
+function SpeakStep({ day, R, P, onDone }: { day: PlanDay; R: DayRes; P: Progress; onDone: (s?: number) => void }) {
   const topic = TEACHER_TOPICS[day.speak - 1], qs = useMemo(() => sample(topic?.p1 || [], 3), [day.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sc, setSc] = useState<Record<string, number>>({}), [bands, setBands] = useState<Record<string, number>>({});
   const vals = Object.values(sc), bs = Object.values(bands);
   const words = (R.words || []).map((w) => w.w), ex = day.gram.map((g) => LESSONS[g]?.ok?.[0]).filter(Boolean) as string[];
   const use = `Từ hôm nay: ${words.join(', ') || '(không)'}. Ngữ pháp hôm nay: ${day.gram.join(', ')}.`;
-  // điểm Nói: 40% đọc theo + 60% band trả lời (quy ra %)
+  // điểm Nói: 40% thẻ ngược (nói lại câu của mình) + 60% band trả lời (quy ra %)
   const finish = () => {
     const sh = vals.length ? (vals.reduce((a, x) => a + x, 0) / vals.length) * 100 : undefined, bd = bs.length ? bs.reduce((a, x) => a + x, 0) / bs.length : undefined;
     if (bd !== undefined) R.sb = Math.round(bd * 2) / 2;
@@ -314,10 +313,7 @@ function SpeakStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (s?: n
   };
   return (
     <>
-      <Teacher><b>Khởi động · Đọc theo:</b> nghe câu mẫu rồi bấm 🎤 đọc to. Máy chấm từng chữ (xanh = rõ). Đạt 80 điểm là tốt.</Teacher>
-      {shadow.map((s) => (
-        <div key={s} className="dl-say"><div><AudioButton text={s} className="icon" /> <b>{s}</b><Ipa text={s} className="ipa small" /></div><SpeakCheck text={s} onScore={(x) => setSc((o) => ({ ...o, [s]: Math.max(o[s] || 0, x) }))} /></div>
-      ))}
+      <ActiveVocab n={day.n} R={R} P={P} onScore={(k, x) => setSc((o) => ({ ...o, [k]: x }))} onBand={(b) => setBands((o) => ({ ...o, '1min': b }))} />
       <Teacher><b>IELTS Speaking Part 1</b> ({topic?.title}): giám khảo hỏi 3 câu về bản thân. Mỗi câu nói <b>20–30 giây</b> (2–3 câu), rồi thầy AI chấm band và đưa câu trả lời tốt hơn để bạn đọc theo.</Teacher>
       <div className="sp-frame">
         <b>🧩 Khung trả lời ăn điểm (A-R-E)</b>
@@ -440,7 +436,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
         {step === 0 && !warm && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
         {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}
-        {step === 3 && <SpeakStep day={day} R={R} onDone={(s) => done({ s })} />}
+        {step === 3 && <SpeakStep day={day} R={R} P={P} onDone={(s) => done({ s })} />}
         {step === 4 && <WriteStep day={day} R={R} onDone={(w) => done({ w })} />}
         {step === 5 && <TestStep day={day} R={R} P={P} onDone={(t) => done({ t })} />}
         {step >= 6 && <Report day={day} R={R} P={P} onExit={onExit} />}

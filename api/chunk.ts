@@ -75,7 +75,8 @@ async function POST_(req: Request): Promise<Response> {
   if (b.part === 'listen') {
     const n = Math.min(6, Math.max(1, Number(b.n) || 5));
     const gmin = Math.min(12, Math.max(6, Number(b.gapMin) || 6));
-    const user = `Số đoạn: ${n}.\nCâu bị giấu dài ÍT NHẤT ${gmin} từ (tối đa 14).\nNgữ pháp của buổi học: ${s(b.grammar, 120) || '(tuỳ)'}.\nTừ của buổi học: ${(Array.isArray(b.words) ? b.words : []).slice(0, 12).map((x: unknown) => s(x, 30)).join(', ') || '(tuỳ)'}.\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+    const topic = s(b.topic, 80);
+    const user = `${topic ? `Chủ đề: MỌI đoạn xoay quanh tình huống "${topic}" (bài người học vừa nghe chép chính tả), dùng từ vựng và câu hay gặp trong tình huống đó nhưng viết câu MỚI hoàn toàn, không chép bài có sẵn nào.\n` : ''}Số đoạn: ${n}.\nCâu bị giấu dài ÍT NHẤT ${gmin} từ (tối đa 14).\nNgữ pháp của buổi học: ${s(b.grammar, 120) || '(tuỳ)'}.\nTừ của buổi học: ${(Array.isArray(b.words) ? b.words : []).slice(0, 12).map((x: unknown) => s(x, 30)).join(', ') || '(tuỳ)'}.\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
     return gemini(LISTEN_SYS, user, LISTEN_SCHEMA, 0.5, true);
   }
   if (b.part === 'cloze') {

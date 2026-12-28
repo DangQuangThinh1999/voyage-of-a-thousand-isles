@@ -1556,3 +1556,8 @@ body.has-plbar .ask-fab { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .dl-f .chip3 { font-size: .75rem; text-align: center; }
 .dl-q { display: grid; gap: 6px; }
 .ask-fab { touch-action: none; user-select: none; } .ask-fab.moved { animation: none; }
+/* 🌐 bài nghe DailyDictation trong bước Nghe (Lộ trình 1-1) */
+.dd-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line, #2563eb44); background: var(--card2, transparent); margin-bottom: 12px; }
+.dd-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #2563eb33); }
+.dd-row.ok { border-color: var(--ok, #22c55e); }
+.dd-t { flex: 1; min-width: 160px; }

@@ -17,6 +17,8 @@ import { emit, save, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { usePreloadAll } from '../lib/useVoiceReady';
 import { fillFamVi, fillWordEx } from '../lib/wordEx';
+import { ddOf } from '../data/dailyDictation';
+import { DdLessons } from './DdLessons';
 import { SentenceTask } from './SentenceTask';
 import { WordFamily, WordQuiz } from './WordDrill';
 import { LessonBody } from './GrammarNotes';
@@ -192,11 +194,11 @@ function GrammarStep({ day, P, onDone }: { day: PlanDay; P: Progress; onDone: (g
 
 // ③ NGHE CHÉP CHÍNH TẢ ──────────────────────────────────────────────────
 /** Thầy AI soạn 5 đoạn nghe kiểu IELTS (3 câu, giấu câu đầu/cuối); thiếu / AI bận → câu lẻ như cũ */
-async function composeListen(day: PlanDay, R: DayRes): Promise<ListenItem[]> {
+async function composeListen(day: PlanDay, R: DayRes, topic = ''): Promise<ListenItem[]> {
   let got: ListenItem[] = [];
   try {
     const r = await aiFetch('/api/chunk', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ part: 'listen', n: 5, gapMin: day.n < 14 ? 8 : 6, grammar: day.gram.join(', '), words: (R.words || []).map((w) => w.w) }) });
+      body: JSON.stringify({ part: 'listen', n: 5, topic, gapMin: day.n < 14 ? 8 : 6, grammar: day.gram.join(', '), words: (R.words || []).map((w) => w.w) }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(d.items)) got = d.items;
   } catch { /* AI bận → câu lẻ */ }
@@ -226,9 +228,23 @@ function hideSpan(target: string, k: number): [number, number] {
   return [bi, bi + k];
 }
 
+/** Bước Nghe: ① 2 bài DailyDictation (nghe nhiều) → tick bài chính → ② bài kiểm tra cuối (AI soạn câu MỚI cùng chủ đề) */
 function DictStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (l: number) => void }) {
+  const L = ddOf(day.n), [, force] = useState(0), dd = R.dd || {};
+  const tick = (k: 'm' | 'x') => { R.dd = { ...R.dd }; if (R.dd[k]) delete R.dd[k]; else R.dd[k] = 1; save(); force((n) => n + 1); };
+  const open = !!(dd.m || dd.s || R.listen?.length); // bài cũ đã soạn kiểm tra → mở luôn
+  return (
+    <>
+      <Teacher>Muốn nghe giỏi thì phải <b>nghe thật nhiều</b>. Hôm nay nghe 2 bài bên dưới, học xong bài chính thì làm <b>bài kiểm tra cuối</b>.</Teacher>
+      <DdLessons m={L.m} x={L.x} done={dd} onTick={tick} />
+      {open ? <><h3 className="mt-2">📝 Bài kiểm tra cuối · chủ đề “{L.m.t}”</h3><DictTest day={day} R={R} topic={L.m.t} onDone={onDone} /></>
+        : <p className="muted small center">🔒 Tick ✅ <b>bài chính</b> để mở bài kiểm tra cuối. <button className="btn ghost sm" onClick={() => { R.dd = { ...R.dd, s: 1 }; save(); force((n) => n + 1); }}>Không mở được trang? Làm kiểm tra luôn</button></p>}
+    </>
+  );
+}
+function DictTest({ day, R, topic, onDone }: { day: PlanDay; R: DayRes; topic: string; onDone: (l: number) => void }) {
   const [items, setItems] = useState<ListenItem[] | null>(R.listen?.length ? R.listen : null);
-  useEffect(() => { if (!items) composeListen(day, R).then((x) => { R.listen = x; save(); setItems(x); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!items) composeListen(day, R, topic).then((x) => { R.listen = x; save(); setItems(x); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(0), [txt, setTxt] = useState(''), [res, setRes] = useState<boolean[] | null>(null), [scores, setScores] = useState<number[]>([]);
   if (!items) return <LoadBar label="🎧 Thầy đang soạn 5 đoạn nghe kiểu IELTS cho bạn…" est={12} />;
   const it = items[i];

@@ -16,7 +16,7 @@ import { markKnown, seenWord } from '../lib/srs';
 import { emit, save, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { usePreloadAll } from '../lib/useVoiceReady';
-import { fillWordEx } from '../lib/wordEx';
+import { fillFamVi, fillWordEx } from '../lib/wordEx';
 import { SentenceTask } from './SentenceTask';
 import { WordFamily, WordQuiz } from './WordDrill';
 import { LessonBody } from './GrammarNotes';
@@ -85,6 +85,14 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
     fillWordEx(words).then((ch) => { if (ch) save(); if (live) { setXsBusy(false); force((n) => n + 1); } });
     return () => { live = false; };
   }, [needXs, R.wok]); // eslint-disable-line react-hooks/exhaustive-deps
+  // bài đã soạn từ trước (chưa có phiên âm / nghĩa câu của họ từ) → bổ sung 1 lần
+  const needFv = (words || []).some((x) => x.fam?.some((f) => !f.exvi || !f.ipa));
+  useEffect(() => {
+    if (!words || !needFv) return;
+    let live = true;
+    fillFamVi(words).then((ch) => { if (ch) save(); if (live) force((n) => n + 1); });
+    return () => { live = false; };
+  }, [needFv, words]); // eslint-disable-line react-hooks/exhaustive-deps
   usePreloadAll((words || []).flatMap((x) => [x.w, x.ex])); // tải sẵn giọng cả 10 từ + câu ví dụ → bấm 🔊 nghe ngay
   if (!words) return <LoadBar label="Đang chọn 10 từ mới cho bạn" est={2} />;
   if (!words.length) return <><Teacher>Bạn đã học hết kho từ hiện có. Sang bước tiếp nhé.</Teacher><Next onClick={() => onDone(100)}>Tiếp →</Next></>;

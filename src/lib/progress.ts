@@ -31,7 +31,7 @@ export interface Settings { rate: number; voice: string; goalMin: number; wpd: n
 export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string; xs?: WordEx[]; my?: string; fam?: WordFam[]; mq?: WordMcq[] }
 export interface WordEx { sit: string; en: string; vi: string }
 /** Họ từ (danh/động/tính/trạng) */
-export interface WordFam { pos: 'noun' | 'verb' | 'adjective' | 'adverb'; w: string; vi: string; ex: string }
+export interface WordFam { pos: 'noun' | 'verb' | 'adjective' | 'adverb'; w: string; vi: string; ex: string; /** phiên âm Anh-Anh */ ipa?: string; /** nghĩa tiếng Việt của câu ex */ exvi?: string }
 /** Trắc nghiệm luyện từ; got = đã trả lời (chỉ số đã chọn) */
 export interface WordMcq { q: string; options: string[]; answer: number; why_vi: string; got?: number }
 /** 🎯 Lộ trình: kết quả 1 ngày — step = số bước đã xong (6 = xong); v từ, g ngữ pháp, l nghe chép, t kiểm tra (%), s nói (điểm), w viết */

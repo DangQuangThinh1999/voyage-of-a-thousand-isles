@@ -2,10 +2,29 @@
 // Chỉ giữ câu có chứa đúng từ đó (hoặc dạng chia) — AI lỡ viết câu không có từ thì bỏ.
 import { aiFetch } from './ai';
 import { wordForms } from './sentence';
-import { isWord, loadLex } from './lex';
+import { isWord, loadLex, wordIpa } from './lex';
 import type { PlanWord, WordEx, WordFam, WordMcq } from './progress';
 
+/** phiên âm dạng /.../: từ điển (đã soát chuẩn Anh-Anh) trước, không có thì dùng của AI */
+const slash = (s?: string) => s ? '/' + s.trim().replace(/^\/+|\/+$/g, '') + '/' : undefined;
+const ipaOf = (w: string, ai?: string) => slash(wordIpa(w)) || slash(ai);
 const hasWord = (en: string, w: string) => w.includes(' ') ? en.toLowerCase().includes(w.toLowerCase()) : (en.match(/[A-Za-z']+/g) || []).some((x) => wordForms(w).has(x.toLowerCase()));
+
+/** Bài cũ: họ từ chưa có phiên âm / nghĩa câu ví dụ → bổ sung (từ điển trước, thiếu thì hỏi AI). true = có thay đổi. */
+export async function fillFamVi(words: PlanWord[]): Promise<boolean> {
+  const F = words.flatMap((w) => w.fam || []).filter((f) => !f.exvi || !f.ipa);
+  if (!F.length) return false;
+  try {
+    await loadLex();
+    F.forEach((f) => { f.ipa ||= ipaOf(f.w); });
+    const need = F.filter((f) => !f.exvi || !f.ipa);
+    if (!need.length) return true;
+    const r = await aiFetch('/api/gen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'famvi', items: need.map((f) => ({ w: f.w, ex: f.ex })) }) });
+    const d = await r.json(); if (!r.ok || !Array.isArray(d.items) || d.items.length !== need.length) return true;
+    need.forEach((f, i) => { const x = d.items[i] as { ipa?: string; exvi?: string }; f.ipa ||= slash(x?.ipa); f.exvi ||= x?.exvi || undefined; });
+    return true;
+  } catch { return false; }
+}
 
 /** Điền xs cho các từ chưa có. true = có thay đổi (cần lưu). Lỗi / AI bận → false (giao diện dùng câu ví dụ gốc). */
 export async function fillWordEx(words: PlanWord[], cefr = 'A2'): Promise<boolean> {
@@ -22,6 +41,7 @@ export async function fillWordEx(words: PlanWord[], cefr = 'A2'): Promise<boolea
       if (xs.length >= 3) { w.xs = xs; changed = true; }
       // họ từ: bỏ mục rỗng / trùng; trắc nghiệm: đúng 4 lựa chọn khác nhau, đáp án hợp lệ, không trùng câu ví dụ
       w.fam = (it?.fam || []).filter((f, k, a) => f?.w && f.pos && (f.w.toLowerCase() === w.w.toLowerCase() || isWord(f.w)) && a.findIndex((y) => y.w === f.w && y.pos === f.pos) === k).slice(0, 4); // chỉ giữ dạng CÓ THẬT trong từ điển
+      w.fam.forEach((f) => { f.ipa = ipaOf(f.w, f.ipa); });
       w.mq = (it?.mcq || []).filter((q) => q?.q && Array.isArray(q.options) && q.options.length === 4 && new Set(q.options).size === 4 && q.answer >= 0 && q.answer < 4 && !xs.some((x) => x.en === q.q)).slice(0, 3);
       if (xs.length >= 3 || w.mq.length) changed = true;
     }

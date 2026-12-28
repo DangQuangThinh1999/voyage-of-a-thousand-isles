@@ -4,6 +4,7 @@ import { ChoiceList } from './ChoiceList';
 import type { PlanWord } from '../lib/progress';
 import { app, save } from '../state/store';
 import { tallySkill } from '../lib/progress';
+import { teacherFx } from './TeacherFx';
 
 const POS_VI = { noun: 'Danh từ', verb: 'Động từ', adjective: 'Tính từ', adverb: 'Trạng từ' } as const;
 
@@ -33,7 +34,7 @@ export function WordQuiz({ w, onAnswer }: { w: PlanWord; onAnswer: () => void })
         <div key={k} className="dl-q">
           <p className="m-0"><b>{k + 1}.</b> {q.q}</p>
           <ChoiceList items={q.options} answered={q.got !== undefined} correctIdx={q.answer} pickedIdx={q.got}
-            onPick={(i) => { q.got = i; tallySkill(app.P, 'grammar', i === q.answer); save(); onAnswer(); }} />
+            onPick={(i) => { q.got = i; tallySkill(app.P, 'grammar', i === q.answer); save(); teacherFx(i === q.answer ? 'ok' : 'bad'); onAnswer(); }} />
           {q.got !== undefined && <p className={'small m-0 ' + (q.got === q.answer ? 'ok-line' : 'note')}>{q.got === q.answer ? '✅ Đúng! ' : `❌ Đáp án: ${q.options[q.answer]}. `}{q.why_vi}</p>}
           {q.got !== undefined && q.vi && <p className="small muted m-0">🇻🇳 {q.vi}</p>}
         </div>

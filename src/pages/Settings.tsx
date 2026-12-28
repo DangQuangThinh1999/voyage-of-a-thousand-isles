@@ -8,7 +8,7 @@ import { Dropdown } from '../components/Dropdown';
 import { TargetPicker } from '../components/TargetPicker';
 import { Cloud } from '../lib/cloud';
 import { englishVoices, pickVoice } from '../lib/speech';
-import { login, logout, reset, setGoal, setRate, setVoice } from '../state/actions';
+import { login, logout, reset, setFx, setGoal, setRate, setVoice } from '../state/actions';
 import { go, useApp } from '../state/store';
 
 const GOALS = [30, 60, 120, 180, 210, 240];
@@ -34,6 +34,8 @@ export function Settings() {
         <input id="rate" type="range" min="0.5" max="1.1" step="0.05" value={P.settings.rate} onChange={(e) => setRate(+e.target.value)} />
         <AudioButton className="btn ghost" text="Hello! How are you today?" label="🔊 Thử giọng" />
       </Card>
+      <Card><h3>✨ Hiệu ứng khi học</h3><p className="muted small">Cô Mai hiện ở góc màn hình khen khi bạn làm đúng, động viên khi sai, có pháo giấy khi xong bài (không phát tiếng).</p>
+        <button className={'btn' + (P.settings.fx === false ? ' ghost' : '')} onClick={() => setFx(P.settings.fx === false)}>{P.settings.fx === false ? '○ Đang tắt · bấm để bật' : '✓ Đang bật · bấm để tắt'}</button></Card>
       <Card><h3>Tên hiển thị</h3>
         <p>Tên trên bảng xếp hạng: <b>{P.nick || 'chưa đặt'}</b></p>
         <p className="muted small">Điểm có thể dùng: <b>{balance(P).toLocaleString('vi-VN')}</b> · Đổi tên lần tới: <b>{renameCost(P).toLocaleString('vi-VN')} điểm</b> (gấp đôi sau mỗi lần đổi, không làm giảm XP và cấp độ).</p>

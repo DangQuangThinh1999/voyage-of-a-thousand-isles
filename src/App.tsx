@@ -18,6 +18,7 @@ import { Toast } from './components/Toast';
 import { SearchModal } from './components/SearchModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Celebrate } from './components/Celebrate';
+import { TeacherFx } from './components/TeacherFx';
 import { WeekSheet } from './components/WeekDetail';
 import { NickModal } from './components/NickModal';
 import { Home } from './pages/Home';
@@ -80,6 +81,7 @@ export default function App() {
       <SearchModal />
       <ConfirmDialog />
       <Celebrate />
+      <TeacherFx />
       <WeekSheet />
       <NickModal />
       <LoginPrompt />

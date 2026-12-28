@@ -62,8 +62,8 @@ export function Dashboard({ P }: { P: Progress }) {
 
       <div className="tiles">
         {TILES.map(([s, ic, name, sub, grad], i) => (
-          <motion.button key={s} className={`tile2 bg-gradient-to-br ${grad}`} onClick={() => tab(s)} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }} whileHover={{ y: -4, scale: 1.02 }} whileTap={{ scale: 0.97 }}>
-            <span className="ic">{ic}</span><b>{name}</b><small>{sub}</small>
+          <motion.button key={s} className="tile2" onClick={() => tab(s)} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }} whileHover={{ y: -4, scale: 1.02 }} whileTap={{ scale: 0.97 }}>
+            <span className={`ic bg-gradient-to-br ${grad}`}>{ic}</span><span className="tx"><b>{name}</b><small>{sub}</small></span>
           </motion.button>
         ))}
       </div>

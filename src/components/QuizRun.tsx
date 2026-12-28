@@ -1,3 +1,4 @@
+import { teacherFx } from './TeacherFx';
 // Câu hỏi nhanh dùng chung (Lộ trình, Ôn nền tảng): trắc nghiệm có/không nghe, hoặc xếp câu bằng ô chữ.
 import { useState } from 'react';
 import { AudioButton } from './AudioButton';
@@ -11,7 +12,7 @@ export type Q = { kind: 'mean' | 'en' | 'listen' | 'build'; ask: string; audio?:
 export function QuizItem({ q, onDone }: { q: Q; onDone: (ok: boolean) => void }) {
   const [picked, setPicked] = useState<number[]>([]), [pick, setPick] = useState(-1), [done, setDone] = useState(false);
   const built = q.bank ? picked.map((i) => q.bank![i]).join(' ') : '';
-  const finish = (ok: boolean) => { setDone(true); setTimeout(() => onDone(ok), ok ? 700 : 1800); };
+  const finish = (ok: boolean) => { setDone(true); teacherFx(ok ? 'ok' : 'bad'); setTimeout(() => onDone(ok), ok ? 700 : 1800); };
   return (
     <div>
       <p><b>{q.ask}</b> {q.audio && <AudioButton text={q.audio} className="icon" />}</p>

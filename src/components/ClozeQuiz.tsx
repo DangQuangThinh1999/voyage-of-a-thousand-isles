@@ -1,3 +1,4 @@
+import { teacherFx } from './TeacherFx';
 // ✍️ Điền từ vào câu MỚI (nhớ chủ động): thầy AI soạn mỗi từ 1 đoạn 2 câu kiểu IELTS (khác câu ví dụ), người học tự gõ từ vào chỗ trống.
 // Sai → cuối lượt thầy SOẠN CÂU KHÁC cho đúng các từ sai (có loading) rồi làm lại, tới khi đúng hết (tối đa 3 vòng soạn mới,
 // sau đó dùng câu ví dụ trong kho). KHÔNG hiện danh sách từ (tự nhớ). Vòng 1 quên ≥ 2/10 từ → bắt học lại 10 từ rồi làm đề mới. AI bận / chưa đăng nhập → dùng câu ví dụ của từng từ. Điểm = % đúng ngay lần đầu.
@@ -65,6 +66,7 @@ export function ClozeQuiz({ words, grammar, cache, onCache, onEnd, onRelearn }: 
   const check = (forgot = false) => {
     const a = forgot ? '' : norm(txt), ok = a === norm(it.form), base = !ok && a === norm(it.w);
     setRes(ok ? 'ok' : base ? 'base' : 'bad');
+    teacherFx(ok ? 'ok' : 'bad');
     if (round === 1 && first[it.w] === undefined) setFirst((f) => ({ ...f, [it.w]: ok }));
     if (!ok) setWrong((x) => (x.includes(it.w) ? x : [...x, it.w]));
     (used.current[it.w] ||= []).push(it.en);

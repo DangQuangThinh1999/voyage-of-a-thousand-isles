@@ -124,7 +124,7 @@ function IeltsSpeaking() {
           <div className="text-lg font-bold"><TapText text={q.q} /> <AudioButton text={q.q} /></div>
           <Ipa text={q.q} />
           <details><summary className="muted small">Xem nghĩa tiếng Việt</summary><p className="muted">{q.vi}</p></details>
-          {q.points && <ul className="m-0 pl-5">{q.points.map((p: string) => <li key={p}>{p}</li>)}</ul>}
+          {q.points && <><div className="small">You should say:</div><ul className="m-0 pl-5">{q.points.map((p: string) => <li key={p}>{p}</li>)}</ul></>}
           <p className="tip small">💡 {TIPS[part]}</p>
           {part === '2' && <PrepTimer key={qi} />}
         </div>

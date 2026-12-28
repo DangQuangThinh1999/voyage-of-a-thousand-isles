@@ -6,6 +6,7 @@ import { roadmap, weekLocked } from '../lib/roadmap';
 import { doneCount, levelNow, vocabWeek, weekDone, weekNow, weekUnits } from '../lib/progress';
 import { go, withLeave, tab, useApp } from '../state/store';
 import { TargetPicker } from './TargetPicker';
+import { SideNav } from './Tabs';
 import { requestExam } from '../state/exam';
 import { MiniBar, MiniRing, toneCls } from './ui';
 
@@ -24,6 +25,7 @@ export function Sidebar() {
         <b>IELTS {levelNow(P)}</b>
         <TargetPicker />
       </div>
+      <SideNav />
       <div className="side-list">
         {Object.entries(WG).map(([ws, g]) => {
           const w = +ws, us = weekUnits(w), done = weekDone(P, w), vw = vocabWeek(P, w);

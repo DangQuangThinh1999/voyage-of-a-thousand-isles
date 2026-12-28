@@ -246,5 +246,113 @@
  {
   "n": "Mệnh đề quan hệ không xác định",
   "f": "62.json"
+ },
+ {
+  "n": "Không dùng mạo từ",
+  "f": "63.json"
+ },
+ {
+  "n": "Danh từ đếm được / không đếm được nâng cao",
+  "f": "64.json"
+ },
+ {
+  "n": "Lượng từ: each / every / all / both / either / neither",
+  "f": "65.json"
+ },
+ {
+  "n": "Hòa hợp chủ ngữ – động từ nâng cao",
+  "f": "66.json"
+ },
+ {
+  "n": "Tương lai tiếp diễn",
+  "f": "67.json"
+ },
+ {
+  "n": "Động từ + to V / V-ing đổi nghĩa",
+  "f": "68.json"
+ },
+ {
+  "n": "be / get used to + V-ing",
+  "f": "69.json"
+ },
+ {
+  "n": "Cụm động từ thông dụng (phrasal verbs)",
+  "f": "70.json"
+ },
+ {
+  "n": "Động từ khuyết thiếu chỉ suy đoán",
+  "f": "71.json"
+ },
+ {
+  "n": "should have / could have + V3",
+  "f": "72.json"
+ },
+ {
+  "n": "Điều kiện với unless / as long as / provided that",
+  "f": "73.json"
+ },
+ {
+  "n": "Chỉ mục đích: so that / in order to",
+  "f": "74.json"
+ },
+ {
+  "n": "Giới từ đi kèm tính từ / động từ",
+  "f": "75.json"
+ },
+ {
+  "n": "Câu hỏi đuôi",
+  "f": "76.json"
+ },
+ {
+  "n": "Dấu câu: nối câu đúng",
+  "f": "77.json"
+ },
+ {
+  "n": "Động từ tường thuật",
+  "f": "78.json"
+ },
+ {
+  "n": "Câu nhờ vả: have / get something done",
+  "f": "79.json"
+ },
+ {
+  "n": "Câu bị động ở thì hoàn thành và tiếp diễn",
+  "f": "80.json"
+ },
+ {
+  "n": "Câu bị động trong quy trình",
+  "f": "81.json"
+ },
+ {
+  "n": "Giới từ chỉ vị trí và phương hướng",
+  "f": "82.json"
+ },
+ {
+  "n": "Từ quy chiếu: this / these / it / they",
+  "f": "83.json"
+ },
+ {
+  "n": "Ngôn ngữ mô tả xu hướng",
+  "f": "84.json"
+ },
+ {
+  "n": "So sánh số liệu & tỉ lệ",
+  "f": "85.json"
+ },
+ {
+  "n": "Từ nối so sánh – đối lập: whereas / while / in contrast",
+  "f": "86.json"
+ },
+ {
+  "n": "Từ nối lập luận: Firstly, Moreover, For example",
+  "f": "87.json"
+ },
+ {
+  "n": "Ngôn ngữ rào đón (hedging)",
+  "f": "88.json"
+ },
+ {
+  "n": "Ngôn ngữ dự báo: is expected / projected to",
+  "f": "89.json"
  }
 ]

@@ -25,7 +25,7 @@ export interface SrsCard { b: number; due: string; f?: string; k?: 1 }
 export interface JournalEntry { id: number; d: string; u: string; t: string }
 export interface TestResult { best: number; passed: boolean; date?: string }
 /** wpd = số từ mới mỗi ngày */
-export interface Settings { rate: number; voice: string; goalMin: number; wpd: number; target: string; theme: 'dark' | 'light'; /** giọng AI chuẩn IELTS cho câu/cụm (mặc định bật) */ aiVoice?: boolean }
+export interface Settings { rate: number; voice: string; goalMin: number; wpd: number; target: string; theme: 'dark' | 'light'; /** giọng AI chuẩn IELTS cho câu/cụm (mặc định bật) */ aiVoice?: boolean; /** ✨ hiệu ứng Cô Mai khi học (mặc định bật) */ fx?: boolean }
 /** 🎯 Lộ trình: 1 từ học trong ngày (lưu kèm nghĩa để ôn ở các ngày sau) */
 /** xs = 5 câu ví dụ theo tình huống (AI soạn 1 lần, lưu lại); my = câu người học tự đặt đã đạt */
 export interface PlanWord { w: string; vi: string; ipa: string; ex: string; exvi: string; f: string; pos: string; xs?: WordEx[]; my?: string; fam?: WordFam[]; mq?: WordMcq[] }

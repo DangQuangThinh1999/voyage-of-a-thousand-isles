@@ -10,6 +10,7 @@ import { smartCheck, type SmartCheck } from '../lib/aicheck';
 import { firstSense } from '../data/bank';
 import { addMistake, tallySkill } from '../lib/progress';
 import { app, save } from '../state/store';
+import { teacherFx } from './TeacherFx';
 
 export function SentenceTask({ w, onPass, onTry, init = '' }: { w: { w: string; vi: string; forms?: string[] }; onPass?: (text: string) => void; onTry?: (n: number) => void; init?: string }) {
   const [text, setText] = useState(init), [busy, setBusy] = useState(false);
@@ -29,8 +30,8 @@ export function SentenceTask({ w, onPass, onTry, init = '' }: { w: { w: string; 
     if (r.status === 'incorrect' || r.usesWordCorrectly === false) {
       miss();
       addMistake(app.P, t, r.correction, r.explanation || r.errors.map((e) => e.why).join(' '));
-      tallySkill(app.P, 'write', false); save();
-    } else { tallySkill(app.P, 'write', true); onPass?.(t); }
+      tallySkill(app.P, 'write', false); save(); teacherFx('bad', 'Câu chưa ổn chút thôi, sửa theo gợi ý nhé ✏️');
+    } else { tallySkill(app.P, 'write', true); teacherFx('ok', 'Câu hay lắm! Bạn tự đặt được rồi ✍️'); onPass?.(t); }
   }
   return (
     <>

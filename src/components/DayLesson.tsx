@@ -20,6 +20,7 @@ import { fillFamVi, fillWordEx } from '../lib/wordEx';
 import { ddOf } from '../data/dailyDictation';
 import { DdLessons, ddIsDone } from './DdLessons';
 import { SentenceTask } from './SentenceTask';
+import { teacherFx } from './TeacherFx';
 import { WordFamily, WordQuiz } from './WordDrill';
 import { LessonBody } from './GrammarNotes';
 import { SpeakCheck } from './MicRecorder';
@@ -75,6 +76,7 @@ function PrepNext({ P, n, skip }: { P: Progress; n: number; skip: string[] }) {
 function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar: string; onDone: (v: number) => void }) {
   const [words, setWords] = useState<PlanWord[] | null>(R.words || null), [i, setI] = useState(0), [quiz, setQuiz] = useState(false);
   const [xsBusy, setXsBusy] = useState(false), [, force] = useState(0), [tries, setTries] = useState<Record<string, number>>({});
+  const fxSeen = useRef(new Set<string>()); // từ đã khen ⭐ (lùi lại rồi tiến không khen lần 2)
   useEffect(() => {
     if (words) return;
     pickWords(P).then((ws) => { R.words = ws; save(); setWords(ws); }).catch(() => setWords([]));
@@ -119,7 +121,8 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
   /** "Đã biết": lưu là đã thuộc (không lặp lại ở Từ mới / Ôn từ / Lộ trình), thay bằng 1 từ mới chưa học để hôm nay vẫn đủ 10 từ thật sự mới */
   // sang từ khác → đưa lên đầu trang để học từ mới từ đầu (không phải tự cuộn)
   const toTop = () => requestAnimationFrame(() => window.scrollTo({ top: 0 })); // sau khi vẽ từ mới (cuộn mượt bị huỷ khi trang vẽ lại)
-  const goW = (n: number) => { setI(n); toTop(); };
+  const goW = (n: number) => { if (n > i) wordDone(); setI(n); toTop(); };
+  const wordDone = () => { if (fxSeen.current.has(words[i].w)) return; fxSeen.current.add(words[i].w); teacherFx('word'); }; // ⭐ mỗi từ khen 1 lần
   const known = async (w: PlanWord) => {
     // luôn lấy danh sách MỚI NHẤT (bấm đổi nhanh nhiều từ liên tiếp không bị mất / trùng từ)
     const cur = () => R.words || words || [];
@@ -168,7 +171,7 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
       <div className="row" style={{ justifyContent: 'center' }}><button className="btn ghost sm" onClick={() => { known(w); toTop(); }}>✓ Từ này mình biết rồi, đổi từ khác</button></div>
       <div className="dots">{words.map((x, k) => <span key={x.w} className={k === i ? 'on' : k < i ? 'ok' : ''} />)}</div>
       <div className="row between"><button className="btn ghost" disabled={!i} onClick={() => goW(i - 1)}>← Trước</button>
-        {i + 1 < words.length ? <button className="btn" disabled={!ok} onClick={() => goW(i + 1)}>Từ tiếp →</button> : <button className="btn" disabled={!ok} onClick={() => { setQuiz(true); toTop(); }}>Kiểm tra 10 từ →</button>}</div>
+        {i + 1 < words.length ? <button className="btn" disabled={!ok} onClick={() => goW(i + 1)}>Từ tiếp →</button> : <button className="btn" disabled={!ok} onClick={() => { wordDone(); setQuiz(true); toTop(); }}>Kiểm tra 10 từ →</button>}</div>
       {!ok && <p className="muted small center m-0">🔒 {mqLeft ? `Làm ${mqLeft} câu trắc nghiệm và ` : ''}Đặt được 1 câu đúng với “{w.w}” để sang từ tiếp.{(tries[w.w] || 0) >= 3 && <> Khó quá? <button className="btn ghost sm" onClick={() => { w.my = '(bỏ qua)'; save(); force((n) => n + 1); }}>Bỏ qua câu này</button></>}</p>}
     </>
   );
@@ -252,7 +255,7 @@ function DictTest({ day, R, topic, onDone }: { day: PlanDay; R: DayRes; topic: s
   const k = gapWords(day.n), [a, b] = hideSpan(target, k), whole = b - a >= T.length, nw = b - a;
   const check = () => {
     const have = norm(txt).split(' '), hit = T.slice(a, b).map((t) => { const n = norm(t); return !n || n.split(' ').every((x) => have.includes(x)); }); // I'm = i am
-    setRes(hit); setScores([...scores, pct(hit.filter(Boolean).length, nw)]);
+    setRes(hit); setScores([...scores, pct(hit.filter(Boolean).length, nw)]); teacherFx(hit.every(Boolean) ? 'ok' : 'bad');
     if (hit.some((x) => !x)) { const m = (R.miss ||= {}); m.l = [...new Set([...(m.l || []), target])].slice(-5); save(); }
   };
   const next = () => { if (i + 1 < items.length) { setI(i + 1); setTxt(''); setRes(null); } else onDone(Math.round(scores.reduce((x, y) => x + y, 0) / scores.length)); };
@@ -353,6 +356,10 @@ function WriteStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (w: { 
   const edit = (v: string) => { setTxt(v); if (busy) { run.current++; setBusy(false); setWait(null); } setAi(null); };
   return (
     <>
+      {day.rw.kind === 'read' && (
+        <div className="dd-box"><b>📖 Bài đọc hôm nay</b><p className="small m-0">{day.rw.task}</p>
+          <div className="row gap"><a className="btn sm" href="/ky-nang/doc-hieu" target="_blank" rel="noopener">📖 Mở bài đọc IELTS (tab mới)</a><span className="muted small">Đọc xong quay lại đây viết tiếp.</span></div></div>
+      )}
       <Teacher>Đề: <b>{task}</b>. Viết câu ngắn, đúng ngữ pháp là được; không cần từ khó. Khoảng {need} từ.</Teacher>
       <textarea className="dl-input" rows={7} value={txt} onChange={(e) => edit(e.target.value)} placeholder="Viết ở đây…" />
       <div className="row between small"><span className={n >= need ? 'okc' : 'muted'}>{n}/{need} từ</span>{ai && <b className={ai.errors.length ? 'badc' : 'okc'}>{ai.errors.length ? `${ai.errors.length} lỗi cần sửa` : '✅ Không thấy lỗi'}</b>}</div>
@@ -415,7 +422,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
   const warm = step === 0 && R.step === 0 && !R.rev && !!prev && hasMiss(prev);
   const done = (patch: Partial<DayRes>) => {
     Object.assign(R, patch); const nx = step + 1; R.step = Math.max(R.step, nx);
-    if (nx === 6 && !R.d) { R.d = dayKey(); (P.plan ||= {})[day.n] = [0, 1, 2, 3, 4, 5]; addXPTo(P, 40); }
+    if (nx === 6 && !R.d) { R.d = dayKey(); (P.plan ||= {})[day.n] = [0, 1, 2, 3, 4, 5]; addXPTo(P, 40); teacherFx('day', `Xuất sắc! Xong ngày ${day.n} rồi 🎉 Mai học tiếp nhé!`); }
     else addXPTo(P, 5);
     save(); emit(); setStep(nx); window.scrollTo({ top: 0 });
   };

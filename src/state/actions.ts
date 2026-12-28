@@ -45,6 +45,7 @@ export function setVoice(v: string) { app.P.settings.voice = v; save(); emit(); 
 export function setGoal(m: number) { app.P.settings.goalMin = m; save(); emit(); }
 export function setTheme(t: 'dark' | 'light') { app.P.settings.theme = t; document.documentElement.dataset.theme = t; save(); emit(); }
 export function setTarget(t: string) { app.P.settings.target = t; save(); emit(); toast('Đã đổi mục tiêu: IELTS ' + t); }
+export function setFx(on: boolean) { app.P.settings.fx = on; save(); emit(); }
 export function setWpd(n: number) { app.P.settings.wpd = n; save(); emit(); }
 export async function login() {
   try { await Cloud.signIn(); } catch (e) { const er = e as { code?: string; message?: string }; toast('Đăng nhập thất bại: ' + (er.code || er.message)); }

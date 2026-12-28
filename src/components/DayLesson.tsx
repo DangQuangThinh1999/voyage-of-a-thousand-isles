@@ -96,7 +96,7 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
     return () => { live = false; };
   }, [needXs, R.wok]); // eslint-disable-line react-hooks/exhaustive-deps
   // bài đã soạn từ trước (chưa có phiên âm / nghĩa câu của họ từ) → bổ sung 1 lần
-  const needFv = (words || []).some((x) => x.fam?.some((f) => !f.exvi || !f.ipa));
+  const needFv = (words || []).some((x) => x.fam?.some((f) => !f.exvi || !f.ipa || /r\/$/.test(f.ipa)) || x.mq?.some((q) => !q.vi));
   useEffect(() => {
     if (!words || !needFv) return;
     let live = true;

@@ -33,7 +33,7 @@ export interface WordEx { sit: string; en: string; vi: string }
 /** Họ từ (danh/động/tính/trạng) */
 export interface WordFam { pos: 'noun' | 'verb' | 'adjective' | 'adverb'; w: string; vi: string; ex: string; /** phiên âm Anh-Anh */ ipa?: string; /** nghĩa tiếng Việt của câu ex */ exvi?: string }
 /** Trắc nghiệm luyện từ; got = đã trả lời (chỉ số đã chọn) */
-export interface WordMcq { q: string; options: string[]; answer: number; why_vi: string; got?: number }
+export interface WordMcq { q: string; options: string[]; answer: number; why_vi: string; got?: number; /** nghĩa tiếng Việt của câu (đã điền đáp án đúng) */ vi?: string }
 /** 🎯 Lộ trình: kết quả 1 ngày — step = số bước đã xong (6 = xong); v từ, g ngữ pháp, l nghe chép, t kiểm tra (%), s nói (điểm), w viết */
 /** câu điền từ (thầy AI soạn hoặc câu ví dụ) — form = dạng từ trong câu */
 export interface ClozeItem { w: string; form: string; en: string; vi: string; topic?: string; ai?: boolean }

@@ -97,13 +97,14 @@ Quy tắc bắt buộc:
 - 5 câu dùng 5 cấu trúc / collocation KHÁC nhau để người học thấy nhiều cách dùng.
 - vi: dịch tự nhiên, đủ dấu. sit: đúng nhãn tình huống ở trên.
 THÊM cho mỗi từ:
+- mcq: mỗi câu có vi = dịch CẢ CÂU (đã điền đáp án đúng vào chỗ ____) sang tiếng Việt tự nhiên đủ dấu.
 - fam: mỗi dạng có ipa = phiên âm IPA giọng Anh-Anh chuẩn (dạng /.../, có dấu trọng âm ˈ, không có r cuối), exvi = dịch câu ex sang tiếng Việt tự nhiên đủ dấu.
 - fam (HỌ TỪ): các dạng CÓ THẬT và thông dụng của từ: danh từ / động từ / tính từ / trạng từ (pos ghi đúng 1 trong: "noun", "verb", "adjective", "adverb"), gồm cả chính từ đó; w là từ, vi nghĩa ngắn, ex 1 câu rất ngắn (5–9 từ) dùng dạng đó. KHÔNG bịa dạng không tồn tại; từ chỉ có 1 dạng thì fam chỉ có 1 mục. Tối đa 4 mục.
 - mcq: đúng 3 câu trắc nghiệm, câu KHÁC HẲN 5 câu ví dụ ở trên: (1) điền DẠNG TỪ đúng vào chỗ ____ (options là các dạng trong họ từ hoặc dạng sai hợp lý); (2) chọn từ đúng nghĩa trong ngữ cảnh (q có ____, options là 4 từ tiếng Anh khác nhau, 1 là từ đang học); (3) câu nào dùng từ ĐÚNG (q là câu hỏi tiếng Việt "Câu nào dùng “từ” đúng?", options là 4 câu tiếng Anh ngắn, chỉ 1 câu đúng). options đúng 4 mục, answer là chỉ số 0–3 (vị trí đáp án đúng khác nhau giữa các câu), why_vi giải thích ngắn bằng tiếng Việt vì sao đúng.
 Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
     const ex = { type: 'OBJECT', properties: { sit: { type: 'STRING' }, en: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['sit', 'en', 'vi'] };
     const fam = { type: 'OBJECT', properties: { pos: { type: 'STRING', enum: ['noun', 'verb', 'adjective', 'adverb'] }, w: { type: 'STRING' }, ipa: { type: 'STRING' }, vi: { type: 'STRING' }, ex: { type: 'STRING' }, exvi: { type: 'STRING' } }, required: ['pos', 'w', 'ipa', 'vi', 'ex', 'exvi'] };
-    const mcq = { type: 'OBJECT', properties: { q: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } }, answer: { type: 'INTEGER' }, why_vi: { type: 'STRING' } }, required: ['q', 'options', 'answer', 'why_vi'] };
+    const mcq = { type: 'OBJECT', properties: { q: { type: 'STRING' }, options: { type: 'ARRAY', items: { type: 'STRING' } }, answer: { type: 'INTEGER' }, why_vi: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['q', 'options', 'answer', 'why_vi', 'vi'] };
     const item = { type: 'OBJECT', properties: { w: { type: 'STRING' }, ex: { type: 'ARRAY', items: ex }, fam: { type: 'ARRAY', items: fam }, mcq: { type: 'ARRAY', items: mcq } }, required: ['w', 'ex', 'fam', 'mcq'] };
     return gemini(BASE, rule, { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: item } }, required: ['items'] }, 0.6);
   }

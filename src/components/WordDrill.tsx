@@ -35,6 +35,7 @@ export function WordQuiz({ w, onAnswer }: { w: PlanWord; onAnswer: () => void })
           <ChoiceList items={q.options} answered={q.got !== undefined} correctIdx={q.answer} pickedIdx={q.got}
             onPick={(i) => { q.got = i; tallySkill(app.P, 'grammar', i === q.answer); save(); onAnswer(); }} />
           {q.got !== undefined && <p className={'small m-0 ' + (q.got === q.answer ? 'ok-line' : 'note')}>{q.got === q.answer ? '✅ Đúng! ' : `❌ Đáp án: ${q.options[q.answer]}. `}{q.why_vi}</p>}
+          {q.got !== undefined && q.vi && <p className="small muted m-0">🇻🇳 {q.vi}</p>}
         </div>
       ))}
     </div>

@@ -6,22 +6,28 @@ import { isWord, loadLex, wordIpa } from './lex';
 import type { PlanWord, WordEx, WordFam, WordMcq } from './progress';
 
 /** phiên âm dạng /.../: từ điển (đã soát chuẩn Anh-Anh) trước, không có thì dùng của AI */
-const slash = (s?: string) => s ? '/' + s.trim().replace(/^\/+|\/+$/g, '') + '/' : undefined;
+// chuẩn Anh-Anh (IELTS): bỏ âm r cuối âm tiết cuối (waiter /ˈweɪ.tər/ → /ˈweɪ.tə/), như đã soát cho từ điển
+const slash = (s?: string) => s ? '/' + s.trim().replace(/^\/+|\/+$/g, '').replace(/(?:\(r\)|r|ɹ)(?=\s|$)/g, '') + '/' : undefined;
 const ipaOf = (w: string, ai?: string) => slash(wordIpa(w)) || slash(ai);
 const hasWord = (en: string, w: string) => w.includes(' ') ? en.toLowerCase().includes(w.toLowerCase()) : (en.match(/[A-Za-z']+/g) || []).some((x) => wordForms(w).has(x.toLowerCase()));
 
 /** Bài cũ: họ từ chưa có phiên âm / nghĩa câu ví dụ → bổ sung (từ điển trước, thiếu thì hỏi AI). true = có thay đổi. */
 export async function fillFamVi(words: PlanWord[]): Promise<boolean> {
-  const F = words.flatMap((w) => w.fam || []).filter((f) => !f.exvi || !f.ipa);
-  if (!F.length) return false;
+  const F = words.flatMap((w) => w.fam || []).filter((f) => !f.exvi || !f.ipa || /r\/$/.test(f.ipa));
+  const M = words.flatMap((w) => w.mq || []).filter((q) => !q.vi);
+  if (!F.length && !M.length) return false;
   try {
     await loadLex();
-    F.forEach((f) => { f.ipa ||= ipaOf(f.w); });
+    F.forEach((f) => { f.ipa = ipaOf(f.w, f.ipa); });
     const need = F.filter((f) => !f.exvi || !f.ipa);
-    if (!need.length) return true;
-    const r = await aiFetch('/api/gen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'famvi', items: need.map((f) => ({ w: f.w, ex: f.ex })) }) });
-    const d = await r.json(); if (!r.ok || !Array.isArray(d.items) || d.items.length !== need.length) return true;
+    if (!need.length && !M.length) return true;
+    // câu trắc nghiệm: dịch cả câu đã điền đáp án đúng (đi chung 1 lượt với họ từ)
+    const full = (q: WordMcq) => q.q.replace(/_{2,}(\s*_+)*/, q.options[q.answer] || '');
+    const items = [...need.map((f) => ({ w: f.w, ex: f.ex })), ...M.map((q) => ({ w: q.options[q.answer] || '-', ex: full(q) }))];
+    const r = await aiFetch('/api/gen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'famvi', items }) });
+    const d = await r.json(); if (!r.ok || !Array.isArray(d.items) || d.items.length !== items.length) return true;
     need.forEach((f, i) => { const x = d.items[i] as { ipa?: string; exvi?: string }; f.ipa ||= slash(x?.ipa); f.exvi ||= x?.exvi || undefined; });
+    M.forEach((q, i) => { q.vi ||= (d.items[need.length + i] as { exvi?: string })?.exvi || undefined; });
     return true;
   } catch { return false; }
 }

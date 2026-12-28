@@ -1759,3 +1759,5 @@ textarea, input[type="text"] { border-radius: 12px; }
 @keyframes call-bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) { .call-card *, .call-dot, .call-mic { animation: none !important; transition: none !important; } .st-listen .call-cat { transform: none; } }
 /* 📞 hết Gọi Mèo Mai */
+.av-vi input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.av-h b { margin-right: 4px; }

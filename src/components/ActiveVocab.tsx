@@ -64,7 +64,7 @@ export function ActiveVocab({ n, R, P, onScore, onBand }: { n: number; R: DayRes
         </ul>
       </details>
 
-      <div className="av-step"><b>① Chọn 5 từ</b> <span className="muted small">· 2 phút</span>
+      <div className="av-step"><div className="av-h"><b>① Chọn 5 từ</b> <span className="muted small">· 2 phút</span></div>
         <p className="small m-0">Chọn từ <b>nhìn là hiểu nhưng chưa từng nói ra</b>, và bạn sẽ có dịp dùng khi nói về mình.</p>
         {!chosen ? <>
           <div className="av-pool">{pool.map((w) => (
@@ -74,21 +74,21 @@ export function ActiveVocab({ n, R, P, onScore, onBand }: { n: number; R: DayRes
         </> : <div className="av-pool">{cards.map((c) => <span key={c.w} className="chip3 on">{c.w}</span>)}<button className="btn ghost sm" onClick={() => { R.ac = undefined; upd(); }}>Đổi từ</button></div>}
       </div>
 
-      {chosen && <div className="av-step"><b>② Đọc to 3 lần + đặt 1 câu thật về bạn</b> <span className="muted small">· 6 phút</span>
+      {chosen && <div className="av-step"><div className="av-h"><b>② Đọc to 3 lần + đặt 1 câu thật về bạn</b> <span className="muted small">· 6 phút</span></div>
         {cards.map((c) => { const w = wordOf(c.w), r = reads[c.w] || 0;
           return (
             <div key={c.w} className="av-card">
               <div className="row gap"><b className="av-w">{c.w}</b><AudioButton text={c.w} /><AudioButton text={c.w} slow label="🐢" />{w?.ipa ? <span className="ipa small">/{w.ipa.replace(/^\/|\/$/g, '')}/</span> : <Ipa text={c.w} className="ipa small" />}<span className="muted small">{w?.vi}</span></div>
               <div className="row gap small">Đọc to: <span className="av-dots">{[0, 1, 2].map((i) => <i key={i} className={i < r ? 'on' : ''} />)}</span>
                 {r < 3 && <SpeakCheck text={c.w} label="🎤 Đọc" onScore={(s) => s >= 0.6 && setReads((o) => ({ ...o, [c.w]: Math.min(3, (o[c.w] || 0) + 1) }))} />}</div>
-              {w?.ex && <p className="small m-0">🧩 Câu mẫu: <i>{w.ex}</i>. Giữ khung câu, thay bằng chuyện <b>của bạn</b>.</p>}
+              {w?.ex && <p className="small m-0">🧩 Câu mẫu: <i>{w.ex}</i> Giữ khung câu, thay bằng chuyện <b>của bạn</b>.</p>}
               <SentenceTask w={{ w: c.w, vi: w?.vi || '' }} init={c.en} onPass={(t) => { c.en = t; upd(); }} />
               {c.en && <label className="small av-vi">🇻🇳 Câu của bạn nghĩa là: <input value={c.vi} placeholder="viết nghĩa tiếng Việt để làm thẻ ngược" onChange={(e) => { c.vi = e.target.value; upd(); }} /></label>}
             </div>
           ); })}
       </div>}
 
-      {chosen && <div className="av-step"><b>③ Thẻ ngược: nhìn tiếng Việt → nói tiếng Anh</b> <span className="muted small">· 5 phút · 2 vòng, thẻ cũ chạy trước</span>
+      {chosen && <div className="av-step"><div className="av-h"><b>③ Thẻ ngược: nhìn tiếng Việt → nói tiếng Anh</b> <span className="muted small">· 5 phút · 2 vòng, thẻ cũ chạy trước</span></div>
         {!cur ? <p className="small muted m-0">Đặt câu và viết nghĩa tiếng Việt ở bước ② để có thẻ.</p>
           : deckDone ? <p className="small okc m-0">✅ Xong 2 vòng ({deck.length} thẻ). <button className="btn ghost sm" onClick={() => { setK(0); setFlip(false); }}>Chạy lại</button></p>
           : <div className="av-flip" key={k}>
@@ -101,7 +101,7 @@ export function ActiveVocab({ n, R, P, onScore, onBand }: { n: number; R: DayRes
           </div>}
       </div>}
 
-      {chosen && <div className="av-step"><b>④ Nói 1 phút về hôm nay của bạn</b> <span className="muted small">· 2 phút</span>
+      {chosen && <div className="av-step"><div className="av-h"><b>④ Nói 1 phút về hôm nay của bạn</b> <span className="muted small">· 2 phút</span></div>
         <p className="small m-0">Luật: <b>không dùng “very”</b> và dùng <b>ít nhất 3/{cards.length} từ</b> vừa chọn. Nói xong thầy AI chấm và sửa lỗi.</p>
         <AnswerCoach q="Tell me about your day today." use={use} onBand={onBand} onText={setTalk} />
         {talk && <p className="small m-0"><span className={used.length >= Math.min(3, cards.length) ? 'okc' : 'badc'}>{used.length >= Math.min(3, cards.length) ? '✅' : '❌'} Dùng {used.length}/{cards.length} từ{used.length ? `: ${used.join(', ')}` : ''}</span> · <span className={very ? 'badc' : 'okc'}>{very ? `❌ còn ${very} lần “very”, thử thay bằng really / extremely` : '✅ không dùng “very”'}</span></p>}

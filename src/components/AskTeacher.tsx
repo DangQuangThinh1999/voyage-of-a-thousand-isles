@@ -7,7 +7,7 @@ import { untilOk } from '../lib/retry';
 import { LoadBar } from './Progress';
 import { AudioButton } from './AudioButton';
 import { TABS } from './Tabs';
-import { askConfirm, SLUG, SUB, type Screen } from '../state/store';
+import { askConfirm, SLUG, SUB, useApp, type Screen } from '../state/store';
 
 interface Ex { en: string; ipa?: string; vi: string }
 interface Ans { intro?: string; tip?: string; blocks?: { h?: string; points?: string[]; examples?: Ex[] }[] }
@@ -107,6 +107,7 @@ const pageText = () => {
 };
 
 export function AskTeacher() {
+  const { scr } = useApp(); // 📞 đang gọi Mèo Mai: ẩn nút nổi để không che nút gọi
   const [open, setOpen] = useState(false), [msgs, setMsgs] = useState<Msg[]>(load), [txt, setTxt] = useState('');
   const [busy, setBusy] = useState(false), [wait, setWait] = useState<[number, number] | null>(null), [err, setErr] = useState(''), [withPage, setWithPage] = useState(true);
   const run = useRef(0), box = useRef<HTMLDivElement>(null);
@@ -133,7 +134,7 @@ export function AskTeacher() {
     else if (r?.stop) setErr(r.stop);
   }
   const stop = () => { run.current++; setBusy(false); setWait(null); };
-  if (!open) return <AskFab onOpen={() => setOpen(true)} />;
+  if (!open) return scr === 'call' ? null : <AskFab onOpen={() => setOpen(true)} />;
   return (
     <div className="ask-panel" role="dialog" aria-label="Hỏi thầy AI">
       <div className="ask-head">

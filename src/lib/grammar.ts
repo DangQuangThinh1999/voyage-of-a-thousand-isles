@@ -3,7 +3,7 @@
 
 export interface GrammarPoint { name: string; hit: string; why: string }
 
-const IRR: Record<string, [past: string, pp: string]> = {
+export const IRR: Record<string, [past: string, pp: string]> = {
   be: ['was/were', 'been'], begin: ['began', 'begun'], break: ['broke', 'broken'], bring: ['brought', 'brought'], build: ['built', 'built'],
   buy: ['bought', 'bought'], catch: ['caught', 'caught'], choose: ['chose', 'chosen'], come: ['came', 'come'], cost: ['cost', 'cost'],
   cut: ['cut', 'cut'], do: ['did', 'done'], draw: ['drew', 'drawn'], drink: ['drank', 'drunk'], drive: ['drove', 'driven'], eat: ['ate', 'eaten'],

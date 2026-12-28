@@ -2,6 +2,7 @@
 // Chỉ giữ câu có chứa đúng từ đó (hoặc dạng chia) — AI lỡ viết câu không có từ thì bỏ.
 import { aiFetch } from './ai';
 import { wordForms } from './sentence';
+import { IRR } from './grammar';
 import { isWord, loadLex, wordIpa } from './lex';
 import type { PlanWord, WordEx, WordFam, WordMcq, WordRel } from './progress';
 
@@ -9,7 +10,14 @@ import type { PlanWord, WordEx, WordFam, WordMcq, WordRel } from './progress';
 // chuẩn Anh-Anh (IELTS): bỏ âm r cuối âm tiết cuối (waiter /ˈweɪ.tər/ → /ˈweɪ.tə/), như đã soát cho từ điển
 const slash = (s?: string) => s ? '/' + s.trim().replace(/^\/+|\/+$/g, '').replace(/(?:\(r\)|r|ɹ)(?=\s|$)/g, '') + '/' : undefined;
 const ipaOf = (w: string, ai?: string) => slash(wordIpa(w)) || slash(ai);
-const hasWord = (en: string, w: string) => w.includes(' ') ? en.toLowerCase().includes(w.toLowerCase()) : (en.match(/[A-Za-z']+/g) || []).some((x) => wordForms(w).has(x.toLowerCase()));
+// dạng chia: thêm đuôi (wordForms) + bất quy tắc (make → made, choose → chose/chosen)
+const formsOf = (w: string) => wordForms(w, (IRR[w.toLowerCase()] || []).flatMap((x) => x.split('/')));
+const hasOne = (en: string, w: string) => (en.match(/[A-Za-z']+/g) || []).some((x) => formsOf(w).has(x.toLowerCase()));
+// cụm từ (make up your mind → I made up my mind): mọi từ của cụm có mặt (động từ được chia, đại từ sở hữu được đổi)
+const POSS = new Set(['your', "one's", 'my', 'his', 'her', 'our', 'their', 'someone', "someone's", 'something', 'sb', 'sth']);
+const hasWord = (en: string, w: string) => w.includes(' ')
+  ? en.toLowerCase().includes(w.toLowerCase()) || w.toLowerCase().split(/\s+/).filter((x) => !POSS.has(x)).every((x) => hasOne(en, x))
+  : hasOne(en, w);
 
 /** Bài cũ: họ từ chưa có phiên âm / nghĩa câu ví dụ → bổ sung (từ điển trước, thiếu thì hỏi AI). true = có thay đổi. */
 export async function fillFamVi(words: PlanWord[]): Promise<boolean> {
@@ -56,8 +64,10 @@ export async function fillWordEx(words: PlanWord[], cefr = 'A2'): Promise<boolea
 }
 
 /** 🔁 Đồng nghĩa / ↔️ trái nghĩa (nếu có) + 1 câu ví dụ mỗi từ, cho từ chưa soạn (cả bài cũ). true = có thay đổi. */
+/** đổi câu lệnh soạn đồng nghĩa → tăng số này để soạn lại bài cũ (2: đủ từ đồng nghĩa thông dụng tối đa 3, như từ điển đồng nghĩa) */
+export const SA_VER = 2;
 export async function fillSynAnt(words: PlanWord[]): Promise<boolean> {
-  const need = words.filter((w) => !w.sa);
+  const need = words.filter((w) => (w.sa || 0) < SA_VER);
   if (!need.length) return false;
   try {
     await loadLex();
@@ -66,12 +76,12 @@ export async function fillSynAnt(words: PlanWord[]): Promise<boolean> {
     const fam = (w: PlanWord) => new Set([w.w.toLowerCase(), ...(w.fam || []).map((f) => f.w.toLowerCase())]);
     // chỉ giữ từ CÓ THẬT, khác chính từ đó / họ từ, câu ví dụ có chứa đúng từ đó
     const keep = (xs: WordRel[] | undefined, w: PlanWord) => (Array.isArray(xs) ? xs : []).filter((x, k, a) => x?.w && x.ex && !fam(w).has(x.w.toLowerCase()) && (x.w.includes(' ') || isWord(x.w)) && hasWord(x.ex, x.w) && a.findIndex((y) => y.w === x.w) === k)
-      .slice(0, 2).map((x) => ({ w: x.w.trim(), vi: x.vi || '', ex: x.ex.trim(), exvi: x.exvi || '', ipa: ipaOf(x.w, x.ipa) }));
+      .slice(0, 3).map((x) => ({ w: x.w.trim(), vi: x.vi || '', ex: x.ex.trim(), exvi: x.exvi || '', ipa: ipaOf(x.w, x.ipa) }));
     let changed = false;
     for (const w of need) {
       const it = (d.items as { w?: string; syn?: WordRel[]; ant?: WordRel[] }[]).find((x) => x?.w?.toLowerCase() === w.w.toLowerCase());
       if (!it) continue;
-      w.syn = keep(it.syn, w); w.ant = keep(it.ant, w).filter((x) => !w.syn!.some((y) => y.w === x.w)); w.sa = 1; changed = true;
+      w.syn = keep(it.syn, w); w.ant = keep(it.ant, w).filter((x) => !w.syn!.some((y) => y.w === x.w)).slice(0, 2); w.sa = SA_VER; changed = true;
     }
     return changed;
   } catch { return false; }

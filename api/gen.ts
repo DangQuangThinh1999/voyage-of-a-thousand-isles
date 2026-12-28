@@ -121,8 +121,8 @@ Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
     if (!ws.length) return json({ error: 'bad_words' }, 400);
     const rule = `Người học Việt Nam trình độ A2–B1 (IELTS 2.0–4.5). Với MỖI từ dưới đây (đúng nghĩa vi và từ loại pos đã cho), trả về đúng thứ tự, cùng số mục:
 - w: chính từ đó.
-- syn: 0–2 TỪ ĐỒNG NGHĨA thật sự cùng nghĩa ĐÓ và cùng từ loại, thông dụng (A2–B2), dùng được trong IELTS. Không đưa dạng khác của chính từ đó (họ từ), không đưa từ chỉ gần nghĩa, không đưa từ quá hiếm/cổ/lóng. Không có từ đồng nghĩa phù hợp → mảng rỗng.
-- ant: 0–2 TỪ TRÁI NGHĨA trực tiếp với nghĩa ĐÓ, cùng từ loại, thông dụng. Danh từ/động từ không có cặp trái nghĩa rõ ràng (vd "table", "eat") → mảng rỗng, TUYỆT ĐỐI không bịa.
+- syn: ĐỦ các từ đồng nghĩa THÔNG DỤNG mà từ điển đồng nghĩa uy tín (Oxford / Cambridge Thesaurus) ghi cho ĐÚNG nghĩa đó và cùng từ loại, tối đa 3, xếp từ thông dụng nhất trước; nên có cả 1 từ trang trọng hơn hay dùng trong IELTS Writing nếu có (vd "start" → begin, commence; "big" → large, huge). Được dùng cụm động từ / cụm từ cố định ngắn nếu đó là cách nói chuẩn. Không đưa dạng khác của chính từ đó (họ từ), không đưa từ chỉ liên quan hay khác sắc thái rõ rệt, không đưa từ hiếm / cổ / lóng. Thật sự không có → mảng rỗng.
+- ant: 0–2 TỪ TRÁI NGHĨA TRỰC TIẾP với nghĩa ĐÓ, cùng từ loại, thông dụng. Chỉ có từ ngược ý gián tiếp (vd decide ↔ hesitate) hoặc không có cặp trái nghĩa rõ ràng (vd "table", "eat") → mảng rỗng, TUYỆT ĐỐI không bịa.
 - Mỗi mục: w (từ, viết thường trừ danh từ riêng), ipa (IPA Anh-Anh dạng /.../, có ˈ, không r cuối), vi (nghĩa ngắn tiếng Việt), ex (1 câu ví dụ 6–12 từ, tự nhiên, đúng ngữ pháp 100%, chính tả Anh-Anh, PHẢI chứa đúng từ đó hoặc dạng chia của nó), exvi (dịch câu ex tự nhiên đủ dấu).
 Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
     const rel = { type: 'OBJECT', properties: { w: { type: 'STRING' }, ipa: { type: 'STRING' }, vi: { type: 'STRING' }, ex: { type: 'STRING' }, exvi: { type: 'STRING' } }, required: ['w', 'ipa', 'vi', 'ex', 'exvi'] };

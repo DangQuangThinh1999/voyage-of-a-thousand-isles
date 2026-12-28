@@ -32,6 +32,7 @@ export function WordRelations({ w, busy }: { w: PlanWord; busy?: boolean }) {
       <b>🔁 Đồng nghĩa · ↔️ Trái nghĩa của “{w.w}”</b>
       {!rows.length && <p className="muted small m-0">Từ này không có từ đồng nghĩa / trái nghĩa thông dụng, học chắc từ này là đủ.</p>}
       {!w.syn?.length && !!w.ant?.length && <p className="muted small m-0">Không có từ đồng nghĩa thông dụng.</p>}
+      {!!w.syn?.length && !w.ant?.length && <p className="muted small m-0">↔️ Không có từ trái nghĩa trực tiếp.</p>}
       {rows.map(([k, x]) => (
         <div key={k + x.w} className="dl-f"><span className={'chip3 ' + (k === 'Đồng nghĩa' ? 'rel-syn' : 'rel-ant')}>{k}</span>
           <div><AudioButton text={x.w} className="icon xs" /> <b>{x.w}</b> {x.ipa && <span className="ipa small">{x.ipa}</span>} <span className="muted small">· {x.vi}</span>

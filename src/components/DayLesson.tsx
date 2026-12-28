@@ -17,7 +17,7 @@ import { startReview } from '../state/actions';
 import { emit, save, tab, toast, useApp } from '../state/store';
 import { AudioButton } from './AudioButton';
 import { usePreloadAll } from '../lib/useVoiceReady';
-import { fillFamVi, fillSynAnt, fillWordEx } from '../lib/wordEx';
+import { fillFamVi, fillSynAnt, fillWordEx, SA_VER } from '../lib/wordEx';
 import { ddOf } from '../data/dailyDictation';
 import { DdLessons, ddIsDone } from './DdLessons';
 import { SentenceTask } from './SentenceTask';
@@ -123,7 +123,7 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
     return () => { live = false; };
   }, [needFv, words]); // eslint-disable-line react-hooks/exhaustive-deps
   // 🔁 đồng nghĩa / trái nghĩa: soạn 1 lần cho cả buổi SAU KHI chốt 10 từ (cả bài cũ chưa có)
-  const needSa = (words || []).filter((x) => !x.sa).map((x) => x.w).join(), [saBusy, setSaBusy] = useState(false);
+  const needSa = (words || []).filter((x) => (x.sa || 0) < SA_VER).map((x) => x.w).join(), [saBusy, setSaBusy] = useState(false);
   useEffect(() => {
     if (!words || !needSa || !R.wok) return;
     let live = true; setSaBusy(true);

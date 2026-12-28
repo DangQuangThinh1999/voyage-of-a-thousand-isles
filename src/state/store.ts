@@ -11,7 +11,7 @@ import type { WordsState } from './words';
 import { configureSpeech, onVoicesChanged, stopSpeaking } from '../lib/speech';
 import type { SpeechScore } from '../lib/text';
 
-export type Screen = 'home' | 'unit' | 'session' | 'words' | 'review' | 'grammar' | 'speak' | 'ipa' | 'skills' | 'journal' | 'stats' | 'plan' | 'settings' | 'mic' | 'exam' | 'admin' | 'fun' | 'habits' | 'ielts' | 'mock' | 'coach';
+export type Screen = 'home' | 'unit' | 'session' | 'words' | 'review' | 'grammar' | 'speak' | 'ipa' | 'skills' | 'journal' | 'stats' | 'plan' | 'settings' | 'mic' | 'exam' | 'admin' | 'fun' | 'habits' | 'ielts' | 'mock' | 'coach' | 'call';
 
 export type MicResult = (SpeechScore & { err?: undefined }) | { err: string };
 export interface StepState {
@@ -63,7 +63,7 @@ export function emit() { syncHash(); version++; subs.forEach((f) => f()); afterE
 // Tải lại vẫn ở đúng chỗ, nút Quay lại / Tiến tới hoạt động. Tab con là tầng thứ 2, tham số khác ở sau dấu ?
 export const SLUG: Partial<Record<Screen, string>> = {
   words: 'tu-moi', review: 'on-tu', grammar: 'ngu-phap', speak: 'giao-tiep', ipa: 'phat-am', skills: 'ky-nang', journal: 'viet',
-  stats: 'thanh-tuu', plan: 'lo-trinh', settings: 'cai-dat', mic: 'test-micro', exam: 'de-thi', admin: 'quan-ly', fun: 'giai-tri', habits: 'thoi-quen', ielts: 'de-ielts', mock: 'thi-ielts', coach: 'hoc-kem',
+  stats: 'thanh-tuu', plan: 'lo-trinh', settings: 'cai-dat', mic: 'test-micro', exam: 'de-thi', admin: 'quan-ly', fun: 'giai-tri', habits: 'thoi-quen', ielts: 'de-ielts', mock: 'thi-ielts', coach: 'hoc-kem', call: 'goi-meo-mai',
 };
 /** Tên tầng 2 (tab con) cho từng trang */
 export const SUB: Partial<Record<Screen, Record<string, [slug: string, label: string]>>> = {
@@ -160,7 +160,7 @@ export function go(s: Screen, a: string | null = null) {
   // Bấm lại trang đang mở (vd tầng cha trên breadcrumb) → về gốc trang đó, bỏ tab con
   if (s === app.scr && SUB[s] && typeof location !== 'undefined') { app.nav++; history.pushState(null, '', '/' + SLUG[s]); }
   app.scr = s; app.arg = a;
-  app.curSkill = s === 'review' || s === 'words' ? 'review' : s === 'journal' ? 'write' : s === 'speak' || s === 'ipa' ? 'speak' : s === 'grammar' ? 'read' : s === 'skills' ? 'listen' : null;
+  app.curSkill = s === 'review' || s === 'words' ? 'review' : s === 'journal' ? 'write' : s === 'speak' || s === 'ipa' || s === 'call' ? 'speak' : s === 'grammar' ? 'read' : s === 'skills' ? 'listen' : null;
   app.scrollReq = 'top';
   emit();
 }

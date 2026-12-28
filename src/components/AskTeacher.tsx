@@ -46,9 +46,9 @@ const NAMES: Partial<Record<Screen, string>> = { review: '🔁 Ôn tập', speak
 /** Bản đồ website (lấy từ chính bảng đường dẫn của app → luôn khớp): "/duong-dan — tên" mỗi dòng. Bỏ trang quản lý. */
 export function siteMap(): string {
   const name = (s: Screen) => NAMES[s] || TABS.find(([t]) => t === s)?.slice(1).join(' ') || s;
-  const out = ['/ — 🏠 Trang chủ: bài học theo tuần (Tuần 1, 2…), thẻ "Hôm nay"', '/hoc-kem — 🎯 Lộ trình 1-1: mỗi ngày 1 buổi 6 bước (Từ vựng → Ngữ pháp → Nghe → Nói → Viết → Kiểm tra), xem tiến bộ', '/hoc-kem?ngay=N — buổi học ngày N của Lộ trình 1-1'];
+  const out = ['/ — 🏠 Trang chủ: bài học theo tuần (Tuần 1, 2…), thẻ "Hôm nay"', '/hoc-kem — 🎯 Lộ trình 1-1: mỗi ngày 1 buổi 6 bước (Từ vựng → Ngữ pháp → Nghe → Nói → Viết → Kiểm tra), xem tiến bộ', '/hoc-kem?ngay=N — buổi học ngày N của Lộ trình 1-1', '/goi-meo-mai — 📞 Gọi Mèo Mai: luyện nói như gọi điện với cô mèo giáo viên AI Mèo Mai (💬 trò chuyện theo chủ đề hoặc 🎓 thi thử Speaking Part 1-2-3), cuối cuộc gọi có band ước tính + câu trả lời tốt hơn'];
   (Object.entries(SLUG) as [Screen, string][]).forEach(([s, slug]) => {
-    if (s === 'admin' || s === 'coach') return;
+    if (s === 'admin' || s === 'coach' || s === 'call') return;
     out.push(`/${slug} — ${name(s)}`);
     Object.values(SUB[s] || {}).forEach(([sub, label]) => out.push(`/${slug}/${sub} — ${name(s)} › ${label}`));
   });

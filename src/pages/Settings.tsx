@@ -34,7 +34,7 @@ export function Settings() {
         <input id="rate" type="range" min="0.5" max="1.1" step="0.05" value={P.settings.rate} onChange={(e) => setRate(+e.target.value)} />
         <AudioButton className="btn ghost" text="Hello! How are you today?" label="🔊 Thử giọng" />
       </Card>
-      <Card><h3>✨ Hiệu ứng khi học</h3><p className="muted small">Cô Mai hiện ở góc màn hình khen khi bạn làm đúng, động viên khi sai, có pháo giấy khi xong bài (không phát tiếng).</p>
+      <Card><h3>✨ Hiệu ứng khi học</h3><p className="muted small">Mèo Mai hiện ở góc màn hình khen khi bạn làm đúng, động viên khi sai, có pháo giấy khi xong bài (không phát tiếng).</p>
         <button className={'btn' + (P.settings.fx === false ? ' ghost' : '')} onClick={() => setFx(P.settings.fx === false)}>{P.settings.fx === false ? '○ Đang tắt · bấm để bật' : '✓ Đang bật · bấm để tắt'}</button></Card>
       <Card><h3>Tên hiển thị</h3>
         <p>Tên trên bảng xếp hạng: <b>{P.nick || 'chưa đặt'}</b></p>

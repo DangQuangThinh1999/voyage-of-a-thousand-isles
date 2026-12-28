@@ -15,7 +15,7 @@ const close = () => { app.drawer = false; emit(); };
 // Gom theo nhóm cho dễ tìm (không bỏ mục nào): học mỗi ngày → học liệu → luyện & thi → khác
 const GROUPS: [string, [Screen, string, string, string][]][] = [
   ['Học mỗi ngày', [
-    ['coach', '🎯', 'Lộ trình 1-1', '2 giờ/ngày: việc cụ thể từng ngày, từ 2.0 trở lên'],
+    ['coach', '🎯', 'Lộ trình 1‑1', '2 giờ/ngày: việc cụ thể từng ngày, từ 2.0 trở lên'],
     ['review', '🔁', 'Ôn tập', 'Gom mọi lỗi sai + từ đến hạn ôn'],
     ['home', '🏠', 'Trang chính', 'Tổng quan, học tiếp'],
   ]],

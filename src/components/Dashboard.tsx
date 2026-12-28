@@ -19,6 +19,7 @@ const TILES: [Screen, string, string, string, string][] = [
   ['review', '🔁', 'Ôn tập', 'Lỗi sai + từ đến hạn', 'from-sky-500 to-indigo-600'],
   ['grammar', '📐', 'Ngữ pháp', 'Phân tích & sửa lỗi', 'from-amber-400 to-orange-600'],
   ['speak', '🗣️', 'Giao tiếp', 'Luyện nói có chấm', 'from-emerald-400 to-teal-600'],
+  ['call', '📞', 'Gọi Mèo Mai', 'Luyện nói như gọi điện', 'from-pink-500 to-fuchsia-600'],
   ['ipa', '🔊', 'Phát âm', '44 âm IPA, trọng âm, nối âm', 'from-teal-400 to-cyan-700'],
   ['skills', '🎧', 'Nghe & Đọc', 'Bài luyện có giải thích', 'from-violet-500 to-purple-700'],
   ['journal', '✍️', 'Viết', 'Chấm bài 4 tiêu chí', 'from-pink-500 to-rose-600'],

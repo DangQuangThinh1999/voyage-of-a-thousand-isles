@@ -85,8 +85,9 @@ export const LESSONS: Record<string, Lesson> = {
   'Tương lai gần': {
     formula: 'S + am/is/are + going to + V',
     simple: 'Dự định đã có TỪ TRƯỚC, hoặc việc chắc chắn sắp xảy ra vì nhìn thấy dấu hiệu.',
-    ok: ['I am going to study abroad next year.', 'Look at those clouds. It is going to rain.'],
-    bad: ['I going to study abroad.', 'I am going to studying abroad.'],
+    ok: ['I am going to study abroad next year.', 'Look at those clouds. It is going to rain.', "I'm not going to go by plane. = I'm not going by plane."],
+    bad: ['I going to study abroad.', 'I am going to studying abroad.', "I'm not going to by plane."],
+    note: 'Mẹo nói tự nhiên: "going to go" hơi lặp, nên người bản xứ hay nói gọn bằng hiện tại tiếp diễn: I\'m going to go to London → I\'m going to London; I\'m not going to go by plane → I\'m not going by plane. Cả hai đều ĐÚNG, không bắt buộc bỏ "go". Nhưng nếu giữ "going to" thì phía sau PHẢI có động từ nguyên mẫu: I\'m going to travel by plane (sai: I\'m going to by plane).',
     quiz: { q: 'We have bought the tickets. We _____ Hue next week.', opts: ['are going to visit', 'visit', 'visited'], a: 0, why: 'Đã mua vé = kế hoạch có từ trước → be going to.' },
   },
   'Câu bị động': {

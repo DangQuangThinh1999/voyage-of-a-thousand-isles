@@ -8,7 +8,8 @@ import { LoadBar } from '../components/Progress';
 import { TapText } from '../components/TapText';
 import { celebrate } from '../components/Celebrate';
 import { type CoachResult } from '../lib/coach';
-import { gradeWriting } from '../lib/writeGrade';
+import { gradeBand, gradeWriting } from '../lib/writeGrade';
+import { logBand } from '../lib/progress';
 import { AssessView, type Assess } from '../components/TopicTalk';
 import { stopSpeaking } from '../lib/speech';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
@@ -61,7 +62,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
   const clock = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
   const qs = T?.questions || [];
   const ok = qs.filter((q) => right(q, ans[q.n], instrOf(T || undefined, q.n), T || undefined, ans)).length;
-  const submit = () => { setDone(true); stopSpeaking(); addXP(ok * 2); if (qs.length && ok / qs.length >= 0.7) celebrate(`🏆 Band ~${bandOf(ok, qs.length, part || 'L')}`, { big: true }); };
+  const submit = () => { setDone(true); stopSpeaking(); if (part && /^[LR]/.test(part) && qs.length) logBand(P, { k: part[0] as 'L' | 'R', b: bandOf(ok, qs.length, part), s: 'part', ok, n: qs.length, p: part }); addXP(ok * 2); if (qs.length && ok / qs.length >= 0.7) celebrate(`🏆 Band ~${bandOf(ok, qs.length, part || 'L')}`, { big: true }); };
 
   if (!part || (!T && !busy && !err)) return (
     <>
@@ -142,7 +143,7 @@ export default function IeltsTest({ only }: { only?: 'L' | 'R' | 'W' | 'S' } = {
     const gradeW = async () => {
       setGrading(true); setAi(null); setRep(null);
       const g = await gradeWriting(T.task || '', essay, min, T.chart);
-      setAi(g.ai); setRep(g.rule); addXP(5 + (g.ai ? Math.min(10, Math.floor(wc / 30)) : 0));
+      setAi(g.ai); setRep(g.rule); { const b = gradeBand(g); if (b !== undefined && wc > 20) logBand(P, { k: 'W', b, s: g.ai ? 'ai' : 'rule', p: part }); } addXP(5 + (g.ai ? Math.min(10, Math.floor(wc / 30)) : 0));
       setGrading(false);
     };
     return (

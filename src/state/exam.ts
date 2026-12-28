@@ -5,7 +5,7 @@ import { bandOf } from '../lib/band';
 import { aiFetch } from '../lib/ai';
 import { unitById, type Unit } from '../data';
 import { bankRange } from '../data/bank';
-import { KINDS, levelNow, tallySkill, unitProg, weekNow, weekUnits } from '../lib/progress';
+import { KINDS, levelNow, logBand, tallySkill, unitProg, weekNow, weekUnits } from '../lib/progress';
 import { roadmap, weekRange } from '../lib/roadmap';
 import { promoteWords } from '../lib/srs';
 import { dayKey, sample } from '../lib/util';
@@ -341,6 +341,10 @@ function record(E: ExamState) {
   const X = E.exam as Exam;
   (['listening', 'reading'] as const).forEach((sec) => X[sec].questions.forEach((q, i) => tallySkill(P, sec === 'listening' ? 'listen' : 'read', isRight(q, E.ans.q[qid(sec, i)]))));
   tallySkill(P, 'write', R.bands.writing >= parseFloat(E.band)); tallySkill(P, 'speak', R.bands.speaking >= parseFloat(E.band));
+  // 📈 Dự đoán band: Nghe/Đọc ngắn = luyện tập (ok/n), Viết/Nói chỉ ghi khi AI chấm được
+  (['listening', 'reading'] as const).forEach((sec) => { const [ok, n] = R.score[sec]; if (n) logBand(P, { k: sec === 'listening' ? 'L' : 'R', b: R.bands[sec], s: 'ex', ok, n, p: E.key }); });
+  if (R.ai && E.ans.writing.trim()) logBand(P, { k: 'W', b: R.bands.writing, s: 'ai', p: E.key });
+  if (R.ai && Object.values(E.ans.speak).some((x) => x.trim())) logBand(P, { k: 'S', b: R.bands.speaking, s: 'ai', p: E.key });
   save();
   setTimeout(() => prefetchNext(E.key, E.sid), 3000);
   addXP(20 + R.score.listening[0] * 2 + R.score.reading[0] * 2 + R.score.vocab[0] * 2 + (R.passed ? 50 : 0));

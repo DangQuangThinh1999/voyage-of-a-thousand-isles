@@ -16,6 +16,7 @@ import { Sheet } from '../components/Sheet';
 import { ProfileCard, myCard } from '../components/ProfileCard';
 import { CardShop } from '../components/CardShop';
 import { titleOf, xpLevel } from '../lib/level';
+import { BandPredictCard } from '../components/BandPredict';
 
 type Badge = [icon: string, name: string, desc: string, ok: boolean];
 function badges(P: Progress): Badge[] {
@@ -148,6 +149,7 @@ export default function Stats() {
           </div>
         </div>
       </Section>
+      <BandPredictCard P={P} />
       <Section><h3 className="m-0">🌐 Bản đồ kỹ năng</h3><p className="muted small">Vòng sáng càng đầy, kỹ năng càng tốt. Từ vựng tính theo mục tiêu IELTS {P.settings.target}.</p><SkillTree P={P} photo={Cloud.user?.photoURL} /></Section>
       <Charts P={P} />
       <Section>

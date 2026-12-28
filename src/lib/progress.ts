@@ -94,7 +94,11 @@ export interface Progress {
   ddDone?: Record<string, 1>;
   zero?: Record<string, { best: number; first: number; d: string; tries: number }>;
   coach?: { d: string; k: 'speak' | 'write'; band: number; words: number; err: number }[];
+  /** 📈 nhật ký band theo kỹ năng (cho Dự đoán band, lib/bandPredict.ts) */
+  ib?: BandLog[];
 }
+/** 1 kết quả có band: k kỹ năng; s nguồn: mock = thi thử đủ phần, part = 1 phần đề IELTS, ai = AI chấm Viết/Nói, rule = máy chấm cơ bản, ex = phần Nghe/Đọc của bài kiểm tra tuần; ok/n = số câu đúng/tổng; p = phần đề (L1, R2…) */
+export interface BandLog { d: string; k: 'L' | 'R' | 'W' | 'S'; b: number; s: 'mock' | 'part' | 'ai' | 'rule' | 'ex'; ok?: number; n?: number; p?: string }
 
 export const fresh = (): Progress => ({ v: 1, xp: 0, streak: 0, lastDay: '', days: {}, units: {}, srs: {}, journal: [], tests: {},
   settings: { rate: 0.85, voice: '', goalMin: 210, wpd: 30, target: '5.5', theme: 'dark' }, startDate: dayKey(), updated: 0, seenIntro: false });
@@ -163,6 +167,11 @@ export const newWordsToday = (P: Progress) => (P.days[dayKey()] || { nw: 0 }).nw
 /** Các mức mục tiêu IELTS người học chọn được */
 export const TARGETS = ['4.0', '4.5', '5.0', '5.5', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5', '9.0'];
 /** Cộng 1 lượt trả lời vào thống kê kỹ năng */
+/** Ghi 1 kết quả band vào nhật ký (mới nhất ở đầu, giữ 120 dòng; chưa lưu) */
+export function logBand(P: Progress, e: Omit<BandLog, 'd'> & { d?: string }) {
+  if (!Number.isFinite(e.b)) return;
+  (P.ib || (P.ib = [])).unshift({ ...e, d: e.d || dayKey() }); P.ib.length = Math.min(P.ib.length, 120);
+}
 export function tallySkill(P: Progress, skill: string, ok: boolean) {
   const sk = P.sk || (P.sk = {}), v = sk[skill] || (sk[skill] = [0, 0]);
   v[1]++; if (ok) v[0]++;
@@ -237,6 +246,7 @@ export function mergeProgress(P: Progress, r: Progress | null | undefined): Prog
   { const byId = new Map<number, NonNullable<Progress['mist']>[number]>(); for (const x of [...(older.mist || []), ...(newer.mist || [])]) { const o = byId.get(x.id); if (!o || x.ok >= o.ok) byId.set(x.id, x); } m.mist = [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 300); }
   m.sk = { ...(older.sk || {}) };
   for (const [k, v] of Object.entries(newer.sk || {})) { const o = m.sk[k] || [0, 0]; m.sk[k] = v[1] >= o[1] ? v : o; }
+  m.ib = [...(newer.ib || []), ...(older.ib || [])].filter((c, i, a) => a.findIndex((x) => x.d === c.d && x.k === c.k && x.s === c.s && x.b === c.b && x.ok === c.ok && x.p === c.p) === i).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 120);
   m.coach = [...(newer.coach || []), ...(older.coach || [])].filter((c, i, a) => a.findIndex((x) => x.d === c.d && x.k === c.k && x.words === c.words) === i).slice(0, 60);
   m.resetAt = Math.max(P.resetAt || 0, r.resetAt || 0) || undefined;
   m.units = { ...(older.units || {}) };

@@ -8,7 +8,8 @@ import { LoadBar } from './Progress';
 import { AudioButton } from './AudioButton';
 import { aiFetch, audioPayload } from '../lib/ai';
 import { CAN_RECORD } from '../lib/speech';
-import { addXP, tab } from '../state/store';
+import { addXP, app, tab } from '../state/store';
+import { logBand } from '../lib/progress';
 import type { Test } from './IeltsParts';
 
 /** Lời mở đầu chuẩn của giám khảo (thi thật luôn có, không chấm) */
@@ -33,7 +34,7 @@ export function SpeakingTest({ T }: { T: Test }) {
       if (!send.length) throw new Error('Chưa có bản ghi nào gửi được.');
       const r = await aiFetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'speaking-test', clips: send }) });
       const d = await r.json(); if (!r.ok || d.error) throw new Error(d.msg || 'Giám khảo AI đang bận, thử lại sau ít phút.');
-      setRes(d); addXP(15);
+      setRes(d); logBand(app.P, { k: 'S', b: Number.isFinite(d.overall) ? d.overall : d.bands?.length ? Math.round((d.bands as { band: number }[]).reduce((x, y) => x + y.band, 0) / d.bands.length * 2) / 2 : NaN, s: 'ai', p: 'S' }); addXP(15); // 📈 ghi band cho Dự đoán band
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }

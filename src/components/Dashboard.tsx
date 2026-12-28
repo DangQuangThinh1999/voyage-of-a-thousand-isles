@@ -13,6 +13,7 @@ import { allMisses } from './FocusReview';
 import { TryQuiz } from './GrammarNotes';
 import { PronTip } from './PronTip';
 import { Bar, Ring } from './ui';
+import { BandSummary } from './BandPredict';
 
 const TILES: [Screen, string, string, string, string][] = [
   ['words', '📗', 'Từ mới', 'Học từ mỗi ngày', 'from-cyan-500 to-blue-600'],
@@ -60,6 +61,7 @@ export function Dashboard({ P }: { P: Progress }) {
           <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn big ghost" onClick={() => tab('review')}>🔁 Ôn tập{todo ? ` (${todo})` : ''}</motion.button>
         </div>
       </motion.section>
+      <BandSummary P={P} />
 
       <div className="tiles">
         {TILES.map(([s, ic, name, sub, grad], i) => (

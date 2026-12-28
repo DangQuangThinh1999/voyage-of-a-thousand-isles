@@ -12,6 +12,7 @@ import { speak, stopSpeaking } from '../lib/speech';
 import { usePreloadAll } from '../lib/useVoiceReady';
 import { jobError, jobRunning, runJob, seenKey, useJobs } from '../lib/jobs';
 import { addXP, app, askConfirm, save, useApp } from '../state/store';
+import { logBand } from '../lib/progress';
 
 type Sk = 'L' | 'R' | 'W';
 type Stage = 'pick' | 'gen' | Sk | 'grading' | 'result';
@@ -236,7 +237,11 @@ export default function FullMock() {
     const h = JSON.parse(localStorage.getItem(HIST) || '[]');
     h.unshift({ d: new Date().toLocaleDateString('vi-VN'), L: band('L') ?? undefined, R: band('R') ?? undefined, W: band('W') ?? undefined, o: overall });
     localStorage.setItem(HIST, JSON.stringify(h.slice(0, 30)));
-    if (overall > (app.P.best || 0)) { app.P.best = overall; save(); }
+    // 📈 Dự đoán band: Nghe/Đọc đủ 40 câu → quy đổi chính thức; Viết = band AI (máy chấm cơ bản nếu AI lỗi)
+    (['L', 'R'] as const).forEach((k) => { if (s.sel.includes(k)) { const [ok, n] = score(k); if (n) logBand(app.P, { k, b: band(k)!, s: n >= 36 ? 'mock' : 'part', ok, n }); } });
+    if (s.sel.includes('W') && (s.wb?.W1 || s.wb?.W2)) logBand(app.P, { k: 'W', b: band('W')!, s: asGrade(s.wb?.W2 || s.wb?.W1)?.ai ? 'ai' : 'rule', p: 'mock' });
+    if (overall > (app.P.best || 0)) app.P.best = overall;
+    save();
     addXP(20 + Math.round(overall * 5)); if (overall >= 5) celebrate(`🏆 Overall ${overall}`, { big: true });
     setS0(NEW);
   };

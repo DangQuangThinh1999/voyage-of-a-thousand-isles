@@ -20,7 +20,7 @@ export function AnswerCoach({ q, cefr = 'A2', part = '1', onTry, use = '', onBan
     if (busy) { stopListening(); return; }
     run.current++; setThink(false); setWait(null); setErr(''); setTalk(null); setSay(null); setBusy(true); micLive.reset();
     try {
-      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 3500, maxMs: 60000 });
+      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 3500, maxMs: 60000, ctx: q });
       setSay({ text: h.text, audio: h.audio }); setBusy(false); micLive.reset(); onTry?.();
       if (!h.text.trim()) return;
       if (isEcho(q, h.text)) { setTalk({ echo: true, reply: '', feedback_vi: 'Bạn đang đọc lại câu hỏi, chưa trả lời. Hãy trả lời bằng câu của bạn, ví dụ bắt đầu bằng “I think…”, “Yes, I do, because…”.', better: '', better_vi: '', errors: [] }); return; }

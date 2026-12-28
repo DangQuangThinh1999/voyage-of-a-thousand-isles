@@ -62,7 +62,7 @@ export function micTest() {
   const MT = app.MT;
   if (MT.busy) { stopListening(); return; }
   MT.busy = true; MT.res = null; micLive.reset(); emit();
-  hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 2500 })
+  hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 2500, target: MIC_SAMPLE })
     .then((h) => { MT.res = { ...scoreSpeech(MIC_SAMPLE, h.alts), heard: h.text, audio: h.audio, n: h.text.split(/\s+/).filter(Boolean).length }; })
     .catch((e) => { MT.res = { err: micErr(e) }; })
     .finally(() => { MT.busy = false; micLive.reset(); emit(); });

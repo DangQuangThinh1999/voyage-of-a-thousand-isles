@@ -257,6 +257,7 @@ export const isAudioBusy = () => busy > 0;
 /** Chữ → lời đọc chuẩn băng IELTS (số điện thoại, đánh vần, giờ, mã…) — xem ieltsSay.ts */
 export { ieltsSay, sayTokens } from './ieltsSay';
 import { ieltsSay, sayTokens } from './ieltsSay';
+import { scoreSpeech } from './text';
 /** Đang phát cả 1 bài dài (nhiều câu) → nút nguồn là nút Dừng/Pause, không khoá */
 let longMode = false;
 export const setLongMode = (b: boolean) => { longMode = b; };
@@ -267,12 +268,15 @@ export function stopSpeaking() { aiSeq++; if (TTS) TTS.cancel(); audioSeq++; if 
 export function onVoicesChanged(fn: () => void) { if (TTS) TTS.onvoiceschanged = fn; }
 
 // ---------- nhận giọng nói ----------
-export interface HeardResult { alts: string[]; text: string; audio: string | null; /** độ chắc của máy nhận giọng (0–1), 0 = trình duyệt không báo */ conf: number }
-export interface HearOptions { onText?: (t: string) => void; onLevel?: (v: number) => void; maxMs?: number; silenceMs?: number; startMs?: number; lang?: string }
+export interface HeardResult { alts: string[]; text: string; audio: string | null; /** độ chắc của máy nhận giọng (0–1), 0 = trình duyệt không báo */ conf: number;
+  /** thời gian từ lúc bắt đầu nghe tới lúc dừng (ms) — không tính lúc máy chủ chép lại */ ms?: number }
+export interface HearOptions { onText?: (t: string) => void; onLevel?: (v: number) => void; maxMs?: number; silenceMs?: number; startMs?: number; lang?: string;
+  /** câu hỏi / đề đang trả lời → máy chủ chép lại bản ghi theo đúng ngữ cảnh câu hỏi (trả lời tự do) */ ctx?: string;
+  /** câu mẫu cần đọc theo → máy trình duyệt nghe chưa khớp thì máy chủ nghe lại lần 2 (không gợi ý chữ, vẫn bắt lỗi phát âm thật) */ target?: string }
 
 let REC: { stop: () => void } | null = null;
 /** Dừng lượt nghe đang chạy (nếu có) */
-export function stopListening() { if (REC) REC.stop(); }
+export function stopListening() { if (REC) REC.stop(); if (CLIP) CLIP.stop(); }
 
 // Nghe liên tục cho tới khi bạn ngừng nói (im lặng ~2 giây) hoặc bấm dừng.
 // Đồng thời ghi âm để bạn nghe lại giọng mình, và đo âm lượng micro.
@@ -280,7 +284,43 @@ export function stopListening() { if (REC) REC.stop(); }
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(UA);
 /** Máy chấm giọng KHÔNG tự thu âm được (điện thoại, hoặc trình duyệt không nhận giọng) → cần nút ⏺ Ghi âm riêng để nghe lại */
 export const NEED_CLIP = MOBILE || !SR;
-export function hear({ onText, onLevel, maxMs = 30000, silenceMs = 2000, startMs = 7000, lang = 'en-US' }: HearOptions = {}): Promise<HeardResult> {
+/** Máy chủ (Deepgram) chép lại bản ghi. null = lỗi mạng / máy chủ */
+async function serverText(audio: string, o: HearOptions): Promise<string | null> {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000);
+  try {
+    const { aiFetch, audioPayload } = await import('./ai');
+    const p = await audioPayload(audio); if (!p.audio) return null;
+    const r = await aiFetch('/api/voice', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'stt', ...p, ctx: o.ctx || '', target: o.target || '' }) });
+    if (!r.ok) return null;
+    const d = await r.json() as { text?: string };
+    return typeof d.text === 'string' ? d.text : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+/** Nghe người học nói. Có ctx/target → máy chủ chép lại bản ghi lần nữa cho chính xác (hiểu ngữ cảnh câu hỏi).
+ *  Điện thoại + trả lời tự do: GHI ÂM liền 1 mạch rồi máy chủ chép lại (máy nghe của điện thoại nghe từng đoạn hay rơi chữ ở chỗ nối). */
+export async function hear(o: HearOptions = {}): Promise<HeardResult> {
+  const smart = o.ctx !== undefined || o.target !== undefined, t0 = Date.now();
+  if (!smart) return hear0(o);
+  if (MOBILE && o.target === undefined && CAN_RECORD) {
+    o.onText?.('🔴 Đang ghi âm… nói xong thì im lặng hoặc bấm ⏹ Dừng');
+    const audio = await recordClip({ maxMs: o.maxMs ?? 30000, onLevel: o.onLevel, silenceMs: o.silenceMs ?? 2000, startMs: o.startMs ?? 7000 });
+    const ms = Date.now() - t0;
+    o.onText?.('⏳ Đang chép lại lời bạn…');
+    const t = await serverText(audio, o);
+    if (t === null) throw 'network';
+    if (!t) throw 'no-speech';
+    return { alts: [t], text: t, audio, conf: 0, ms };
+  }
+  const h = await hear0({ ...o, keep: true }), ms = Date.now() - t0;
+  if (!h.audio) { if (!h.text) throw 'no-speech'; return { ...h, ms }; }
+  if (o.target !== undefined && h.text && scoreSpeech(o.target, h.alts).score >= 0.8) return { ...h, ms }; // đọc theo đã khớp → khỏi hỏi máy chủ
+  o.onText?.((h.text ? h.text + ' ' : '') + '⏳');
+  const t = await serverText(h.audio, o);
+  if (!t) { if (!h.text) throw 'no-speech'; return { ...h, ms }; }
+  if (o.target !== undefined) return { ...h, alts: [...h.alts, t], text: h.text || t, ms }; // chấm theo bản khớp câu mẫu nhất
+  return { ...h, alts: [t, ...h.alts], text: t, ms };
+}
+function hear0({ onText, onLevel, maxMs = 30000, silenceMs = 2000, startMs = 7000, lang = 'en-US', keep = false }: HearOptions & { keep?: boolean } = {}): Promise<HeardResult> {
   // eslint-disable-next-line no-async-promise-executor
   return new Promise(async (res, rej) => {
     stopSpeaking(); stopClip();
@@ -325,6 +365,7 @@ export function hear({ onText, onLevel, maxMs = 30000, silenceMs = 2000, startMs
         if (stream) stream.getTracks().forEach((t) => t.stop());
         const audio = chunks.length ? URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || 'audio/webm' })) : null;
         const main = (text() + ' ' + interim).replace(/\s+/g, ' ').trim();
+        if (!main && keep && audio) { res({ alts: [], text: '', audio, conf: 0 }); return; } // trình duyệt nghe không ra → máy chủ nghe bản ghi
         if (!main) { rej(err === 'not-allowed' || err === 'service-not-allowed' ? 'not-allowed' : err && err !== 'no-speech' && err !== 'aborted' ? err : 'no-speech'); return; }
         const segs = finals.filter(Boolean);
         const alts = !doneSegs.length && segs.length === 1 ? segs[0] : [main];
@@ -393,27 +434,35 @@ let CLIP: { stop: () => void } | null = null;
 /** Dừng bản ghi đang chạy (nếu có) */
 export function stopClip() { if (CLIP) CLIP.stop(); }
 /** Ghi âm tới khi gọi stopClip() hoặc hết maxMs. Trả về URL của bản ghi. */
-export function recordClip({ maxMs = 8000, onLevel }: { maxMs?: number; onLevel?: (v: number) => void } = {}): Promise<string> {
+/** silenceMs: đã nói rồi im lặng chừng này thì tự dừng; startMs: chưa nói gì chừng này thì dừng (báo 'no-speech') */
+export function recordClip({ maxMs = 8000, onLevel, silenceMs, startMs }: { maxMs?: number; onLevel?: (v: number) => void; silenceMs?: number; startMs?: number } = {}): Promise<string> {
   return new Promise(async (res, rej) => { // eslint-disable-line no-async-promise-executor
     stopSpeaking(); stopClip(); stopListening();
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) { rej((e as DOMException)?.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture'); return; }
-    const chunks: Blob[] = [], media = new MediaRecorder(stream);
-    let actx: AudioContext | null = null, raf = 0;
+    let media: MediaRecorder;
+    try { media = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }); } catch { media = new MediaRecorder(stream); } // nhẹ: 2 phút ≈ 0,5 MB
+    const chunks: Blob[] = [], t0 = Date.now();
+    let actx: AudioContext | null = null, raf = 0, voiced = false, quiet = false, lastV = t0;
     const AC = window.AudioContext || W.webkitAudioContext;
-    if (onLevel && AC) {
+    const watch = (v: number) => { // tự dừng theo âm lượng (như máy nghe): có tiếng nói → đếm im lặng
+      if (!silenceMs) return; const now = Date.now();
+      if (v > 0.12) { voiced = true; lastV = now; }
+      else if (voiced ? now - lastV > silenceMs : now - t0 > (startMs || 7000)) { quiet = !voiced; stop(); }
+    };
+    if ((onLevel || silenceMs) && AC) {
       actx = new AC();
       const an = actx.createAnalyser(); an.fftSize = 512; actx.createMediaStreamSource(stream).connect(an);
       const buf = new Uint8Array(an.fftSize);
-      const loop = () => { an.getByteTimeDomainData(buf); let s = 0; for (const v of buf) s += (v - 128) ** 2; onLevel(Math.min(1, Math.sqrt(s / buf.length) / 40)); raf = requestAnimationFrame(loop); };
+      const loop = () => { an.getByteTimeDomainData(buf); let s = 0; for (const v of buf) s += (v - 128) ** 2; const lv = Math.min(1, Math.sqrt(s / buf.length) / 40); onLevel?.(lv); watch(lv); raf = requestAnimationFrame(loop); };
       loop();
     }
     media.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     media.onstop = () => {
       cancelAnimationFrame(raf); if (actx) actx.close().catch(() => {});
       stream.getTracks().forEach((t) => t.stop()); CLIP = null;
-      if (!chunks.length) { rej('no-speech'); return; }
+      if (!chunks.length || quiet) { rej('no-speech'); return; }
       res(URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || 'audio/webm' })));
     };
     const hard = setTimeout(() => stop(), maxMs);

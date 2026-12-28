@@ -68,8 +68,8 @@ export function TopicTalk() {
     reset(); setBusy(true); micLive.reset();
     const t0 = Date.now();
     try {
-      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 10000, maxMs: 120000 }) // IELTS Part 2: giám khảo dừng ở đúng 2 phút, ngập ngừng vài giây KHÔNG bị cắt (bấm ⏹ khi nói xong);
-      setText(h.text); setAudio(h.audio); setConf(h.conf); setSec((Date.now() - t0) / 1000 - 3);
+      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs: 10000, maxMs: 120000, ctx: task.en + ' ' + (task.points || []).join(' ') }) // IELTS Part 2: giám khảo dừng ở đúng 2 phút, ngập ngừng vài giây KHÔNG bị cắt (bấm ⏹ khi nói xong);
+      setText(h.text); setAudio(h.audio); setConf(h.conf); setSec((h.ms ?? Date.now() - t0) / 1000 - 3);
     } catch (e) { setErr(micErr(e)); }
     setBusy(false); micLive.reset();
   }

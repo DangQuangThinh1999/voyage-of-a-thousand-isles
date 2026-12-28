@@ -115,7 +115,7 @@ async function POST_(req: Request): Promise<Response> {
 BÀI VIẾT CỦA NGƯỜI HỌC:
 """${s(w.text, 4000) || '(bỏ trống)'}"""
 
-BÀI NÓI (chữ máy nhận giọng):
+BÀI NÓI (chữ máy nhận giọng — QUY TẮC CHỮ MÁY NGHE (rất quan trọng): chữ của người học là do MÁY NGHE chép lại nên có thể nghe nhầm từ đồng âm/gần âm (vd 'hometown' → 'home town', 'hobby' → 'happy', 'job' → 'jog'). Trước khi chấm, hiểu câu trả lời theo nghĩa HỢP NGỮ CẢNH câu hỏi nhất: nếu có từ gần âm làm câu hợp với câu hỏi thì coi người học đã nói từ đó. KHÔNG kết luận lạc đề / không hiểu câu hỏi / sai ngữ pháp chỉ vì 1–2 từ có thể do máy nghe nhầm; chỉ ghi lỗi khi chắc chắn là người học nói sai.):
 ${sp.map((x: { q?: string; a?: string }, i: number) => `${i + 1}. Câu hỏi: ${s(x.q, 400)}\n   Trả lời: """${s(x.a, 2500) || '(bỏ trống)'}"""`).join('\n')}
 
 Trong speaking.answers trả đúng ${sp.length} mục theo thứ tự câu hỏi.`;

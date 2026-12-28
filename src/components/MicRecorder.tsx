@@ -77,8 +77,8 @@ export function SpeakCheck({ text, label = '🎤 Đọc cho máy chấm', silenc
     setBusy(true); setR(null); micLive.reset();
     const t0 = Date.now();
     try {
-      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs, maxMs });
-      setSec(Math.max(0, Math.round((Date.now() - t0 - silenceMs) / 1000)));
+      const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, silenceMs, maxMs, target: text });
+      setSec(Math.max(0, Math.round(((h.ms ?? Date.now() - t0) - silenceMs) / 1000)));
       const s = scoreSpeech(text, h.alts); setR({ ...s, audio: h.audio }); onScore?.(s.score);
       tallySkill(app.P, 'speak', s.score >= 0.8); if (s.score >= 0.8) addXP(1); else save();
     } catch (e) { setR({ err: micErr(e) }); }

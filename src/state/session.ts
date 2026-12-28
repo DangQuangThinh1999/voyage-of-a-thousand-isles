@@ -242,7 +242,7 @@ export function mic(target: string) {
 async function doMic(target: string) {
   const S = cur(), ss = S.state; ss.listening = true; ss.result = null; micLive.reset(); emit();
   try {
-    const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel });
+    const h = await hear({ onText: micLive.setText, onLevel: micLive.setLevel, target });
     if (S.state !== ss || ss.answered) return;
     ss.result = { ...scoreSpeech(target, h.alts), heard: h.text };
     ss.audio = h.audio;

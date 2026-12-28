@@ -24,8 +24,9 @@ function wav(pcm: Uint8Array, rate = 24000): Uint8Array {
 async function POST_(req: Request): Promise<Response> {
   // giọng đọc không trừ lượt AI của người học (cost 0), chỉ giới hạn chống lạm dụng theo IP
   const bad = await guard(req, 300, 0); if (bad) return bad;
-  let b: { lines?: { g?: string; text?: string }[]; accent?: string; engine?: string };
+  let b: { lines?: { g?: string; text?: string }[]; accent?: string; engine?: string; kind?: string; audio?: string; mime?: string; ctx?: string; target?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+  if (b.kind === 'stt') return stt(b);
   const lines = (b.lines || []).map((l) => ({ g: l.g === 'm' ? 'm' : 'f', text: String(l.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500) })).filter((l) => l.text).slice(0, 24) as { g: 'f' | 'm'; text: string }[];
   if (!lines.length || lines.reduce((a, l) => a + l.text.length, 0) > 3000) return json({ error: 'bad_text', msg: 'Đoạn quá dài — trình duyệt tự chia nhỏ (≤22 câu, ≤2400 ký tự)' }, 400);
   const accent = (ACCENT.find(([re]) => re.test(b.accent || '')) || [null, 'British (Southern British English)'])[1];
@@ -97,6 +98,29 @@ async function check(buf: ArrayBuffer, type: string, toks: string[]): Promise<{ 
     for (let t = 0; t < toks.length; t++) if (S[t] < 0) { let p = t - 1; while (p >= 0 && E[p] < 0) p--; let q2 = t + 1; while (q2 < toks.length && S[q2] < 0) q2++; S[t] = p >= 0 ? E[p] : 0; E[t] = q2 < toks.length ? S[q2] : (p >= 0 ? E[p] : 0); }
     return { heard: m, err: D[n][m], times: S.map((s, t) => `${Math.round(s * 100)},${Math.round(E[t] * 100)}`).join(';') };
   } catch { return null; }
+}
+const VN = ['Vietnam', 'Vietnamese', 'Hanoi', 'Hue', 'Da Nang', 'Ho Chi Minh City', 'Saigon', 'Hai Phong', 'Can Tho', 'Nha Trang', 'Hoi An', 'Da Lat', 'Ha Long', 'Phu Quoc', 'Vung Tau', 'Tet', 'pho', 'banh mi', 'ao dai', 'Lan', 'Linh', 'Mai', 'Nam', 'Minh', 'Huong', 'Trang', 'Thinh'];
+const STOP = new Set('about above after again also because been before being below between both could does doing down during each from further have having here into itself just more most much myself other over really same should some such than that their them then there these they this those through under until very what when where which while with would your yours describe explain tell talk think thing things like people'.split(' '));
+/** kind 'stt': máy chủ (Deepgram nova-3) chép lại GIỌNG NGƯỜI HỌC — chính xác hơn máy nghe của trình duyệt.
+ *  ctx (câu hỏi đề) → gợi ý các từ nội dung của câu hỏi để máy nghe hiểu ĐÚNG NGỮ CẢNH (hometown, hobby, tên riêng…).
+ *  target (câu mẫu cần đọc theo) → KHÔNG gợi ý (chỉ tên riêng) để vẫn bắt được lỗi phát âm thật. */
+async function stt(b: { audio?: string; mime?: string; ctx?: string; target?: string }): Promise<Response> {
+  if (!env.DEEPGRAM_API_KEY) return json({ error: 'no_stt' }, 503);
+  const raw = String(b.audio || ''); if (!raw || raw.length > 2_600_000) return json({ error: 'bad_audio' }, 400);
+  const buf = Buffer.from(raw, 'base64'), mime = /^audio\/[\w.+-]+$/.test(String(b.mime)) ? String(b.mime) : 'audio/webm';
+  const q = new URLSearchParams({ model: 'nova-3', language: 'en', smart_format: 'true', punctuate: 'true', numerals: 'false', filler_words: 'false' });
+  const ctx = String(b.ctx || '').slice(0, 400), target = String(b.target || '').slice(0, 400);
+  const toks = (target || ctx).match(/[A-Za-z][A-Za-z'-]*/g) || [];
+  const names = target ? toks.filter((t, i) => i > 0 && /^[A-Z]/.test(t) && !/^I$/.test(t)) : toks.filter((t) => t.length >= 4 && !STOP.has(t.toLowerCase()));
+  [...new Set(names.map((t) => t.toLowerCase()))].slice(0, 20).forEach((t) => q.append('keyterm', t));
+  // người học Việt hay nói tên quê / món ăn / tên người Việt → máy nghe dễ chép thành chữ Anh (Hue → Hugh, Lan → Lynn)
+  if (!target) VN.forEach((t) => q.append('keyterm', t));
+  try {
+    const r = await fetch('https://api.deepgram.com/v1/listen?' + q, { method: 'POST', headers: { Authorization: 'Token ' + env.DEEPGRAM_API_KEY, 'Content-Type': mime }, body: buf });
+    if (!r.ok) return json({ error: 'stt_fail', status: r.status }, 502);
+    const d = await r.json(), a = d?.results?.channels?.[0]?.alternatives?.[0];
+    return json({ text: String(a?.transcript || '').trim(), conf: Number(a?.confidence) || 0 });
+  } catch { return json({ error: 'stt_fail' }, 502); }
 }
 const ENGINES = ['gemini', 'elevenlabs', 'deepgram', 'cartesia'] as const;
 const rest: Record<string, number> = {};

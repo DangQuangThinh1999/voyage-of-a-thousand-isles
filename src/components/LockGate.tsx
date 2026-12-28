@@ -18,7 +18,8 @@ export function LockGate({ onOpen }: { onOpen: () => void }) {
     <div className="lock-gate">
       <div className="card lock-card">
         <img src="/logo-256.webp" alt="" width={96} height={96} className="lock-logo" />
-        <h2 className="m-0">Hải Trình 9.0</h2>
+        <h1 className="m-0" style={{ fontSize: '1.6rem' }}>Hải Trình 9.0</h1>
+        <p className="m-0">Học IELTS từ mất gốc: lộ trình 1-1 mỗi ngày, AI chấm Nói và Viết theo chuẩn IELTS. <a href="/gioi-thieu">Xem giới thiệu</a></p>
         <p>🔒 Bài học chỉ dành cho học viên đã đăng nhập.</p>
         <p className="small muted">Đăng nhập Google để mở toàn bộ lộ trình, từ vựng, ngữ pháp và lưu tiến độ trên mọi thiết bị.</p>
         <button className="btn big" disabled={busy} onClick={login}>{busy ? '⏳ Đang mở khoá…' : '🔑 Đăng nhập bằng Google'}</button>

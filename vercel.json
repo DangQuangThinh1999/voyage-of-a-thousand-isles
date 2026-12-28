@@ -6,6 +6,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/gioi-thieu",
+      "destination": "/gioi-thieu.html"
+    },
+    {
       "source": "/((?!api/|assets/|tratu/).*)",
       "destination": "/index.html"
     }

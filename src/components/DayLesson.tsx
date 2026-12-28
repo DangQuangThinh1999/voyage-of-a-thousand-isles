@@ -55,7 +55,7 @@ function Teacher({ children }: { children: ReactNode }) { return <p className="d
 
 // 🧠 ÔN TRƯỚC KHI QUÊN: đầu buổi, từ đã học đến hạn ôn (lịch 1, 2, 4, 7, 14, 30, 60 ngày) → ôn ở trang Ôn tập rồi quay lại
 function DueReview({ P }: { P: Progress }) {
-  const due = dueWords(P).length, [hide, setHide] = useState(false);
+  const due = dueWords(P).length, [hide, setHide] = useState(() => sessionStorage.getItem(REV_BACK + '.done') === dayKey()); // vừa ôn xong 1 lượt hôm nay → không nhắc lại
   if (!due || hide) return null;
   const go = () => { sessionStorage.setItem(REV_BACK, location.pathname + location.search); tab('review'); void startReview(false); };
   return (

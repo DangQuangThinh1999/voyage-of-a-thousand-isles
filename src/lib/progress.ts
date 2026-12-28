@@ -21,7 +21,7 @@ export const PLAN_KEYS = ['listen', 'speak', 'read', 'write', 'review'];
 /** nw = số từ mới (kho từ) đã học trong ngày */
 export interface Day { xp: number; sec: Record<string, number>; nw?: number }
 /** f = file kho từ chứa từ này (không có = từ trong bài học) */
-export interface SrsCard { b: number; due: string; f?: string; k?: 1 }
+export interface SrsCard { b: number; due: string; f?: string; k?: 1; /** số lần quên */ l?: number; /** 💡 mẹo nhớ AI đã soạn */ h?: string }
 export interface JournalEntry { id: number; d: string; u: string; t: string }
 export interface TestResult { best: number; passed: boolean; date?: string }
 /** wpd = số từ mới mỗi ngày */

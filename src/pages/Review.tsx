@@ -1,13 +1,12 @@
-import { AudioButton, SayBoth } from '../components/AudioButton';
 import { Card } from '../components/Card';
-import { GrammarNotes } from '../components/GrammarNotes';
-import { Ipa, Senses } from '../components/Ipa';
 import { ProgressBar } from '../components/ProgressBar';
-import { dueWords, REV_BACK } from '../lib/srs';
-import { flipCard, rate, reviewWord, startReview } from '../state/actions';
+import { DAILY_MAX, dueTomorrow, dueWords, REV_BACK } from '../lib/srs';
+import { rate, startReview } from '../state/actions';
+import { ReviewQ } from '../components/ReviewQ';
 import { PracticeBar } from '../components/PracticeBar';
 import { FocusReview } from '../components/FocusReview';
 import { tab, useApp } from '../state/store';
+import { dayKey } from '../lib/util';
 
 /** Hình minh hoạ đường cong lãng quên: mỗi lần ôn trí nhớ lại lên cao, và tụt chậm hơn */
 function ForgetCurve() {
@@ -30,7 +29,7 @@ export function Review() {
   const learned = Object.keys(P.srs).length;
   // vào từ Lộ trình 1-1 (🧠 Ôn trước khi quên) → ôn xong có nút quay lại đúng buổi học
   const back = sessionStorage.getItem(REV_BACK);
-  const goBack = () => { sessionStorage.removeItem(REV_BACK); history.pushState(null, '', back!); dispatchEvent(new PopStateEvent('popstate')); };
+  const goBack = () => { sessionStorage.removeItem(REV_BACK); sessionStorage.setItem(REV_BACK + '.done', dayKey()); history.pushState(null, '', back!); dispatchEvent(new PopStateEvent('popstate')); };
   if (!R || R.i >= R.q.length) {
     const due = dueWords(P).length, done = R && R.q.length;
     return (
@@ -39,10 +38,13 @@ export function Review() {
         <FocusReview P={P} />
         <h2>🔁 Ôn từ vựng</h2>
         <Card className="center">
-          {done ? <><div className="huge">✅</div><p>Đã ôn xong {R!.q.length} thẻ. +{R!.n} ⭐</p>
+          {done ? <><div className="huge">✅</div><p>Đã ôn xong {R!.q.length} thẻ, nhớ đúng ngay <b>{R!.n}</b> lần. +{R!.n} ⭐</p>
+            <p className="small muted">📅 Ngày mai cần ôn: <b>{dueTomorrow(P)}</b> từ. Ôn đều mỗi ngày 5 phút là đủ.</p>
 </> : null}
           <p>Bạn đã học <b>{learned}</b> từ. Cần ôn hôm nay: <b>{due}</b> từ.</p>
-          {due ? <button className="btn big" data-act="review" onClick={() => startReview(false)}>Ôn {due} từ</button>
+          {due ? <><button className="btn big" data-act="review" onClick={() => startReview(false)}>Ôn {Math.min(due, DAILY_MAX)} từ (~{Math.max(1, Math.round(Math.min(due, DAILY_MAX) / 4))} phút)</button>
+            {due > DAILY_MAX && <p className="small muted">Mỗi buổi tối đa {DAILY_MAX} từ cho nhớ chắc (từ hay quên ra trước). Xong có thể ôn tiếp.</p>}
+            <p className="small muted">Thẻ tự khó dần: chọn nghĩa → gõ từ → điền vào câu. Máy tự chấm, sai thì sửa ngay.</p></>
             : learned ? <><p className="muted">Không còn từ nào cần ôn hôm nay 🎉</p><button className="btn ghost" data-act="review" data-extra="1" onClick={() => startReview(true)}>Ôn thêm 10 từ ngẫu nhiên</button></>
               : <p className="muted">Học phần 📚 Từ vựng của bài 1 hoặc 📗 Từ mới trước nhé.</p>}
         </Card>
@@ -51,24 +53,14 @@ export function Review() {
       </>
     );
   }
-  const c = R.q[R.i], w = reviewWord(c.w);
+  const c = R.q[R.i];
   return (
     <>
       <div className="sess-top">
         <button className="icon" data-act="tab" data-tab="review" data-reset="1" onClick={() => tab('review', true)}>✕</button>
         <ProgressBar pct={Math.round((R.i / R.q.length) * 100)} /><span className="muted small">{R.i + 1}/{R.q.length}</span>
       </div>
-      <Card className="center flash">
-        {c.dir === 'en'
-          ? <><div className="en">{w.en}</div><Ipa text={w.en} /><div className="row gap center"><SayBoth text={w.en} /></div><p className="muted">Nghĩa là gì?</p></>
-          : <>{w.em && <div className="huge">{w.em}</div>}<div className="vi">{w.vi}</div><p className="muted">Tiếng Anh là gì? Hãy nói to!</p></>}
-        {R.flip && <><hr />{w.em && <div className="huge">{w.em}</div>}<div className="en">{w.en} <AudioButton text={w.en} /></div><Ipa text={w.en} /><Senses vi={w.vi} />
-          {w.ex && <><p className="ex"><b>{w.ex}</b> <AudioButton text={w.ex} /></p><Ipa text={w.ex} /><p className="muted small">{w.exvi}</p><GrammarNotes en={w.ex} /></>}
-          {P.vs && P.vs[c.w] && <p className="tip">✍️ Câu của bạn: <b>{P.vs[c.w]}</b> <AudioButton text={P.vs[c.w]} /></p>}</>}
-      </Card>
-      <div className="foot">{R.flip
-        ? <><button className="btn ghost big" data-act="rate" data-ok="0" onClick={() => rate(false)}>😕 Quên</button><button className="btn big" data-act="rate" data-ok="1" onClick={() => rate(true)}>🙂 Nhớ</button></>
-        : <button className="btn big" data-act="flip" onClick={flipCard}>Lật thẻ</button>}</div>
+      <ReviewQ key={R.i + c.w} c={c} pool={[...R.q.map((x) => x.w), ...Object.keys(P.srs).slice(-60)]} onNext={rate} />
     </>
   );
 }

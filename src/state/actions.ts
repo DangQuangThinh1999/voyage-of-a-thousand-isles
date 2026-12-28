@@ -2,7 +2,7 @@
 import { Cloud } from '../lib/cloud';
 import { today } from '../lib/progress';
 import { hear, micErr, micLive, speak, stopListening } from '../lib/speech';
-import { cardInfo, newReview, rateCard } from '../lib/srs';
+import { newReview, rateCard } from '../lib/srs';
 import { scoreSpeech } from '../lib/text';
 import { dayKey } from '../lib/util';
 import { addXP, app, askConfirm, emit, go, resetProgress, save, toast } from './store';
@@ -10,7 +10,6 @@ import { addXP, app, askConfirm, emit, go, resetProgress, save, toast } from './
 // ---------- ôn từ vựng ----------
 function reviewSpeak() { const R = app.R, c = R && R.q[R.i]; if (c && c.dir === 'en') speak(c.w); }
 export async function startReview(extra: boolean) { app.R = await newReview(app.P, extra); emit(); reviewSpeak(); }
-export function flipCard() { const R = app.R!; R.flip = true; emit(); const c = R.q[R.i]; if (c.dir === 'vi') speak(c.w); }
 export function rate(ok: boolean) {
   const R = app.R!;
   rateCard(app.P, R, ok);
@@ -18,7 +17,6 @@ export function rate(ok: boolean) {
   save();
   R.i++; R.flip = false; emit(); reviewSpeak();
 }
-export const reviewWord = cardInfo;
 
 // ---------- nhật ký ----------
 export function saveJournal(u: string, text: string): boolean {

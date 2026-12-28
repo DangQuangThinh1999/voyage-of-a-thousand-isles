@@ -24,6 +24,8 @@ let fire: (e: Ev) => void = () => {};
 let seq = 0, run = 0; // run = số câu đúng liên tiếp (sai → về 0)
 let lastPt: { x: number; y: number; t: number } | null = null; // chỗ vừa bấm → pháo giấy bung tại đó
 
+/** Sai nhưng không hiện mèo (màn hình đã báo sai, tránh che ô sửa): chỉ đặt lại chuỗi combo */
+export const resetCombo = () => { run = 0; };
 /** Báo 1 sự kiện học. 'ok' đúng liền 3 / 5 / 10 (rồi mỗi 5) câu tự thành combo; 'bad' đặt lại chuỗi. */
 export function teacherFx(kind: FxKind, text?: string) {
   if (kind === 'ok') { run++; if (run === 3 || run === 5 || run === 10 || (run > 10 && run % 5 === 0)) kind = 'combo'; }

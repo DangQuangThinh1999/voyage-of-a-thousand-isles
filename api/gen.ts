@@ -66,7 +66,7 @@ vocab: 5–8 từ/cụm hay trong bài có phiên âm Anh /.../ và nghĩa.`,
 
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 60); if (bad) return bad;
-  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string; words?: { w?: string; pos?: string; vi?: string }[]; items?: { w?: string; ex?: string }[] };
+  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string; words?: { w?: string; pos?: string; vi?: string }[]; items?: { w?: string; ex?: string }[]; w?: string; vi?: string };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   // Câu kiểu đề IELTS Listening cho "Nghe theo cụm": 20 câu mới, đa dạng Section/chủ đề, có đáp án cần ghi + bẫy
   if (b.kind === 'chunks') {
@@ -114,6 +114,15 @@ Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
     if (!it.length) return json({ error: 'empty' }, 400);
     const rule = `Cho từng mục (từ tiếng Anh + câu ví dụ), trả về đúng thứ tự, cùng số mục: ipa = phiên âm IPA giọng Anh-Anh chuẩn của TỪ (dạng /.../, có dấu trọng âm ˈ, không có r cuối), exvi = dịch câu ví dụ sang tiếng Việt tự nhiên, đủ dấu.\n${it.map((x: { w: string; ex: string }, i: number) => `${i + 1}. ${x.w} — ${x.ex}`).join('\n')}`;
     return gemini(BASE, rule, { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { ipa: { type: 'STRING' }, exvi: { type: 'STRING' } }, required: ['ipa', 'exvi'] } } }, required: ['items'] }, 0.2, true);
+  }
+  // 💡 Mẹo nhớ cho từ hay quên (trang Ôn tập): liên tưởng âm / hình ảnh tiếng Việt + 1 cụm từ thông dụng
+  if (b.kind === 'hook') {
+    const w = String(b.w || '').slice(0, 40).trim(), vi = String(b.vi || '').slice(0, 160);
+    if (!w) return json({ error: 'empty' }, 400);
+    const rule = `Từ tiếng Anh: "${w}" (nghĩa: ${vi}). Viết MẸO NHỚ cho người Việt trình độ A2:
+- hook: 1–2 câu tiếng Việt (tối đa 35 chữ), dùng liên tưởng ÂM THANH giống một từ tiếng Việt hoặc một HÌNH ẢNH vui, dễ hình dung, gắn ĐÚNG nghĩa của từ. Không bịa nghĩa sai, không thô tục, không chính trị.
+- phrase: 1 cụm từ tiếng Anh rất thông dụng chứa từ này (collocation chuẩn Anh-Anh, tối đa 6 từ). phrase_vi: nghĩa tiếng Việt của cụm.`;
+    return gemini(BASE, rule, { type: 'OBJECT', properties: { hook: { type: 'STRING' }, phrase: { type: 'STRING' }, phrase_vi: { type: 'STRING' } }, required: ['hook', 'phrase', 'phrase_vi'] }, 0.7, true);
   }
   // Kiểm tra hiểu bài cho bài người học vừa đọc (Đọc báo → đọc toàn bài): câu hỏi dựa HOÀN TOÀN vào văn bản gửi lên
   if (b.kind === 'quiz') {

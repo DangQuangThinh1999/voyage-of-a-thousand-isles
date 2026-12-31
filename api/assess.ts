@@ -43,12 +43,24 @@ const SCHEMA = {
   required: ['overall', 'bands', 'errors', 'used_vocab', 'missed_vocab', 'upgrade_vocab', 'corrected', 'model', 'strengths_vi', 'next_vi'],
 };
 
+/** ✍️ Lộ trình 1-1 (chế độ HỌC): thêm nghĩa câu ví dụ của từ nâng cấp + bản dịch bài mẫu */
+const SCHEMA_L = JSON.parse(JSON.stringify(SCHEMA));
+SCHEMA_L.properties.upgrade_vocab.items.properties.example_vi = { type: 'STRING' };
+SCHEMA_L.properties.upgrade_vocab.items.required.push('example_vi');
+SCHEMA_L.properties.model_vi = { type: 'STRING' };
+SCHEMA_L.required.push('model_vi');
+const LEARN = (min: number) => `
+CHẾ ĐỘ HỌC (bài viết hằng ngày của người học trình độ A2, mục tiêu học thêm từ và câu hay; vẫn chấm band trung thực như trên):
+- upgrade_vocab: 6–8 mục. replaces = NGUYÊN VĂN từ/cụm ĐƠN GIẢN người học ĐÃ dùng trong bài (vd "very good", "a lot of", "think", "bad"); w = từ/cụm tốt hơn, ĐÚNG nghĩa trong ngữ cảnh đó, thông dụng mức B1–B2 (không quá hàn lâm, không hiếm), ưu tiên collocation tự nhiên Anh-Anh; ipa của w; vi; example = câu của chính người học viết lại có dùng w (đúng ngữ pháp 100%); example_vi = dịch câu đó.
+- model: bài mẫu DÀI KHOẢNG ${Math.min(Math.max(Math.round(min * 1.5) + 20, 100), 330)} từ (dài hơn bài người học để học thêm), giữ ý chính và bố cục của người học rồi PHÁT TRIỂN thêm lý do, ví dụ, chi tiết; câu rõ ràng mức B1 (cao hơn bài khoảng 1 band), dùng TẤT CẢ từ trong upgrade_vocab và đánh dấu mỗi chỗ dùng bằng **từ** (2 dấu sao). Chia đoạn bằng xuống dòng nếu đề cần.
+- model_vi: dịch cả bài mẫu sang tiếng Việt tự nhiên (không có dấu **).`;
+
 /** Chuẩn IELTS: mỗi tiêu chí là band NGUYÊN; overall = trung bình làm tròn tới 0.5 (AI lỡ cho 5.5 ở 1 tiêu chí thì sửa lại) */
 export const whole = (r: Response) => wholeResp(r, (d) => wholeBands(d, 'bands', 'overall'));
 
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 40); if (bad) return bad;
-  let b: { clips?: { audio?: string; mime?: string; label?: string }[]; audio?: string; mime?: string; task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string };
+  let b: { clips?: { audio?: string; mime?: string; label?: string }[]; audio?: string; mime?: string; task?: string; text?: string; cefr?: string; vocab?: string[]; seconds?: number; kind?: string; minWords?: number; data?: string; learn?: boolean };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const text = String(b.text || '').slice(0, 6000);
   // 🗣️ Thi thử Speaking: AI NGHE các bản ghi (Part 2 long turn + Part 3), tự chép lời và chấm đủ 4 tiêu chí như giám khảo
@@ -62,10 +74,12 @@ async function POST_(req: Request): Promise<Response> {
   if (text.trim().split(/\s+/).length < 5) return json({ error: 'too_short' }, 400);
   if (b.kind === 'writing') {
     const min = Number(b.minWords) || 250, wc = text.trim().split(/\s+/).length;
-    const uw = `Writing Task ${min <= 150 ? 1 : 2}, yêu cầu tối thiểu ${min} từ; bài có ${wc} từ.
-Đề: ${String(b.task || '').slice(0, 1200)}${b.data ? `\nDữ liệu biểu đồ (để kiểm tra số liệu): ${String(b.data).slice(0, 2000)}` : ''}
+    const task = String(b.task || ''), daily = b.learn && !/Task\s*[12]/i.test(task);
+    // bài luyện hằng ngày (kể chuyện, giới thiệu…): không phải đề IELTS đầy đủ → không chấm như Task 1 biểu đồ
+    const uw = `${daily ? `Bài viết luyện tập hằng ngày (đoạn văn ngắn theo đề, KHÔNG phải đề IELTS Task 1/Task 2 đầy đủ: tiêu chí 1 gọi là "Task Response", chấm mức đáp ứng đề), yêu cầu khoảng ${min} từ` : `Writing Task ${min <= 150 ? 1 : 2}, yêu cầu tối thiểu ${min} từ`}; bài có ${wc} từ.
+Đề: ${task.slice(0, 1200)}${b.data ? `\nDữ liệu biểu đồ (để kiểm tra số liệu): ${String(b.data).slice(0, 2000)}` : ''}
 Bài viết: "${text}"`;
-    return whole(await gemini(SYSTEM_W, uw, SCHEMA, 0.2, true));
+    return whole(await gemini(SYSTEM_W + (b.learn ? LEARN(min) : ''), uw, b.learn ? SCHEMA_L : SCHEMA, 0.2, true));
   }
   const user = `Trình độ mục tiêu: ${String(b.cefr || 'A2').slice(0, 4)}.
 Đề: ${String(b.task || '').slice(0, 600)}

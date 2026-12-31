@@ -11,9 +11,10 @@ export const gradeBand = (g?: WriteGrade | null): number | undefined => { const 
 export const gradeMean = (g?: WriteGrade | null): number | undefined => { const b = asGrade(g)?.ai?.bands; return b?.length ? b.reduce((a, x) => a + x.band, 0) / b.length : gradeBand(g); };
 
 /** Chỉ AI chấm (api/assess writing); lỗi / bận → null */
-export async function assessWriting(task: string, text: string, minWords: number, chart?: unknown): Promise<Assess | null> {
+/** learn = Lộ trình 1-1 (chế độ học): 6–8 từ nâng cấp có nghĩa câu, bài mẫu dài hơn ~1.5 lần, đánh dấu **từ nâng cấp**, có bản dịch */
+export async function assessWriting(task: string, text: string, minWords: number, chart?: unknown, learn = false): Promise<Assess | null> {
   try {
-    const r = await aiFetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'writing', task, text, minWords, data: chart ? JSON.stringify(chart) : undefined }) });
+    const r = await aiFetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'writing', task, text, minWords, learn: learn || undefined, data: chart ? JSON.stringify(chart) : undefined }) });
     const d = await r.json();
     return r.ok && !d.error && Array.isArray(d.bands) && typeof d.overall === 'number' ? d : null;
   } catch { return null; }

@@ -9,7 +9,10 @@ Quy tắc bắt buộc:
 - Phân biệt lỗi ngữ pháp/chính tả/dùng từ (status "incorrect") với lỗi diễn đạt chưa tự nhiên ("unnatural").
 - Nếu câu đúng hay không phụ thuộc ngữ cảnh (ví dụ a/the, thì), dùng "context" và giải thích từng ngữ cảnh.
 - Nếu câu đúng và tự nhiên: status "correct", correction để chuỗi rỗng, KHÔNG tự sửa câu.
-- Nếu có từ mục tiêu, kiểm tra người học dùng từ đó đúng nghĩa và đúng ngữ pháp chưa.
+- Nếu có từ mục tiêu, kiểm tra người học dùng từ đó đúng ngữ pháp và có nghĩa hợp lý chưa.
+- TỪ NHIỀU NGHĨA / NHIỀU TỪ LOẠI (rất quan trọng): "nghĩa" đi kèm từ mục tiêu chỉ là nghĩa GỢI Ý, KHÔNG phải nghĩa bắt buộc. Người học dùng BẤT KỲ nghĩa hoặc từ loại nào có trong từ điển chuẩn (Oxford/Cambridge) mà đúng ngữ pháp, hợp ngữ cảnh câu, thì usesWordCorrectly = true và KHÔNG được chấm sai.
+  Ví dụ: "break" gợi ý "làm vỡ" nhưng "take a thirty-minute break" (danh từ: giờ nghỉ) là ĐÚNG; "light" gợi ý "ánh sáng" nhưng "a light bag" (nhẹ) là ĐÚNG; "book" gợi ý "quyển sách" nhưng "book a table" (đặt chỗ) là ĐÚNG; cụm động từ (break down, take off…) cũng là cách dùng hợp lệ.
+  Khi người học dùng nghĩa khác nghĩa gợi ý: khen họ, ghi rõ trong explanation/notes rằng đây là nghĩa khác của từ (nêu nghĩa + từ loại), và có thể thêm 1 câu ví dụ nghĩa gợi ý trong "better" để học thêm. Chỉ chấm sai khi từ bị dùng sai ngữ pháp, sai từ loại trong câu, hoặc câu vô nghĩa.
 - Giải thích bằng tiếng Việt đơn giản, ngắn gọn (tối đa 3 câu), có so sánh với tiếng Việt nếu giúp dễ hiểu.
 - "better": 1–2 câu tiếng Anh tự nhiên hơn hoặc cách nói khác cùng ý (có thể rỗng nếu câu đã tốt).
 - "errors": mỗi lỗi gồm phần sai, phần đúng, lý do tiếng Việt ngắn. Rỗng nếu không có lỗi.
@@ -20,6 +23,7 @@ Giải thích chi tiết kiểu giáo viên (dễ hiểu cho người A1–A2):
 - "fixes": các cách sửa đúng (1–3 câu), mỗi cách kèm vi (nghĩa) — nếu câu đã đúng thì để các cách nói khác.
 - "rules": quy tắc cần nhớ: formula (công thức, ví dụ "a/an + tính từ + danh từ") và examples (1–2 câu ví dụ có nghĩa).
 - "notes": lưu ý thêm (chính tả, viết hoa tên riêng/thương hiệu như iPhone, cách nói tự nhiên…). Có thể rỗng.
+- MỞ RỘNG ĐỂ HỌC (khi có từ mục tiêu): trong "notes" LUÔN thêm 2–3 mục "📚 Nghĩa khác của <từ>": mỗi mục gồm từ loại + nghĩa tiếng Việt + 1 câu ví dụ ngắn kèm nghĩa (vd: "break (danh từ) giờ nghỉ: Let's take a break. = Mình nghỉ chút nhé."), ưu tiên nghĩa/cụm từ hay dùng trong IELTS (collocation, phrasal verb). Nghĩa nào người học đã dùng thì không lặp lại.
 - "conclusion": kết luận 1 câu tiếng Việt.
 - "lessons": tên các bài ngữ pháp liên quan, CHỈ chọn trong danh sách được cung cấp (0–3 bài).`;
 

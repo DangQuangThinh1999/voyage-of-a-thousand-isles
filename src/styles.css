@@ -1846,3 +1846,7 @@ textarea, input[type="text"] { border-radius: 12px; }
 .chip3.rel-syn { background: var(--good-soft); color: var(--good); }
 .chip3.rel-ant { background: var(--bad-soft); color: var(--bad); }
 .chip3.rel-syn, .chip3.rel-ant { white-space: nowrap; }
+/* ✍️ Bước Viết: gợi ý từ + học luôn từ nâng cấp */
+.wr-tips { display: grid; gap: 6px; background: var(--pri-soft); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.wr-tips .chip3.on { border: 1px solid var(--good); background: var(--good-soft); }
+.up-w { color: var(--pri); background: var(--pri-soft); border-radius: 4px; padding: 0 3px; }

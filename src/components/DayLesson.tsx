@@ -29,7 +29,7 @@ import { Card } from './Card';
 import { ClozeQuiz } from './ClozeQuiz';
 import { hasMiss, ReviewMistakes } from './ReviewMistakes';
 import { AnswerCoach } from './AnswerCoach';
-import { ActiveVocab } from './ActiveVocab';
+import { ActiveVocab, usedWord } from './ActiveVocab';
 import { AssessView, type Assess } from './TopicTalk';
 import { assessWriting } from '../lib/writeGrade';
 import { untilOk } from '../lib/retry';
@@ -362,18 +362,22 @@ function WriteStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (w: { 
   const task = day.rw.kind === 'write' ? day.rw.task : `Viết 5 câu về chính bạn, dùng: ${day.gram.join(', ')}`;
   const need = day.rw.kind === 'write' ? +(task.match(/(\d+) từ/)?.[1] || 60) : 30;
   const [txt, setTxt] = useState(''), [ai, setAi] = useState<Assess | null>(null), [busy, setBusy] = useState(false), [wait, setWait] = useState<[number, number] | null>(null);
+  const [stale, setStale] = useState(false); // đã sửa bài sau khi chấm (giữ kết quả cũ để học, chấm lại khi muốn)
   const run = useRef(0);
   useEffect(() => () => { run.current++; }, []);
   const n = txt.trim() ? txt.trim().split(/\s+/).length : 0;
-  // CHỈ thầy AI chấm (api/assess): bận / lỗi mạng → tự chấm lại (5s, 10s… tối đa 30s) tới khi được
+  // 💡 từ hôm nay nên dùng (✅ khi đã có trong bài); 🚀 từ nâng cấp thầy gợi ý (✅ khi đã viết lại có dùng)
+  const today = (R.words || []).slice(0, 10), usedT = today.filter((w) => usedWord(txt, w.w)).length;
+  const ups = ai?.upgrade_vocab || [], usedU = ups.filter((v) => usedWord(txt, v.w)).length;
+  // CHỈ thầy AI chấm (api/assess, chế độ học): bận / lỗi mạng → tự chấm lại (5s, 10s… tối đa 30s) tới khi được
   const grade = async () => {
-    const id = ++run.current; setBusy(true); setAi(null); setWait(null);
-    const r = await untilOk(() => assessWriting(task, txt, need), (k, sec) => setWait([k, sec]), () => run.current === id);
+    const id = ++run.current; setBusy(true); setWait(null);
+    const r = await untilOk(() => assessWriting(task, txt, need, undefined, true), (k, sec) => setWait([k, sec]), () => run.current === id);
     if (run.current !== id) return;
-    setAi(r); setBusy(false); setWait(null);
-    if (r) { (R.miss ||= {}).wr = r.errors.slice(0, 5).map((e) => ({ o: e.original, c: e.corrected, why: e.explain_vi })); save(); }
+    if (r) { setAi(r); setStale(false); (R.miss ||= {}).wr = r.errors.slice(0, 5).map((e) => ({ o: e.original, c: e.corrected, why: e.explain_vi })); save(); }
+    setBusy(false); setWait(null);
   };
-  const edit = (v: string) => { setTxt(v); if (busy) { run.current++; setBusy(false); setWait(null); } setAi(null); };
+  const edit = (v: string) => { setTxt(v); if (busy) { run.current++; setBusy(false); setWait(null); } if (ai) setStale(true); };
   return (
     <>
       {day.rw.kind === 'read' && (
@@ -381,10 +385,19 @@ function WriteStep({ day, R, onDone }: { day: PlanDay; R: DayRes; onDone: (w: { 
           <div className="row gap"><a className="btn sm" href="/ky-nang/doc-hieu" target="_blank" rel="noopener">📖 Mở bài đọc IELTS (tab mới)</a><span className="muted small">Đọc xong quay lại đây viết tiếp.</span></div></div>
       )}
       <Teacher>Đề: <b>{task}</b>. Viết câu ngắn, đúng ngữ pháp là được; không cần từ khó. Khoảng {need} từ.</Teacher>
+      {today.length > 0 && !ai && (
+        <div className="wr-tips"><b className="small">💡 Từ hôm nay nên dùng: cố dùng ít nhất 3 từ ({usedT}/3)</b>
+          <div className="sp-words">{today.map((w) => <span key={w.w} className={'chip3' + (usedWord(txt, w.w) ? ' on' : '')} title={w.vi}>{usedWord(txt, w.w) ? '✅ ' : ''}{w.w} <small className="muted">{w.vi.split(/[;,]/)[0]}</small></span>)}</div></div>
+      )}
       <textarea className="dl-input" rows={7} value={txt} onChange={(e) => edit(e.target.value)} placeholder="Viết ở đây…" />
-      <div className="row between small"><span className={n >= need ? 'okc' : 'muted'}>{n}/{need} từ</span>{ai && <b className={ai.errors.length ? 'badc' : 'okc'}>{ai.errors.length ? `${ai.errors.length} lỗi cần sửa` : '✅ Không thấy lỗi'}</b>}</div>
-      {busy && <LoadBar key={wait ? 'w' + wait[0] : 'g'} label={wait ? `🧑‍🏫 Thầy đang bận, tự chấm lại sau ${wait[1]}s (lần ${wait[0] + 1})…` : '🧑‍🏫 Thầy đang chấm, sửa lỗi và viết bài mẫu cho bạn…'} est={wait ? wait[1] : 15} />}
-      {ai && <><p className="small muted">🧑‍🏫 Xem từng lỗi, rồi đọc <b>✅ Bài đã sửa</b> và <b>⭐ Bài mẫu nâng cấp</b> (bấm 🔊 nghe). Sửa trong ô rồi chấm lại, chép bài mẫu vào vở để rút kinh nghiệm.</p><AssessView r={ai} writing /></>}
+      <div className="row between small"><span className={n >= need ? 'okc' : 'muted'}>{n}/{need} từ</span>{ai && <b className={ai.errors.length ? 'badc' : 'okc'}>{stale ? '✏️ Đã sửa, bấm chấm lại để xem điểm mới' : ai.errors.length ? `${ai.errors.length} lỗi cần sửa` : '✅ Không thấy lỗi'}</b>}</div>
+      {ai && ups.length > 0 && (
+        <div className="wr-tips"><b className="small">✍️ Học luôn: sửa bài trong ô trên, dùng ít nhất {Math.min(3, ups.length)} từ nâng cấp ({usedU}/{Math.min(3, ups.length)})</b>
+          <div className="sp-words">{ups.map((v) => <span key={v.w} className={'chip3' + (usedWord(txt, v.w) ? ' on' : '')} title={v.vi}>{usedWord(txt, v.w) ? '✅' : '⬜'} {v.replaces} → <b>{v.w}</b></span>)}</div></div>
+      )}
+      {busy && <LoadBar key={wait ? 'w' + wait[0] : 'g'} label={wait ? `🧑‍🏫 Thầy đang bận, tự chấm lại sau ${wait[1]}s (lần ${wait[0] + 1})…` : '🧑‍🏫 Thầy đang chấm, sửa lỗi, gợi ý từ nâng cấp và viết bài mẫu dài hơn cho bạn…'} est={wait ? wait[1] : 20} />}
+      {ai && stale && !busy && <button className="btn sm" onClick={grade}>🔁 Chấm lại bài đã sửa</button>}
+      {ai && <><p className="small muted">🧑‍🏫 Xem từng lỗi và <b>🚀 từ nâng cấp</b>, đọc <b>⭐ Bài mẫu</b> (dài hơn bài bạn, chữ đậm là từ nâng cấp, bấm 🔊 nghe), rồi sửa bài của bạn trong ô ở trên.</p><AssessView r={ai} writing /></>}
       {!ai ? <Next disabled={n < Math.min(need, 15) || busy} onClick={grade}>{busy ? 'Đang chấm…' : '📝 Chấm bài'}</Next>
         : <Next onClick={() => onDone({ n, e: ai.errors.length })}>Sang Kiểm tra →</Next>}
     </>

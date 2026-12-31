@@ -24,6 +24,8 @@ import { SentenceTask } from './SentenceTask';
 import { teacherFx } from './TeacherFx';
 import { WordFamily, WordQuiz, WordRelations } from './WordDrill';
 import { LessonBody } from './GrammarNotes';
+import { Drill, hasDrill, reviewItems, type DrillItem } from './Drill';
+import { GramText } from './GramText';
 import { QuizRun, type Q } from './QuizRun';
 import { Card } from './Card';
 import { ClozeQuiz } from './ClozeQuiz';
@@ -202,6 +204,33 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
 }
 
 // ② NGỮ PHÁP ────────────────────────────────────────────────────────────
+/** 🔁 TẤT CẢ bài ngữ pháp đã học, xếp ưu tiên: đến hạn theo giãn cách (1·3·7·14·30·60 ngày học) → đang yếu (<14/20) → lâu chưa ôn (xoay vòng) */
+const GR_GAPS = [1, 3, 7, 14, 30, 60];
+export function gramToReview(P: Progress, day: PlanDay): string[] {
+  const last: Record<string, number> = {};
+  for (const d of PLAN) if (d.n < day.n && P.planR?.[d.n]?.d) for (const g of d.gram) if (hasDrill(g) && !day.gram.includes(g)) last[g] = d.n;
+  const sc = (g: string) => (GR_GAPS.includes(day.n - last[g]) ? 4 : 0) + ((P.drill?.[g] ?? 20) < 14 ? 2 : 0) + (((day.n + g.length) * 7919) % 100) / 100;
+  return Object.keys(last).sort((a, b) => sc(b) - sc(a));
+}
+
+/** đầu buổi: ① câu tổng hợp (mỗi bài đã học 1 câu, tối đa 8, trộn dạng chọn/điền/sửa) ② 1 đoạn văn điền từ AI viết theo các bài đã học */
+function GramReview({ day, R, names, onDone }: { day: PlanDay; R: DayRes; names: string[]; onDone: (pct: number) => void }) {
+  const [items, setItems] = useState<DrillItem[] | null>(null), [a, setA] = useState<number | null>(null), [b, setB] = useState<number | null>(null);
+  const pick = names.slice(0, 8), per = pick.length >= 4 ? 1 : pick.length >= 2 ? 2 : 3;
+  useEffect(() => { reviewItems(pick, per, day.n).then(setItems); }, [day.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const score = a === null ? 0 : b === null || b < 0 ? a : Math.round((a + b) / 2);
+  return (
+    <div className="gr-rev">
+      <Teacher>🔁 <b>Ôn ngữ pháp đã học</b> ({names.length} bài) trước khi học bài mới. Hôm nay ôn: {pick.join(' · ')}{names.length > pick.length ? ' (các bài còn lại xoay vòng ngày sau)' : ''}.</Teacher>
+      <b className="small">① Câu tổng hợp</b>
+      {!items ? <LoadBar label="Đang lấy câu ôn" est={2} /> : <Drill name="review" pool={items} onDone={(sc, t) => setA(Math.round((sc / t) * 100))} />}
+      {a !== null && <GramText gram={names.slice(0, 6)} cefr={monthOf(day.n) <= 2 ? 'A2' : 'B1'} cache={R.gt} onCache={(g) => { R.gt = g; save(); }} onDone={setB} />}
+      {a !== null && b !== null ? <Next onClick={() => onDone(score)}>Vào học từ mới →</Next>
+        : <button className="btn ghost sm" onClick={() => onDone(a ?? -1)}>Bỏ qua ôn hôm nay</button>}
+    </div>
+  );
+}
+
 function GrammarStep({ day, P, onDone }: { day: PlanDay; P: Progress; onDone: (g: number) => void }) {
   const [k, setK] = useState(0), [got, setGot] = useState<Record<string, number>>({});
   const name = day.gram[k], sure = (x: string) => (P.drill?.[x] || 0) >= 18;
@@ -453,6 +482,8 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
   // buổi trước (đã xong) có lỗi sai → ôn 3–5 phút đầu buổi này (1 lần)
   const prev = PLAN.filter((d) => d.n < day.n).map((d) => P.planR?.[d.n]).filter((x): x is DayRes => !!x?.d).pop();
   const warm = step === 0 && R.step === 0 && !R.rev && !!prev && hasMiss(prev);
+  const grNames = useMemo(() => (day.weak ? [] : gramToReview(P, day)), [day.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const grRev = step === 0 && R.step === 0 && !warm && R.gr === undefined && grNames.length > 0;
   const done = (patch: Partial<DayRes>) => {
     Object.assign(R, patch); const nx = step + 1; R.step = Math.max(R.step, nx);
     if (nx === 6 && !R.d) { R.d = dayKey(); (P.plan ||= {})[day.n] = [0, 1, 2, 3, 4, 5]; addXPTo(P, 40); teacherFx('day', `Xuất sắc! Xong ngày ${day.n} rồi 🎉 Mai học tiếp nhé!`); }
@@ -470,8 +501,9 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
       ))}</div>
       <Card>
         {warm && <ReviewMistakes prev={prev!} onDone={() => { R.rev = 1; save(); emit(); force((x) => x + 1); }} />}
-        {step === 0 && !warm && R.step === 0 && <DueReview P={P} />}
-        {step === 0 && !warm && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
+        {grRev && <GramReview day={day} R={R} names={grNames} onDone={(g) => { R.gr = g; save(); emit(); force((x) => x + 1); window.scrollTo({ top: 0 }); }} />}
+        {step === 0 && !warm && !grRev && R.step === 0 && <DueReview P={P} />}
+        {step === 0 && !warm && !grRev && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
         {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}
         {step === 3 && <SpeakStep day={day} R={R} P={P} onDone={(s) => done({ s })} />}

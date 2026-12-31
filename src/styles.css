@@ -1850,3 +1850,11 @@ textarea, input[type="text"] { border-radius: 12px; }
 .wr-tips { display: grid; gap: 6px; background: var(--pri-soft); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
 .wr-tips .chip3.on { border: 1px solid var(--good); background: var(--good-soft); }
 .up-w { color: var(--pri); background: var(--pri-soft); border-radius: 4px; padding: 0 3px; }
+/* 🔁 Ôn ngữ pháp: đoạn văn điền từ */
+.gt { display: grid; gap: 8px; margin-top: 12px; }
+.gt-text { line-height: 2.2; margin: 0; }
+.gt-gap { white-space: nowrap; }
+.gt-gap sup { color: var(--pri); font-weight: 700; margin-right: 2px; }
+.gt-gap input.ans.sm { padding: 2px 6px; margin: 0 2px; width: auto; min-width: 0; }
+.gt-gap input.okb { border-color: var(--good); background: var(--good-soft); }
+.gt-gap input.badb { border-color: var(--bad); }

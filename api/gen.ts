@@ -66,7 +66,7 @@ vocab: 5–8 từ/cụm hay trong bài có phiên âm Anh /.../ và nghĩa.`,
 
 async function POST_(req: Request): Promise<Response> {
   const bad = await guard(req, 60); if (bad) return bad;
-  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string; words?: { w?: string; pos?: string; vi?: string }[]; items?: { w?: string; ex?: string }[]; w?: string; vi?: string };
+  let b: { kind?: string; cefr?: string; band?: string; topic?: string; avoid?: string[]; text?: string; words?: { w?: string; pos?: string; vi?: string }[]; items?: { w?: string; ex?: string }[]; w?: string; vi?: string; gram?: string[] };
   try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   // Câu kiểu đề IELTS Listening cho "Nghe theo cụm": 20 câu mới, đa dạng Section/chủ đề, có đáp án cần ghi + bẫy
   if (b.kind === 'chunks') {
@@ -137,6 +137,20 @@ Các từ: ${ws.map((x) => `${x.w} (${x.pos}: ${x.vi})`).join('; ')}`;
 - hook: 1–2 câu tiếng Việt (tối đa 35 chữ), dùng liên tưởng ÂM THANH giống một từ tiếng Việt hoặc một HÌNH ẢNH vui, dễ hình dung, gắn ĐÚNG nghĩa của từ. Không bịa nghĩa sai, không thô tục, không chính trị.
 - phrase: 1 cụm từ tiếng Anh rất thông dụng chứa từ này (collocation chuẩn Anh-Anh, tối đa 6 từ). phrase_vi: nghĩa tiếng Việt của cụm.`;
     return gemini(BASE, rule, { type: 'OBJECT', properties: { hook: { type: 'STRING' }, phrase: { type: 'STRING' }, phrase_vi: { type: 'STRING' } }, required: ['hook', 'phrase', 'phrase_vi'] }, 0.7, true);
+  }
+  // 🔁 Ôn ngữ pháp đầu buổi: 1 đoạn văn liền mạch có chỗ trống, mỗi chỗ ôn 1 bài ngữ pháp đã học
+  if (b.kind === 'gramtext') {
+    const gram = (Array.isArray(b.gram) ? b.gram : []).slice(0, 8).map((x) => String(x).slice(0, 60)).filter(Boolean);
+    if (!gram.length) return json({ error: 'empty' }, 400);
+    const cefr = String(b.cefr || 'A2').slice(0, 4);
+    const rule = `Các bài ngữ pháp người học ĐÃ học: ${gram.join('; ')}. Trình độ ${cefr}.
+Viết 1 ĐOẠN VĂN tiếng Anh-Anh (British English) liền mạch, tự nhiên, 70–110 từ, chủ đề đời sống quen thuộc kiểu IELTS (gia đình, học tập, du lịch, công việc, quê hương…), có ${Math.min(Math.max(gram.length, 5), 7)} chỗ trống.
+- Mỗi chỗ trống viết đúng dạng "[1] (gợi ý)", "[2] (gợi ý)"… trong text; gợi ý trong ngoặc là động từ nguyên mẫu / tính từ gốc / từ cần biến đổi, sao cho ĐÁP ÁN CHỈ CÓ 1 cách đúng theo ngữ cảnh (có trạng từ thời gian rõ ràng: yesterday, since 2020, at the moment, tomorrow…).
+- Mỗi chỗ trống kiểm tra 1 bài trong danh sách (trải đều các bài, ưu tiên bài đầu danh sách). Không kiểm tra kiến thức chưa học.
+- gaps: n (số thứ tự), a (đáp án; nếu có dạng viết tắt tương đương thì nối bằng "|", vd "has gone|'s gone"), lesson (tên bài, chép đúng như danh sách), why_vi (giải thích ngắn tiếng Việt: dấu hiệu nào → cấu trúc gì).
+- vi: dịch cả đoạn (đã điền đáp án) sang tiếng Việt tự nhiên. title: tiêu đề ngắn tiếng Anh.`;
+    const gap = { type: 'OBJECT', properties: { n: { type: 'INTEGER' }, a: { type: 'STRING' }, lesson: { type: 'STRING' }, why_vi: { type: 'STRING' } }, required: ['n', 'a', 'lesson', 'why_vi'] };
+    return gemini(BASE, rule, { type: 'OBJECT', properties: { title: { type: 'STRING' }, text: { type: 'STRING' }, gaps: { type: 'ARRAY', items: gap }, vi: { type: 'STRING' } }, required: ['title', 'text', 'gaps', 'vi'] }, 0.6);
   }
   // Kiểm tra hiểu bài cho bài người học vừa đọc (Đọc báo → đọc toàn bài): câu hỏi dựa HOÀN TOÀN vào văn bản gửi lên
   if (b.kind === 'quiz') {

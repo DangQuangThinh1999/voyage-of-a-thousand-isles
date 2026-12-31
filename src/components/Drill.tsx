@@ -10,16 +10,30 @@ import { Bar } from './ui';
 import { LoadBar } from './Progress';
 import idx from '../data/drills/index.json';
 
-export interface DrillItem { t: 'mcq' | 'type' | 'fix'; q: string; opts?: string[]; a: number | string; en: string; vi: string; why: string }
+export interface DrillItem { t: 'mcq' | 'type' | 'fix'; q: string; opts?: string[]; a: number | string; en: string; vi: string; why: string; /** bài ngữ pháp (chế độ ôn trộn nhiều bài) */ g?: string }
 const FILES = import.meta.glob<{ default: { name: string; items: DrillItem[] } }>('../data/drills/[0-9]*.json');
 const fileOf = (name: string) => (idx as { n: string; f: string }[]).find((x) => x.n === name)?.f;
 export const hasDrill = (name: string) => { const f = fileOf(name); return !!f && !!FILES['../data/drills/' + f]; };
 /** Đúng khi gõ đáp án, HOẶC gõ nguyên câu đúng (câu mẫu / câu đề đã điền đáp án vào chỗ trống) */
 const okTyped = (it: DrillItem, v: string) => { const n = norm(v); return String(it.a).split('|').some((x) => norm(x) === n || (!!n && norm(it.q.replace(/\s*\([^)]*\)/g, "").replace(/_{2,}/, x)) === n)) || (it.t === 'type' && !!n && norm(it.en) === n); };
+/** 🔁 Ôn trộn: mỗi bài lấy `per` câu khác dạng (chọn / điền / sửa câu), chọn cố định theo seed (cùng ngày → cùng câu) */
+export async function reviewItems(names: string[], per: number, seed: number): Promise<DrillItem[]> {
+  const out: DrillItem[] = [];
+  for (const [j, name] of names.entries()) {
+    const f = fileOf(name), load = f && FILES['../data/drills/' + f]; if (!load) continue;
+    const its = (await load()).default.items, kinds = (['mcq', 'type', 'fix'] as const).filter((t) => its.some((x) => x.t === t));
+    for (let m = 0; m < per && kinds.length; m++) {
+      const t = kinds[(seed + j + m) % kinds.length], of = its.filter((x) => x.t === t);
+      out.push({ ...of[(seed * 7 + j * 3 + m * 5) % of.length], g: name });
+    }
+  }
+  return out;
+}
 const TNAME = { mcq: '🔘 Chọn đáp án', type: '⌨️ Điền từ', fix: '🛠️ Sửa câu sai' };
 
 /** onDone(số câu đúng ngay lần đầu, tổng) khi làm xong 1 lượt */
-export function Drill({ name, onDone }: { name: string; onDone?: (score: number, total: number) => void }) {
+/** pool = chế độ ôn: câu có sẵn (trộn nhiều bài), không ghi điểm tốt nhất của bài */
+export function Drill({ name, onDone, pool }: { name: string; onDone?: (score: number, total: number) => void; pool?: DrillItem[] }) {
   const [items, setItems] = useState<DrillItem[] | null>(null);
   const [q, setQ] = useState<number[]>([]), [i, setI] = useState(0);
   const [pick, setPick] = useState<number | null>(null), [typed, setTyped] = useState(''), [checked, setChecked] = useState<boolean | null>(null);
@@ -28,12 +42,13 @@ export function Drill({ name, onDone }: { name: string; onDone?: (score: number,
   const mix = (its: DrillItem[]) => its.map((it) => { if (it.t !== 'mcq' || !it.opts) return it; const right = it.opts[it.a as number], opts = shuffle(it.opts); return { ...it, opts, a: opts.indexOf(right) }; });
   const start = (raw: DrillItem[]) => { const its = mix(raw); setItems(its); setQ(shuffle(its.map((_, k) => k))); setI(0); setScore(0); setFirstTry(new Set()); setWrongOnce(new Set()); reset(); };
   const reset = () => { setPick(null); setTyped(''); setChecked(null); };
-  useEffect(() => { const f = fileOf(name); const load = f && FILES['../data/drills/' + f]; if (load) load().then((m) => start(m.default.items)); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!hasDrill(name)) return null;
+  useEffect(() => { if (pool) return start(pool); const f = fileOf(name); const load = f && FILES['../data/drills/' + f]; if (load) load().then((m) => start(m.default.items)); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!pool && !hasDrill(name)) return null;
   if (!items) return <LoadBar label="Đang tải 20 câu luyện" est={2} />;
   const k = q[i];
   if (k === undefined) {
     const best = Math.max(score, app.P.drill?.[name] || 0);
+    if (pool) return <div className="drill done"><h4 className="m-0">🏁 Ôn xong {items.length} câu · đúng ngay {score}/{items.length}</h4><p className="muted small m-0">{score === items.length ? 'Nhớ rất chắc! 👏' : 'Câu sai đã vào 📒 Sổ lỗi sai, ngày sau sẽ ôn lại.'}</p></div>;
     return (
       <div className="drill done">
         <h4 className="m-0">🏁 Xong {items.length} câu!</h4>
@@ -57,18 +72,18 @@ export function Drill({ name, onDone }: { name: string; onDone?: (score: number,
     reset();
     if (i + 1 >= q.length) {
       const P = app.P; P.drill = P.drill || {};
-      const best = Math.max(score, P.drill[name] || 0); P.drill[name] = best;
-      addXP(5 + score); onDone?.(score, items ? items.length : 20);
+      if (!pool) P.drill[name] = Math.max(score, P.drill[name] || 0);
+      addXP(pool ? score : 5 + score); onDone?.(score, items ? items.length : 20);
     }
     setI(i + 1);
   };
   const right = it.t === 'mcq' ? it.opts![it.a as number] : String(it.a).split('|')[0];
   return (
     <div className="drill">
-      <div className="row between small"><b>🏋️ Luyện {items.length} câu</b><span className="muted">Câu {Math.min(i + 1, q.length)}/{q.length}{again ? ' · làm lại câu sai' : ''} · ✅ {score}</span></div>
+      <div className="row between small"><b>{pool ? '🔁 Ôn' : '🏋️ Luyện'} {items.length} câu</b><span className="muted">Câu {Math.min(i + 1, q.length)}/{q.length}{again ? ' · làm lại câu sai' : ''} · ✅ {score}</span></div>
       <Bar pct={(i / q.length) * 100} h={6} />
       <div className="drill-q">
-        <span className="chip2">{TNAME[it.t]}</span>
+        <span className="chip2">{TNAME[it.t]}</span>{it.g && <span className="chip2 muted"> 📘 {it.g}</span>}
         {it.t === 'fix' ? <p><span className="muted small">Câu sau có 1 lỗi, hãy viết lại cả câu cho đúng:</span><br /><b className="strike-soft">{it.q}</b></p> : <p><b>{it.q}</b></p>}
         {it.t === 'type' && <p className="muted small m-0">🇻🇳 {it.vi}</p>}
       </div>

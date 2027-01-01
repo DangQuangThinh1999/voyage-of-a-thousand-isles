@@ -1,5 +1,6 @@
 // 📚 5 câu ví dụ theo 5 tình huống cho mỗi từ mới (api/gen kind 'wordex'), soạn 1 lần cho cả buổi rồi lưu vào từ (PlanWord.xs).
 // Chỉ giữ câu có chứa đúng từ đó (hoặc dạng chia) — AI lỡ viết câu không có từ thì bỏ.
+import { isNegOf } from './text';
 import { aiFetch } from './ai';
 import { wordForms } from './sentence';
 import { IRR } from './grammar';
@@ -65,7 +66,7 @@ export async function fillWordEx(words: PlanWord[], cefr = 'A2'): Promise<boolea
 
 /** 🔁 Đồng nghĩa / ↔️ trái nghĩa (nếu có) + 1 câu ví dụ mỗi từ, cho từ chưa soạn (cả bài cũ). true = có thay đổi. */
 /** đổi câu lệnh soạn đồng nghĩa → tăng số này để soạn lại bài cũ (2: đủ từ đồng nghĩa thông dụng tối đa 3, như từ điển đồng nghĩa) */
-export const SA_VER = 3; // 3: thêm cụm từ thường gặp (col)
+export const SA_VER = 4; // 3: thêm cụm từ thường gặp (col) · 4: nhận trái nghĩa có tiền tố phủ định (appear ↔ disappear)
 export async function fillSynAnt(words: PlanWord[]): Promise<boolean> {
   const need = words.filter((w) => (w.sa || 0) < SA_VER);
   if (!need.length) return false;
@@ -75,7 +76,7 @@ export async function fillSynAnt(words: PlanWord[]): Promise<boolean> {
     const d = await r.json(); if (!r.ok || !Array.isArray(d.items)) return false;
     const fam = (w: PlanWord) => new Set([w.w.toLowerCase(), ...(w.fam || []).map((f) => f.w.toLowerCase())]);
     // chỉ giữ từ CÓ THẬT, khác chính từ đó / họ từ, câu ví dụ có chứa đúng từ đó
-    const keep = (xs: WordRel[] | undefined, w: PlanWord) => (Array.isArray(xs) ? xs : []).filter((x, k, a) => x?.w && x.ex && !fam(w).has(x.w.toLowerCase()) && (x.w.includes(' ') || isWord(x.w)) && hasWord(x.ex, x.w) && a.findIndex((y) => y.w === x.w) === k)
+    const keep = (xs: WordRel[] | undefined, w: PlanWord, neg = false) => (Array.isArray(xs) ? xs : []).filter((x, k, a) => x?.w && x.ex && (!fam(w).has(x.w.toLowerCase()) || (neg && isNegOf(x.w, w.w))) && (x.w.includes(' ') || isWord(x.w)) && hasWord(x.ex, x.w) && a.findIndex((y) => y.w === x.w) === k)
       .slice(0, 3).map((x) => ({ w: x.w.trim(), vi: x.vi || '', ex: x.ex.trim(), exvi: x.exvi || '', ipa: ipaOf(x.w, x.ipa) }));
     // cụm từ: phải chứa đúng từ (hoặc dạng chia / họ từ), câu ví dụ chứa từ đó
     const keepCol = (xs: WordRel[] | undefined, w: PlanWord) => (Array.isArray(xs) ? xs : []).filter((x, k, a) => x?.w && x.ex && x.w.includes(' ') && [...fam(w)].some((f) => hasWord(x.w, f)) && [...fam(w)].some((f) => hasWord(x.ex, f)) && a.findIndex((y) => y.w === x.w) === k)
@@ -84,7 +85,10 @@ export async function fillSynAnt(words: PlanWord[]): Promise<boolean> {
     for (const w of need) {
       const it = (d.items as { w?: string; syn?: WordRel[]; ant?: WordRel[]; col?: WordRel[] }[]).find((x) => x?.w?.toLowerCase() === w.w.toLowerCase());
       if (!it) continue;
-      w.syn = keep(it.syn, w); w.ant = keep(it.ant, w).filter((x) => !w.syn!.some((y) => y.w === x.w)).slice(0, 2); w.col = keepCol(it.col, w); w.sa = SA_VER; changed = true;
+      w.syn = keep(it.syn, w); w.ant = keep(it.ant, w, true).filter((x) => !w.syn!.some((y) => y.w === x.w)).slice(0, 2);
+      // họ từ có dạng phủ định cùng từ loại (appear → disappear) mà AI quên → tự thêm làm trái nghĩa
+      for (const f of w.fam || []) if (isNegOf(f.w, w.w) && f.ex && !w.ant.some((x) => x.w.toLowerCase() === f.w.toLowerCase())) w.ant.unshift({ w: f.w, vi: f.vi, ex: f.ex, exvi: f.exvi || '', ipa: f.ipa });
+      w.ant = w.ant.slice(0, 2); w.col = keepCol(it.col, w); w.sa = SA_VER; changed = true;
     }
     return changed;
   } catch { return false; }

@@ -5,6 +5,7 @@ import type { PlanWord, WordRel } from '../lib/progress';
 import { app, save } from '../state/store';
 import { tallySkill } from '../lib/progress';
 import { teacherFx } from './TeacherFx';
+import { isNegOf } from '../lib/text';
 
 const POS_VI = { noun: 'Danh từ', verb: 'Động từ', adjective: 'Tính từ', adverb: 'Trạng từ' } as const;
 
@@ -16,7 +17,7 @@ export function WordFamily({ w }: { w: PlanWord }) {
       {w.fam.length === 1 && <p className="muted small m-0">Từ này thường chỉ dùng ở 1 dạng.</p>}
       {w.fam.map((f) => (
         <div key={f.pos + f.w} className="dl-f"><span className="chip3">{POS_VI[f.pos] || f.pos}</span>
-          <div><AudioButton text={f.w} className="icon xs" /> <b>{f.w}</b> {f.ipa && <span className="ipa small">{f.ipa}</span>} <span className="muted small">· {f.vi}</span>
+          <div><AudioButton text={f.w} className="icon xs" /> <b>{f.w}</b> {f.ipa && <span className="ipa small">{f.ipa}</span>} <span className="muted small">· {f.vi}</span>{isNegOf(f.w, w.w) && <span className="chip3 rel-ant"> ↔️ trái nghĩa</span>}
             {f.ex && <div className="small"><AudioButton text={f.ex} className="icon xs" /> {f.ex}{f.exvi && <div className="muted">{f.exvi}</div>}</div>}</div></div>
       ))}
     </div>

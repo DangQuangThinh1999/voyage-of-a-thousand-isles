@@ -63,3 +63,6 @@ export function scoreSpeech(target: string, heardList: string[]): SpeechScore {
 }
 
 export const tokens = (s: string): string[] => s.split(' ').map((w) => w.replace(/[.,!?]/g, '')).filter(Boolean);
+
+/** x là dạng phủ định bằng tiền tố của base? (disappear ← appear, unhappy ← happy, impossible ← possible) */
+export const isNegOf = (x: string, base: string) => { const a = x.toLowerCase().trim(), b = base.toLowerCase().trim(); const m = a.match(/^(dis|un|in|im|ir|il|non-?|mis)(.+)$/); return !!m && a !== b && m[2] === b; };

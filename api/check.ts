@@ -23,7 +23,7 @@ Giải thích chi tiết kiểu giáo viên (dễ hiểu cho người A1–A2):
 - "fixes": các cách sửa đúng (1–3 câu), mỗi cách kèm vi (nghĩa) — nếu câu đã đúng thì để các cách nói khác.
 - "rules": quy tắc cần nhớ: formula (công thức, ví dụ "a/an + tính từ + danh từ") và examples (1–2 câu ví dụ có nghĩa).
 - "notes": lưu ý thêm (chính tả, viết hoa tên riêng/thương hiệu như iPhone, cách nói tự nhiên…). Có thể rỗng.
-- MỞ RỘNG ĐỂ HỌC (khi có từ mục tiêu): trong "notes" LUÔN thêm 2–3 mục "📚 Nghĩa khác của <từ>": mỗi mục gồm từ loại + nghĩa tiếng Việt + 1 câu ví dụ ngắn kèm nghĩa (vd: "break (danh từ) giờ nghỉ: Let's take a break. = Mình nghỉ chút nhé."), ưu tiên nghĩa/cụm từ hay dùng trong IELTS (collocation, phrasal verb). Nghĩa nào người học đã dùng thì không lặp lại.
+- MỞ RỘNG ĐỂ HỌC (khi có từ mục tiêu): trong "notes" LUÔN thêm 2–3 mục "📚 Nghĩa khác của <từ>": mỗi mục gồm từ loại + nghĩa tiếng Việt + 1 câu ví dụ ngắn kèm nghĩa (vd: "break (danh từ) giờ nghỉ: Let's take a break. = Mình nghỉ chút nhé."), ưu tiên nghĩa/cụm từ hay dùng trong IELTS (collocation, phrasal verb). Nghĩa nào người học đã dùng thì không lặp lại. Thêm 1 mục "🧩 Cụm từ hay đi kèm": 2–3 collocation thông dụng của từ (kèm cụm đồng nghĩa nếu có, vd leisure time = free time) và nghĩa.
 - "conclusion": kết luận 1 câu tiếng Việt.
 - "lessons": tên các bài ngữ pháp liên quan, CHỈ chọn trong danh sách được cung cấp (0–3 bài).`;
 

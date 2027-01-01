@@ -25,11 +25,11 @@ export function WordFamily({ w }: { w: PlanWord }) {
 
 /** 🔁 Đồng nghĩa · ↔️ Trái nghĩa của từ đang học (nếu có), mỗi từ 1 câu ví dụ */
 export function WordRelations({ w, busy }: { w: PlanWord; busy?: boolean }) {
-  if (!w.sa) return busy ? <p className="small muted dl-rel">🔁 Đang tìm từ đồng nghĩa / trái nghĩa…</p> : null;
+  if (!w.sa) return busy ? <p className="small muted dl-rel">🔁 Đang tìm từ đồng nghĩa, trái nghĩa, cụm từ…</p> : null;
   const rows: [string, WordRel][] = [...(w.syn || []).map((x) => ['Đồng nghĩa', x] as [string, WordRel]), ...(w.ant || []).map((x) => ['Trái nghĩa', x] as [string, WordRel])];
   return (
     <div className="dl-fam dl-rel">
-      <b>🔁 Đồng nghĩa · ↔️ Trái nghĩa của “{w.w}”</b>
+      <b>🔁 Đồng nghĩa · ↔️ Trái nghĩa · 🧩 Cụm từ của “{w.w}”</b>
       {!rows.length && <p className="muted small m-0">Từ này không có từ đồng nghĩa / trái nghĩa thông dụng, học chắc từ này là đủ.</p>}
       {!w.syn?.length && !!w.ant?.length && <p className="muted small m-0">Không có từ đồng nghĩa thông dụng.</p>}
       {!!w.syn?.length && !w.ant?.length && <p className="muted small m-0">↔️ Không có từ trái nghĩa trực tiếp.</p>}
@@ -38,6 +38,14 @@ export function WordRelations({ w, busy }: { w: PlanWord; busy?: boolean }) {
           <div><AudioButton text={x.w} className="icon xs" /> <b>{x.w}</b> {x.ipa && <span className="ipa small">{x.ipa}</span>} <span className="muted small">· {x.vi}</span>
             <div className="small"><AudioButton text={x.ex} className="icon xs" /> {x.ex}{x.exvi && <div className="muted">{x.exvi}</div>}</div></div></div>
       ))}
+      {!!w.col?.length && <>
+        <b className="mt-2">🧩 Cụm từ thường gặp với “{w.w}”</b>
+        {w.col.map((x) => (
+          <div key={'c' + x.w} className="dl-f"><span className="chip3 rel-col">Cụm từ</span>
+            <div><AudioButton text={x.w} className="icon xs" /> <b>{x.w}</b>{x.eq && <span className="small"> = <b className="okc">{x.eq}</b></span>} <span className="muted small">· {x.vi}</span>
+              <div className="small"><AudioButton text={x.ex} className="icon xs" /> {x.ex}{x.exvi && <div className="muted">{x.exvi}</div>}</div></div></div>
+        ))}
+      </>}
     </div>
   );
 }

@@ -206,6 +206,11 @@ function VocabStep({ R, P, grammar, onDone }: { R: DayRes; P: Progress; grammar:
 // ② NGỮ PHÁP ────────────────────────────────────────────────────────────
 /** 🔁 TẤT CẢ bài ngữ pháp đã học, xếp ưu tiên: đến hạn theo giãn cách (1·3·7·14·30·60 ngày học) → đang yếu (<14/20) → lâu chưa ôn (xoay vòng) */
 const GR_GAPS = [1, 3, 7, 14, 30, 60];
+/** ngữ pháp gửi AI soạn câu: bài hôm nay + TẤT CẢ bài đã học trước đó (để câu đa dạng, không lạm dụng 1 cấu trúc) */
+export function gramMix(day: PlanDay): string {
+  const known = [...new Set(PLAN.filter((d) => d.n < day.n).flatMap((d) => d.gram))].filter((g) => !day.gram.includes(g));
+  return `${day.gram.join(', ')}${known.length ? ` || ĐÃ HỌC: ${known.slice(-25).join(', ')}` : ''}`;
+}
 export function gramToReview(P: Progress, day: PlanDay): string[] {
   const last: Record<string, number> = {};
   for (const d of PLAN) if (d.n < day.n && P.planR?.[d.n]?.d) for (const g of d.gram) if (hasDrill(g) && !day.gram.includes(g)) last[g] = d.n;
@@ -254,7 +259,7 @@ async function composeListen(day: PlanDay, R: DayRes, topic = ''): Promise<Liste
   let got: ListenItem[] = [];
   try {
     const r = await aiFetch('/api/chunk', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ part: 'listen', n: 5, topic, gapMin: day.n < 14 ? 8 : 6, grammar: day.gram.join(', '), words: (R.words || []).map((w) => w.w) }) });
+      body: JSON.stringify({ part: 'listen', n: 5, topic, gapMin: day.n < 14 ? 8 : 6, grammar: gramMix(day), words: (R.words || []).map((w) => w.w) }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(d.items)) got = d.items;
   } catch { /* AI bận → câu lẻ */ }
@@ -503,7 +508,7 @@ export function DayLesson({ day, onExit }: { day: PlanDay; onExit: () => void })
         {warm && <ReviewMistakes prev={prev!} onDone={() => { R.rev = 1; save(); emit(); force((x) => x + 1); }} />}
         {grRev && <GramReview day={day} R={R} names={grNames} onDone={(g) => { R.gr = g; save(); emit(); force((x) => x + 1); window.scrollTo({ top: 0 }); }} />}
         {step === 0 && !warm && !grRev && R.step === 0 && <DueReview P={P} />}
-        {step === 0 && !warm && !grRev && <VocabStep R={R} P={P} grammar={day.gram.join(', ')} onDone={(v) => done({ v })} />}
+        {step === 0 && !warm && !grRev && <VocabStep R={R} P={P} grammar={gramMix(day)} onDone={(v) => done({ v })} />}
         {step === 1 && <GrammarStep day={day} P={P} onDone={(g) => done({ g })} />}
         {step === 2 && <DictStep day={day} R={R} onDone={(l) => done({ l })} />}
         {step === 3 && <SpeakStep day={day} R={R} P={P} onDone={(s) => done({ s })} />}

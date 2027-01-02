@@ -45,7 +45,7 @@ Với MỖI từ mục tiêu, viết 1 ĐOẠN NGẮN ĐÚNG 2 CÂU tiếng Anh,
 - 2 câu liên kết logic (câu này giải thích/bổ sung câu kia), tổng 16–32 từ, ĐÚNG NGỮ PHÁP 100%, chính tả Anh-Anh, tự nhiên như sách Cambridge IELTS; trình độ B1 (các từ khác trong đoạn phải dễ hơn từ mục tiêu).
 - Từ mục tiêu xuất hiện ĐÚNG 1 LẦN, dùng ĐÚNG NGHĨA đã cho và đúng collocation; ngữ cảnh của đoạn phải đủ rõ để chỉ từ đó điền vào là hợp lý (không mơ hồ với các từ mục tiêu khác, không điền được từ trái nghĩa).
 - KHÁC HẲN câu ví dụ đã cho (khác tình huống, chủ ngữ).
-- Ưu tiên dùng cấu trúc ngữ pháp của buổi học nếu tự nhiên.
+- Ngữ pháp ĐA DẠNG: cấu trúc của buổi học chỉ dùng trong khoảng 1/3 số đoạn (tối đa); các đoạn còn lại dùng XEN KẼ các cấu trúc người học ĐÃ HỌC (danh sách sau chữ \"ĐÃ HỌC\") sao cho hợp ngữ cảnh nhất; không để 2 đoạn liền nhau cùng một cấu trúc; không dùng cấu trúc chưa học.
 - Tự kiểm tra lại từng đoạn: ngữ pháp, thì, mạo từ, số ít/số nhiều, giới từ đều chuẩn; nếu nghi ngờ thì viết câu đơn giản hơn.
 - form: đúng y nguyên dạng từ xuất hiện trong đoạn (có thể chia: controls, controlled; danh từ số nhiều…), là 1 cụm liên tục có trong en.
 - en: cả đoạn 2 câu. vi: bản dịch tiếng Việt tự nhiên, đủ dấu, của cả đoạn.
@@ -60,7 +60,7 @@ Viết các đoạn nghe NGẮN, mỗi đoạn ĐÚNG 3 câu do 1 người nói,
 - Văn NÓI tự nhiên như băng thật: có dạng rút gọn (I'm, it's, we'll, don't), có từ nối (so, but, actually, by the way), ĐÚNG NGỮ PHÁP 100%, chính tả Anh-Anh.
 - 3 câu liên kết chặt: câu kia phải cho đủ ngữ cảnh để đoán được ý câu bị giấu.
 - Câu bị giấu (gap = 0 là câu đầu, gap = 2 là câu cuối; xen kẽ giữa các đoạn) dài 6–14 từ, từ vựng dễ, có ít nhất một chỗ nối âm tự nhiên (phụ âm cuối + nguyên âm đầu: "look at it", "a lot of", "turn it off"). Không có số, tên riêng khó đánh vần.
-- Dùng tự nhiên cấu trúc ngữ pháp của buổi học và một vài từ của buổi học nếu hợp.
+- Ngữ pháp ĐA DẠNG: cấu trúc của buổi học chỉ dùng trong khoảng 1/3 số đoạn (tối đa); các đoạn còn lại dùng XEN KẼ các cấu trúc người học ĐÃ HỌC (danh sách sau chữ \"ĐÃ HỌC\") sao cho hợp ngữ cảnh nhất; không để 2 đoạn liền nhau cùng một cấu trúc; không dùng cấu trúc chưa học. Dùng một vài từ của buổi học nếu hợp.
 - lines: đúng 3 câu, mỗi câu có dấu câu cuối. vi: bản dịch tiếng Việt tự nhiên, đủ dấu, của cả đoạn.`;
 const LISTEN_SCHEMA = { type: 'OBJECT', properties: { items: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
   ctx: { type: 'STRING' }, lines: { type: 'ARRAY', items: { type: 'STRING' } }, gap: { type: 'INTEGER' }, vi: { type: 'STRING' } }, required: ['ctx', 'lines', 'gap', 'vi'] } } }, required: ['items'] };
@@ -76,13 +76,13 @@ async function POST_(req: Request): Promise<Response> {
     const n = Math.min(6, Math.max(1, Number(b.n) || 5));
     const gmin = Math.min(12, Math.max(6, Number(b.gapMin) || 6));
     const topic = s(b.topic, 80);
-    const user = `${topic ? `Chủ đề: MỌI đoạn xoay quanh tình huống "${topic}" (bài người học vừa nghe chép chính tả), dùng từ vựng và câu hay gặp trong tình huống đó nhưng viết câu MỚI hoàn toàn, không chép bài có sẵn nào.\n` : ''}Số đoạn: ${n}.\nCâu bị giấu dài ÍT NHẤT ${gmin} từ (tối đa 14).\nNgữ pháp của buổi học: ${s(b.grammar, 120) || '(tuỳ)'}.\nTừ của buổi học: ${(Array.isArray(b.words) ? b.words : []).slice(0, 12).map((x: unknown) => s(x, 30)).join(', ') || '(tuỳ)'}.\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+    const user = `${topic ? `Chủ đề: MỌI đoạn xoay quanh tình huống "${topic}" (bài người học vừa nghe chép chính tả), dùng từ vựng và câu hay gặp trong tình huống đó nhưng viết câu MỚI hoàn toàn, không chép bài có sẵn nào.\n` : ''}Số đoạn: ${n}.\nCâu bị giấu dài ÍT NHẤT ${gmin} từ (tối đa 14).\nNgữ pháp của buổi học: ${s(b.grammar, 700) || '(tuỳ)'}.\nTừ của buổi học: ${(Array.isArray(b.words) ? b.words : []).slice(0, 12).map((x: unknown) => s(x, 30)).join(', ') || '(tuỳ)'}.\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
     return gemini(LISTEN_SYS, user, LISTEN_SCHEMA, 0.5, true);
   }
   if (b.part === 'cloze') {
     const list = (Array.isArray(b.items) ? b.items : []).slice(0, 12).map((x: { w?: string; vi?: string; ex?: string }) => `- ${s(x.w, 40)} (nghĩa: ${s(x.vi, 80)}; câu ví dụ KHÔNG được lặp: "${s(x.ex, 160)}")`);
     if (!list.length) return json({ error: 'bad_words' }, 400);
-    const user = `Ngữ pháp của buổi học: ${s(b.grammar, 120) || '(tuỳ)'}.\nTừ mục tiêu (${list.length} từ):\n${list.join('\n')}\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
+    const user = `Ngữ pháp của buổi học: ${s(b.grammar, 700) || '(tuỳ)'}.\nTừ mục tiêu (${list.length} từ):\n${list.join('\n')}\nMã ngẫu nhiên: ${Math.random().toString(36).slice(2, 8)}.`;
     return gemini(CLOZE_SYS, user, CLOZE_SCHEMA, 0.4, true);
   }
   if (b.part === 'gen') {
